@@ -1,0 +1,1511 @@
+import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import 'package:peggy/gen_l10n/app_localizations.dart';
+import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/data/models/category.dart';
+import 'package:peggy/data/models/institution_model.dart';
+import 'package:peggy/domain/services/category_service.dart';
+import 'package:peggy/domain/services/transaction_service.dart';
+import 'package:peggy/domain/services/merchant_service.dart';
+import 'package:peggy/domain/services/receipt_ocr_service.dart';
+import 'package:peggy/domain/services/ai/gemini_ai_service.dart';
+import 'package:peggy/domain/services/institution_service.dart';
+import 'package:peggy/domain/services/qris_parser.dart';
+import 'package:peggy/domain/services/bank_launcher_service.dart';
+import 'package:peggy/presentation/screens/qris_scanner_screen.dart';
+import 'package:peggy/presentation/screens/category_management_screen.dart';
+import 'package:peggy/presentation/widgets/institution_badge.dart';
+import 'package:peggy/data/datasources/remote/api_data_service.dart';
+import 'package:peggy/presentation/screens/master_data_requests_screen.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:peggy/data/models/pocket.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
+import 'package:peggy/domain/models/money_availability_summary.dart';
+import 'package:peggy/domain/services/money_availability_service.dart';
+
+class AddTransactionScreen extends StatefulWidget {
+  final Transaction? transaction;
+  final String? initialTitle;
+  final DateTime? initialDate;
+  final double? initialAmount;
+  final TransactionType? initialType;
+  final int? initialPocketId;
+
+  const AddTransactionScreen({
+    super.key,
+    this.transaction,
+    this.initialTitle,
+    this.initialDate,
+    this.initialAmount,
+    this.initialType,
+    this.initialPocketId,
+  });
+
+  @override
+  State<AddTransactionScreen> createState() => _AddTransactionScreenState();
+}
+
+class _AddTransactionScreenState extends State<AddTransactionScreen> {
+  late TextEditingController _titleController;
+  late TextEditingController _amountController;
+  late TextEditingController _descriptionController;
+  late TextEditingController _correctionReasonController;
+  late DateTime _selectedDate;
+  late TransactionType _selectedType;
+  late String _selectedCategory;
+  int? _selectedPocketId;
+  final TransactionService _service = TransactionService();
+  final PocketService _pocketService = PocketService();
+  final CategoryService _categoryService = CategoryService();
+  final ApiDataService _apiDataService = ApiDataService();
+  final MerchantService _merchantService = MerchantService();
+  final ReceiptOcrService _receiptOcrService = ReceiptOcrService();
+  final InstitutionService _institutionService = InstitutionService();
+
+  List<Pocket> _pockets = [];
+  List<Category> _categories = [];
+  List<InstitutionModel> _institutions = [];
+  List<Map<String, dynamic>> _merchantCandidates = [];
+  bool _isSearchingMerchants = false;
+  String? _selectedInstitution;
+  String? _attachmentUrl;
+  String _selectedRegion = 'ID'; // 'ID' (Indonesia) or 'GLOBAL'
+  String? _selectedSubcategoryId;
+  QrisData? _scannedQris;
+  final BankLauncherService _bankLauncherService = BankLauncherService();
+
+  Future<void> _loadRecentPreferences() async {
+    if (widget.transaction != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final recentPocketId = prefs.getInt('recent_pocket_id');
+      final recentCategory = prefs.getString('recent_category_id');
+      final recentInstitution = prefs.getString('recent_institution');
+
+      if (mounted) {
+        setState(() {
+          if (widget.initialPocketId == null && recentPocketId != null && _pockets.any((p) => int.tryParse(p.id) == recentPocketId)) {
+            _selectedPocketId = recentPocketId;
+          }
+          if (recentCategory != null) {
+            _selectedCategory = recentCategory;
+          }
+          if (recentInstitution != null) {
+            _selectedInstitution = recentInstitution;
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _searchMerchants(String query) async {
+    final trimmed = query.trim();
+
+    // Smart auto-fill / category deduction from merchant keywords
+    final autoCat = _merchantService.inferCategoryForMerchant(trimmed);
+    if (autoCat != null && _categories.any((c) => c.id == autoCat)) {
+      setState(() {
+        _selectedCategory = autoCat;
+      });
+    }
+
+    if (trimmed.length < 2) {
+      if (_merchantCandidates.isNotEmpty) {
+        setState(() => _merchantCandidates = []);
+      }
+      return;
+    }
+    setState(() => _isSearchingMerchants = true);
+    try {
+      final results = await _merchantService.searchMerchants(trimmed, countryCode: _selectedRegion);
+      if (mounted) {
+        setState(() {
+          _merchantCandidates = results;
+          _isSearchingMerchants = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isSearchingMerchants = false);
+    }
+  }
+
+  void _showRequestMerchantDialog(String initialName) {
+    final nameCtrl = TextEditingController(text: initialName);
+    bool submitting = false;
+
+    showDialog(
+      context: context,
+      builder: (mCtx) => StatefulBuilder(
+        builder: (mCtx, setMState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.storefront, size: 22, color: Color(0xFF9333EA)),
+              SizedBox(width: 8),
+              Text('Request Merchant', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Submit this business to Peggy\'s verified master data. You can still save and use this merchant in your transaction right away.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: nameCtrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Merchant Name *',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(mCtx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final name = nameCtrl.text.trim();
+                      if (name.isEmpty) return;
+                      setMState(() => submitting = true);
+                      try {
+                        final res = await _apiDataService.createMerchantRequest(
+                          name: name,
+                          countryCode: 'ID',
+                        );
+                        final ticket = (res['ticketCode'] ?? res['ticket_code'] ?? 'MRC') as String;
+                        if (!mounted) return;
+                        if (mCtx.mounted) {
+                          Navigator.pop(mCtx);
+                        }
+                        setState(() {
+                          _titleController.text = name;
+                          _merchantCandidates = [];
+                        });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Merchant request $ticket submitted!'),
+                              action: SnackBarAction(
+                                label: 'View',
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const MasterDataRequestsScreen()),
+                                  );
+                                },
+                              ),
+                            ),
+                          );
+                      } catch (e) {
+                        setMState(() => submitting = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed: $e')),
+                          );
+                        }
+                      }
+                    },
+              child: submitting
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Submit Request'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pockets = _pocketService.getAll();
+    _correctionReasonController = TextEditingController(text: widget.transaction?.correctionReason ?? '');
+    if (widget.transaction != null) {
+      _titleController = TextEditingController(text: widget.transaction!.title);
+      _amountController = TextEditingController(
+        text: widget.transaction!.amount.toString(),
+      );
+      _descriptionController = TextEditingController(
+        text: widget.transaction!.description ?? '',
+      );
+      _selectedDate = widget.transaction!.date;
+      _selectedType = widget.transaction!.type;
+      _selectedCategory = widget.transaction!.category;
+      _selectedPocketId = widget.transaction!.pocketId;
+      _selectedInstitution = widget.transaction!.institution;
+      _attachmentUrl = widget.transaction!.attachmentUrl;
+    } else {
+      _titleController = TextEditingController(text: widget.initialTitle ?? '');
+      _amountController = TextEditingController(
+        text: widget.initialAmount != null
+            ? widget.initialAmount!.toStringAsFixed(0)
+            : '',
+      );
+      _descriptionController = TextEditingController();
+      _selectedDate = widget.initialDate ?? DateTime.now();
+      _selectedType = widget.initialType ?? TransactionType.expense;
+      _selectedPocketId = widget.initialPocketId ?? (_pockets.isNotEmpty ? int.tryParse(_pockets.first.id) : null);
+      _selectedCategory = 'food';
+      _selectedInstitution = 'Cash';
+      _loadRecentPreferences();
+    }
+
+    // Load categories and institutions based on selected type
+    // Defer loading until after first frame so `context` and localization are available
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadCategories();
+      _loadInstitutions();
+    });
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _amountController.dispose();
+    _descriptionController.dispose();
+    _correctionReasonController.dispose();
+    super.dispose();
+  }
+
+  void _selectDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && picked != _selectedDate) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  Future<void> _scanQris() async {
+    final qrisData = await Navigator.push<QrisData>(
+      context,
+      MaterialPageRoute(builder: (context) => const QrisScannerScreen()),
+    );
+
+    if (!mounted) return;
+
+    if (qrisData != null && qrisData.isValid) {
+      setState(() {
+        _scannedQris = qrisData;
+        _titleController.text = qrisData.merchantName ?? '';
+
+        if (qrisData.amount != null) {
+          _amountController.text = qrisData.amount!.toStringAsFixed(0);
+        }
+
+        if (qrisData.merchantCategory != null || qrisData.mcc != null) {
+          final suggestedCategory = qrisData.getSuggestedCategory();
+          final categoryId = _categories
+              .firstWhere(
+                (c) =>
+                    c.getName(AppLocalizations.of(context)!) ==
+                    suggestedCategory,
+                orElse: () => _categories.first,
+              )
+              .id;
+          _selectedCategory = categoryId;
+        }
+
+        final cityInfo = qrisData.merchantCity != null ? 'Location: ${qrisData.merchantCity}' : '';
+        final acquirerInfo = qrisData.acquirerName != null ? 'Acquirer: ${qrisData.acquirerName}' : '';
+        final details = [cityInfo, acquirerInfo].where((s) => s.isNotEmpty).join(' • ');
+        if (details.isNotEmpty) {
+          _descriptionController.text = details;
+        }
+
+        // Auto-match pocket if QRIS acquirer is identified
+        if (qrisData.acquirerInstitutionId != null) {
+          final matchedPocket = _pockets.firstWhereOrNull(
+            (p) => p.institutionId == qrisData.acquirerInstitutionId ||
+                   p.name.toLowerCase().contains(qrisData.acquirerName?.toLowerCase() ?? ''),
+          );
+          if (matchedPocket != null) {
+            _selectedPocketId = int.tryParse(matchedPocket.id);
+          }
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            qrisData.acquirerName != null
+                ? 'QRIS parsed (${qrisData.acquirerName}) • ${qrisData.isDynamic ? "Dynamic Rp " + (qrisData.amount?.toStringAsFixed(0) ?? "") : "Static QR"}'
+                : 'QRIS scanned successfully! Review and save.',
+          ),
+          backgroundColor: Colors.blue.shade700,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Future<void> _saveTransaction({BankAppInfo? launchBankApp}) async {
+    if (_titleController.text.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please enter a title')));
+      return;
+    }
+
+    if (_amountController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)?.enterAmount ??
+                'Please enter an amount',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final amount = double.tryParse(_amountController.text);
+    if (amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid amount')),
+      );
+      return;
+    }
+
+    final transaction = Transaction(
+      id: widget.transaction?.id ?? const Uuid().v4(),
+      title: _titleController.text,
+      amount: amount,
+      type: _selectedType,
+      category: _selectedCategory,
+      date: _selectedDate,
+      pocketId: _selectedPocketId,
+      description: _descriptionController.text.isEmpty
+          ? null : _descriptionController.text,
+      institution: _selectedInstitution,
+      attachmentUrl: _attachmentUrl,
+    );
+
+    // Persist recent selections for rapid future entries
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_selectedPocketId != null) await prefs.setInt('recent_pocket_id', _selectedPocketId!);
+      await prefs.setString('recent_category_id', _selectedCategory);
+      if (_selectedInstitution != null) await prefs.setString('recent_institution', _selectedInstitution!);
+    } catch (_) {}
+
+    if (widget.transaction != null) {
+      final reason = _correctionReasonController.text.trim().isNotEmpty
+          ? _correctionReasonController.text.trim()
+          : 'Transaction updated';
+      final updatedTx = transaction.copyWith(
+        status: widget.transaction!.status,
+        version: widget.transaction!.version,
+        correctionReason: reason,
+      );
+      await _service.updateTransaction(updatedTx, reason: reason, originalTx: widget.transaction);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)?.transactionUpdated ??
+                  'Transaction updated',
+            ),
+          ),
+        );
+      }
+    } else {
+      await _service.addTransaction(transaction);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)?.transactionAdded ??
+                  'Transaction added',
+            ),
+          ),
+        );
+      }
+    }
+
+    // Launch Bank App Payment Handoff if requested
+    if (launchBankApp != null && mounted) {
+      await _bankLauncherService.showPaymentHandoffSheet(
+        context: context,
+        bankApp: launchBankApp,
+        amount: amount,
+        merchant: _titleController.text,
+        billNumber: _scannedQris?.billNumber,
+        isQris: _scannedQris != null,
+      );
+    }
+
+    if (mounted) {
+      Navigator.pop(context, transaction);
+    }
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      // Map: expense -> 0, income -> 1
+      final int typeInt = _selectedType == TransactionType.expense ? 0 : 1;
+      final String lang = Localizations.localeOf(context).languageCode;
+      await _categoryService.fetchCategories(typeInt, lang);
+      final list = await _categoryService.loadAllCategories(
+        type: _selectedType == TransactionType.expense ? 'expense' : 'income',
+      );
+      if (mounted) {
+        setState(() {
+          _categories = list;
+          if (!_categories.any((c) => c.id == _selectedCategory)) {
+            _selectedCategory = _categories.isNotEmpty ? _categories.first.id : _selectedCategory;
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _categories = CategoryManager.getCategoriesByType(
+            _selectedType == TransactionType.expense ? 'expense' : 'income',
+          );
+        });
+      }
+    }
+  }
+
+  Future<void> _loadInstitutions() async {
+    try {
+      final list = await _institutionService.fetchInstitutions(countryCode: _selectedRegion);
+      if (mounted) {
+        setState(() {
+          _institutions = list;
+          if (_selectedInstitution == null || !_institutions.any((i) => i.name == _selectedInstitution)) {
+            _selectedInstitution = _institutions.isNotEmpty ? _institutions.first.name : 'Cash';
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _institutions = _institutionService.getPrioritizedInstitutions(countryCode: _selectedRegion);
+        });
+      }
+    }
+  }
+
+  void _scanReceiptOcr() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.auto_awesome, color: Colors.deepPurple),
+                  SizedBox(width: 8),
+                  Text('✨ Smart AI Receipt & Quick Input', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Type natural language (e.g. "Coffee 45k with BCA") or paste raw receipt text to auto-fill.',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
+              ),
+              const SizedBox(height: 14),
+              const Text('Quick Test Samples:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.auto_awesome, size: 15, color: Colors.deepPurple),
+                    label: const Text('Natural: 45k Kopi Kenangan BCA'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('45k Kopi Kenangan BCA');
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.local_cafe, size: 15),
+                    label: const Text('Receipt: Starbucks Rp 65.000'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('STARBUCKS COFFEE INDONESIA\n17/10/2026\nCaramel Macchiato 65.000\nTOTAL Rp 65.000\nPayment: QRIS');
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.store, size: 15),
+                    label: const Text('Receipt: Indomaret Rp 128.500'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('INDOMARET POINT\n17/10/2026 14:20\nSusu UHT 22.000\nRoti 15.000\nBeras 91.500\nTOTAL BAYAR: 128.500');
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Natural text or raw receipt OCR',
+                  hintText: 'e.g. 50k lunch at McD from BCA, or paste receipt...',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 3,
+                onSubmitted: (txt) {
+                  Navigator.pop(ctx);
+                  _applyReceiptText(txt);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _applyReceiptText(String text) {
+    // 1. Check AI natural language parser first
+    final nlDraft = GeminiAiService().parseNaturalLanguageExpense(text);
+    if (nlDraft != null && nlDraft.amount != null && nlDraft.amount! > 0) {
+      setState(() {
+        if (nlDraft.title != null && nlDraft.title!.isNotEmpty) {
+          _titleController.text = nlDraft.title!;
+        }
+        _amountController.text = nlDraft.amount!.toStringAsFixed(0);
+        if (nlDraft.date != null) _selectedDate = nlDraft.date!;
+        if (nlDraft.category != null && _categories.any((c) => c.id == nlDraft.category)) {
+          _selectedCategory = nlDraft.category!;
+        }
+        if (nlDraft.pocketName != null) {
+          final matchedPocket = _pockets.cast<Pocket?>().firstWhere(
+            (p) => p != null && p.name.toLowerCase().contains(nlDraft.pocketName!.toLowerCase()),
+            orElse: () => null,
+          );
+          if (matchedPocket != null) {
+            _selectedPocketId = int.tryParse(matchedPocket.id);
+          }
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('✨ AI Parsed: ${nlDraft.title ?? "Expense"} • Rp ${nlDraft.amount!.toStringAsFixed(0)}'),
+          backgroundColor: Colors.deepPurple,
+        ),
+      );
+      return;
+    }
+
+    final parsed = _receiptOcrService.parseReceiptText(text);
+    setState(() {
+      if (parsed.merchantName != null && parsed.merchantName!.isNotEmpty) {
+        _titleController.text = parsed.merchantName!;
+      }
+      if (parsed.amount != null && parsed.amount! > 0) {
+        _amountController.text = parsed.amount!.toStringAsFixed(0);
+      }
+      if (parsed.date != null) {
+        _selectedDate = parsed.date!;
+      }
+      if (parsed.category != null && _categories.any((c) => c.id == parsed.category)) {
+        _selectedCategory = parsed.category!;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Receipt parsed: ${parsed.merchantName ?? "Merchant"} • Rp ${parsed.amount?.toStringAsFixed(0) ?? ""}'),
+        backgroundColor: Colors.deepPurple,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.transaction != null
+              ? AppLocalizations.of(context)?.editTransaction ??
+                    'Edit Transaction'
+              : AppLocalizations.of(context)?.addTransaction ??
+                    'Add Transaction',
+        ),
+      ),
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // Smart Input Actions: QRIS & Receipt OCR Scanner
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _scanQris,
+                      icon: const Icon(Icons.qr_code_2),
+                      label: const Text('Scan QRIS'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: Theme.of(context).primaryColor,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _scanReceiptOcr,
+                      icon: const Icon(Icons.document_scanner),
+                      label: const Text('Receipt OCR'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        backgroundColor: Colors.deepPurple,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Auto-fills merchant, amount, date, and category',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
+              ),
+              if (_scannedQris != null) ...[
+                const SizedBox(height: 12),
+                _buildQrisDestructuredCard(),
+              ],
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
+
+              // Title / Merchant Field
+              TextField(
+                controller: _titleController,
+                onChanged: _searchMerchants,
+                decoration: InputDecoration(
+                  labelText: 'Title / Merchant',
+                  hintText: 'e.g. Starbucks, Indomaret, Tokopedia',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  suffixIcon: _isSearchingMerchants
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      : null,
+                ),
+              ),
+              if (_merchantCandidates.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.amber.shade200),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Plausible Existing Merchants:',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: _merchantCandidates.map((m) {
+                          final name = m['name'] as String? ?? '';
+                          final matchType = m['matchType'] as String? ?? 'FUZZY';
+                          return ActionChip(
+                            avatar: Icon(Icons.storefront, size: 14, color: Colors.amber.shade900),
+                            label: Text(
+                              '$name ($matchType)',
+                              style: TextStyle(fontSize: 11, color: Colors.amber.shade900, fontWeight: FontWeight.w600),
+                            ),
+                            backgroundColor: Colors.white,
+                            onPressed: () {
+                              setState(() {
+                                _titleController.text = name;
+                                _merchantCandidates = [];
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_titleController.text.trim().length >= 2) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                    icon: const Icon(Icons.add_business_outlined, size: 15),
+                    label: Text(
+                      'Request "${_titleController.text.trim()}" as new merchant',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: () => _showRequestMerchantDialog(_titleController.text.trim()),
+                  ),
+                ),
+              ],
+
+              // Auto-suggest merchant by category chips with Region toggle
+              if (_titleController.text.isEmpty) ...[
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _selectedRegion = _selectedRegion == 'ID' ? 'GLOBAL' : 'ID';
+                            _loadInstitutions();
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade100,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.amber.shade400),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _selectedRegion == 'ID' ? '🇮🇩 ID' : '🌐 Global',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                              const Icon(Icons.swap_horiz, size: 12),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('Suggested:', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                      const SizedBox(width: 6),
+                      ..._merchantService
+                          .getSuggestedMerchants(countryCode: _selectedRegion, categoryId: _selectedCategory)
+                          .take(6)
+                          .map((m) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(m.name, style: const TextStyle(fontSize: 11)),
+                            onPressed: () {
+                              setState(() {
+                                _titleController.text = m.name;
+                                _selectedCategory = m.categoryId;
+                              });
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+
+              // Amount Field
+              TextField(
+                controller: _amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context)?.amount ?? 'Amount',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  prefixText: 'Rp ',
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Type Selection
+              Row(
+                children: [
+                  Expanded(
+                    child: SegmentedButton<TransactionType>(
+                      segments: <ButtonSegment<TransactionType>>[
+                        ButtonSegment<TransactionType>(
+                          value: TransactionType.income,
+                          label: Text(
+                            AppLocalizations.of(context)?.incomeType ??
+                                'Income',
+                          ),
+                        ),
+                        ButtonSegment<TransactionType>(
+                          value: TransactionType.expense,
+                          label: Text(
+                            AppLocalizations.of(context)?.expenseType ??
+                                'Expense',
+                          ),
+                        ),
+                      ],
+                      selected: <TransactionType>{_selectedType},
+                      onSelectionChanged: (Set<TransactionType> newSelection) {
+                        setState(() {
+                          _selectedType = newSelection.first;
+                        });
+                        // reload categories for the new type
+                        _loadCategories();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Pocket Selector (if pockets exist)
+              if (_pockets.isNotEmpty) ...[
+                DropdownButtonFormField<int?>(
+                  value: _selectedPocketId,
+                  decoration: InputDecoration(
+                    labelText: 'Pocket / Account',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Default (No Pocket)'),
+                    ),
+                    ..._pockets.map((p) => DropdownMenuItem<int?>(
+                          value: int.tryParse(p.id),
+                          child: Text('${p.name} (${p.type.name.toUpperCase()})'),
+                        )),
+                  ],
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedPocketId = val;
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+
+              // Category Selection
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    AppLocalizations.of(context)?.category ?? 'Category',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    icon: const Icon(Icons.tune, size: 14),
+                    label: const Text('Manage Categories', style: TextStyle(fontSize: 12)),
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (c) => const CategoryManagementScreen()),
+                      );
+                      _loadCategories();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              DropdownButtonFormField<String>(
+                value: _selectedCategory,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                items: _categories.map((category) {
+                  return DropdownMenuItem<String>(
+                    value: category.id,
+                    child: Row(
+                      children: [
+                        Icon(category.icon, color: category.color),
+                        const SizedBox(width: 8),
+                        Text(category.getName(AppLocalizations.of(context)!)),
+                        if (category.isCustom) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.purple.shade50,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.purple.shade200),
+                            ),
+                            child: const Text('Custom', style: TextStyle(fontSize: 9, color: Colors.purple)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _selectedCategory = value;
+                      _selectedSubcategoryId = null;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // Subcategories selection chips (if available)
+              Builder(
+                builder: (context) {
+                  final activeCat = _categories.firstWhere(
+                    (c) => c.id == _selectedCategory,
+                    orElse: () => _categories.isNotEmpty
+                        ? _categories.first
+                        : Category(id: 'other', icon: Icons.category, color: Colors.grey),
+                  );
+                  if (activeCat.subcategories.isEmpty) return const SizedBox.shrink();
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Subcategory (Optional):',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey[700]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ChoiceChip(
+                              label: const Text('All / General', style: TextStyle(fontSize: 12)),
+                              selected: _selectedSubcategoryId == null,
+                              onSelected: (selected) {
+                                setState(() => _selectedSubcategoryId = null);
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            ...activeCat.subcategories.map((sub) {
+                              final isSelected = _selectedSubcategoryId == sub.id;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(sub.name, style: const TextStyle(fontSize: 12)),
+                                      if (sub.isEssential) ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.star, size: 12, color: Colors.amber),
+                                      ],
+                                    ],
+                                  ),
+                                  selected: isSelected,
+                                  onSelected: (selected) {
+                                    setState(() {
+                                      _selectedSubcategoryId = selected ? sub.id : null;
+                                    });
+                                  },
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // Date Picker
+              InkWell(
+                onTap: _selectDate,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context)?.date ?? 'Date',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: Text(DateFormat('MMM dd, yyyy').format(_selectedDate)),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Description Field
+              TextField(
+                controller: _descriptionController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText:
+                      AppLocalizations.of(context)?.description ??
+                      'Description',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Institution Selector (Bank / E-Wallet / Cash) with country-based prioritization and visual badges
+              DropdownButtonFormField<String>(
+                value: _selectedInstitution,
+                decoration: InputDecoration(
+                  labelText: 'Institution (Bank / E-Wallet / Cash)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  prefixIcon: _selectedInstitution != null
+                      ? Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: InstitutionBadge(
+                            institutionName: _selectedInstitution!,
+                            size: 24,
+                          ),
+                        )
+                      : const Icon(Icons.account_balance),
+                ),
+                items: [
+                  ..._institutions.map((inst) => DropdownMenuItem<String>(
+                        value: inst.name,
+                        child: Row(
+                          children: [
+                            InstitutionBadge(institutionName: inst.name, size: 24),
+                            const SizedBox(width: 10),
+                            Text(inst.name),
+                          ],
+                        ),
+                      )),
+                ],
+                onChanged: (val) {
+                  setState(() {
+                    _selectedInstitution = val;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Receipt Attachment Card
+              Card(
+                elevation: 0,
+                color: Colors.grey.shade50,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(color: Colors.grey.shade300),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.receipt_long, size: 18, color: Colors.blueGrey),
+                              SizedBox(width: 6),
+                              Text('Receipt Attachment', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            ],
+                          ),
+                          if (_attachmentUrl != null)
+                            InkWell(
+                              onTap: () => setState(() => _attachmentUrl = null),
+                              child: const Text('Remove', style: TextStyle(color: Colors.red, fontSize: 12)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_attachmentUrl != null) ...[
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(Icons.attach_file, color: Colors.blue, size: 18),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _attachmentUrl!,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.camera_alt, size: 16),
+                                label: const Text('Sample Photo', style: TextStyle(fontSize: 12)),
+                                onPressed: () {
+                                  setState(() {
+                                    _attachmentUrl = 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.receipt, size: 16),
+                                label: const Text('Sample Invoice', style: TextStyle(fontSize: 12)),
+                                onPressed: () {
+                                  setState(() {
+                                    _attachmentUrl = 'invoice_${DateTime.now().millisecondsSinceEpoch}.pdf';
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              if (widget.transaction != null) ...[
+                _buildCorrectionCard(),
+                const SizedBox(height: 20),
+              ],
+
+              // Bank App Launch Action (if Pocket is linked to a banking app)
+              Builder(
+                builder: (context) {
+                  final currentPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+                  final bankApp = _selectedType == TransactionType.expense
+                      ? (_bankLauncherService.getAppForInstitution(currentPocket?.institutionId) ??
+                         _bankLauncherService.findAppByKeyword(currentPocket?.name))
+                      : null;
+
+                  if (bankApp == null || widget.transaction != null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: bankApp.brandColor,
+                          foregroundColor: Colors.white,
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.launch, size: 18),
+                        label: Text(
+                          'Save & Pay with ${bankApp.displayName}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        onPressed: () => _saveTransaction(launchBankApp: bankApp),
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              // Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(
+                        AppLocalizations.of(context)?.cancel ?? 'Cancel',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _saveTransaction,
+                      child: Text(AppLocalizations.of(context)?.save ?? 'Save'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQrisDestructuredCard() {
+    if (_scannedQris == null) return const SizedBox.shrink();
+    final q = _scannedQris!;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.blue.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.blue.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.qr_code_2, color: Colors.blue, size: 18),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'QRIS Destructured Details',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blue),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: () => setState(() => _scannedQris = null),
+                child: const Icon(Icons.close, size: 16, color: Colors.grey),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  q.merchantName ?? 'Merchant',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: q.isDynamic ? Colors.green.withOpacity(0.12) : Colors.orange.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  q.isDynamic ? 'Dynamic QR (Fixed)' : 'Static QR',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: q.isDynamic ? Colors.green.shade800 : Colors.orange.shade800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (q.acquirerName != null)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: Colors.white,
+                  avatar: const Icon(Icons.account_balance, size: 12, color: Colors.blue),
+                  label: Text(
+                    'Acquirer: ${q.acquirerName!}',
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (q.merchantCity != null)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: Colors.white,
+                  avatar: const Icon(Icons.location_on, size: 12, color: Colors.blueGrey),
+                  label: Text(
+                    q.merchantCity!,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+              if (q.billNumber != null)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: Colors.white,
+                  avatar: const Icon(Icons.tag, size: 12, color: Colors.blueGrey),
+                  label: Text(
+                    'Bill: ${q.billNumber!}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCorrectionCard() {
+    if (widget.transaction == null) return const SizedBox.shrink();
+
+    final original = widget.transaction!;
+    final currentAmount = double.tryParse(_amountController.text) ?? original.amount;
+    final oldSigned = original.isVoided ? 0.0 : (original.isIncome ? original.amount : -original.amount);
+    final newSigned = _selectedType == TransactionType.income ? currentAmount : -currentAmount;
+    final oldPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == original.pocketId);
+    final newPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+
+    String impactDescription = '';
+    Color impactColor = Colors.grey;
+
+    if (original.pocketId == _selectedPocketId) {
+      final delta = newSigned - oldSigned;
+      if (delta.abs() > 0.001) {
+        final sign = delta > 0 ? '+' : '-';
+        final pocketName = newPocket?.name ?? 'Selected Pocket';
+        impactDescription = 'Pocket balance impact: $sign${NumberFormat('#,###').format(delta.abs())} to $pocketName';
+        impactColor = delta > 0 ? Colors.green : Colors.red;
+      } else {
+        impactDescription = 'No net change to pocket balance.';
+      }
+    } else {
+      final oldName = oldPocket?.name ?? 'Previous Pocket';
+      final newName = newPocket?.name ?? 'New Pocket';
+      impactDescription = 'Pocket change: Reverses ${NumberFormat('#,###').format(oldSigned.abs())} on $oldName and applies ${NumberFormat('#,###').format(newSigned.abs())} to $newName';
+      impactColor = Colors.orange;
+    }
+
+    final reasonChips = [
+      'Typo in amount',
+      'Receipt discrepancy',
+      'Wrong pocket chosen',
+      'Date adjusted',
+      'Tax / fee adjusted',
+      'Refund / partial return',
+    ];
+
+    return Card(
+      elevation: 0,
+      color: Colors.amber.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.amber.shade400, width: 1.2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.history_edu, color: Colors.amber.shade800),
+                const SizedBox(width: 8),
+                const Text(
+                  'Correction & Audit Trail',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: impactColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: impactColor.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.account_balance_wallet, size: 18, color: impactColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      impactDescription,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: impactColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Reason for correction (recorded in audit history):',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: reasonChips.map((chip) {
+                final isSelected = _correctionReasonController.text == chip;
+                return ChoiceChip(
+                  label: Text(chip, style: const TextStyle(fontSize: 11)),
+                  selected: isSelected,
+                  onSelected: (val) {
+                    setState(() {
+                      _correctionReasonController.text = val ? chip : '';
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _correctionReasonController,
+              decoration: const InputDecoration(
+                hintText: 'e.g., Receipt amount adjusted after checking bill',
+                labelText: 'Correction Reason',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

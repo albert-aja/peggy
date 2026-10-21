@@ -1,0 +1,63 @@
+graph TD
+  USERS[Users]
+  POCKETS[Pockets]
+  TRANSACTIONS[Transactions]
+  CATEGORIES[Categories]
+  SUBCATEGORIES[Subcategories]
+  MERCHANTS[Merchants]
+  MERCHANT_TAGS[Merchant_Tags]
+  MERCHANT_TAG_RELATIONS[Merchant_Tag_Relations]
+  COUNTRIES[Countries]
+  CURRENCIES[Currencies]
+  TAGS[Tags]
+  TRANSACTION_TAGS[Transaction_Tags]
+  ENTITIES[Entities]
+  BUDGETS[Budgets]
+  GOALS[Goals]
+  RECURRING_RULES[Recurring_Rules]
+  INTEREST_SOURCES[Interest_Sources]
+  REMINDERS[Reminders]
+  EVENTS[Events]
+  RULES[Rules]
+  RULE_CONDITIONS[Rule_Conditions]
+  RULE_ACTIONS[Rule_Actions]
+  DECISION_LOGS[Decision_Logs]
+  MERCHANT_PREFERENCES[Merchant_Preferences]
+  DEPOSITS[Deposits]
+
+  USERS -->|owns| POCKETS
+  USERS -->|has| TRANSACTIONS
+  POCKETS -->|contains| TRANSACTIONS
+
+  CATEGORIES -->|has| SUBCATEGORIES
+  CATEGORIES -->|category_of| MERCHANTS
+  SUBCATEGORIES -->|subcategory_of| MERCHANTS
+
+  MERCHANTS -->|tagged| MERCHANT_TAG_RELATIONS
+  MERCHANT_TAGS -->|has| MERCHANT_TAG_RELATIONS
+
+  CURRENCIES -->|used_by| COUNTRIES
+  COUNTRIES -->|located_in| MERCHANTS
+
+  TRANSACTIONS -->|tagged_with| TRANSACTION_TAGS
+  TAGS -->|has| TRANSACTION_TAGS
+
+  TRANSACTIONS -->|involves| ENTITIES
+
+  USERS -->|sets| BUDGETS
+  USERS -->|sets| GOALS
+  USERS -->|schedules| RECURRING_RULES
+  USERS -->|configs| INTEREST_SOURCES
+  USERS -->|creates| REMINDERS
+  USERS -->|generates| EVENTS
+  USERS -->|defines| RULES
+
+  RULES -->|has| RULE_CONDITIONS
+  RULES -->|has| RULE_ACTIONS
+  RULES -->|produces| DECISION_LOGS
+  TRANSACTIONS -->|logged_for| DECISION_LOGS
+
+  USERS -->|stores| MERCHANT_PREFERENCES
+  POCKETS -->|contains| DEPOSITS
+
+%% Note: simplified diagram; some lookup tables and audit fields omitted.

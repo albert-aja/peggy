@@ -1,0 +1,12 @@
+package com.peggy.base.discovery.sp2kp.enums;
+
+public enum ChangeType {
+	NEW_ENDPOINT,
+	REMOVED_ENDPOINT,
+	HTTP_METHOD_CHANGE,
+	PARAMETER_CHANGE,
+	CONTENT_TYPE_CHANGE,
+	STATUS_CHANGE,
+	SCHEMA_CHANGE,
+	LIFECYCLE_CHANGE
+}

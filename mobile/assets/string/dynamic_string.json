@@ -1,0 +1,10 @@
+{
+  "<insight_type>": {
+    "<level>": {
+      "keys": [ "<arb_key_1>", "<arb_key_2>" ],
+      "min_value": 0.0,
+      "max_value": 1.0,
+      "tone": "neutral"
+    }
+  }
+}

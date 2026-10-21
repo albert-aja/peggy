@@ -1,0 +1,189 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:peggy/data/datasources/local/app_database.dart';
+import 'package:peggy/data/datasources/local/local_financial_obligation_repository.dart';
+import 'package:peggy/data/models/calendar_activity.dart';
+import 'package:peggy/data/models/financial_obligation.dart';
+import 'package:peggy/domain/services/financial_obligation_service.dart';
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  group('FinancialObligationService Integration Tests', () {
+    late AppDatabase appDatabase;
+    late LocalFinancialObligationRepository repository;
+    late FinancialObligationService service;
+
+    setUp(() async {
+      appDatabase = AppDatabase();
+      await appDatabase.initInMemory();
+      repository = LocalFinancialObligationRepository(appDatabase: appDatabase);
+      service = FinancialObligationService(repository: repository);
+      service.setExplicitUserId('test-user-1');
+    });
+
+    tearDown(() async {
+      await appDatabase.close();
+    });
+
+    test('creates single obligation without touching transactions or pocket balances', () async {
+      final ob = await service.createObligation(
+        title: 'PLN Electricity Token',
+        type: ObligationType.recurringBill,
+        direction: ObligationDirection.outflow,
+        amount: 500000.0,
+        dueDate: DateTime(2026, 10, 20),
+        pocketId: 1,
+        pocketName: 'Main Wallet',
+        category: 'utilities',
+        institutionName: 'PLN',
+        isEstimated: true,
+      );
+
+      expect(ob.id, isNotEmpty);
+      expect(ob.title, 'PLN Electricity Token');
+      expect(ob.amount, 500000.0);
+      expect(ob.isOutflow, true);
+      expect(ob.status, ObligationStatus.pending);
+
+      // Verify stored in SQLite repository
+      final stored = await repository.getObligationById(ob.id);
+      expect(stored, isNotNull);
+      expect(stored!.title, 'PLN Electricity Token');
+      expect(stored.amount, 500000.0);
+      expect(stored.status, ObligationStatus.pending);
+
+      // Verify it is completely isolated: no transaction exists
+      expect(stored.linkedTransactionId, isNull);
+      expect(stored.isFulfilled, false);
+    });
+
+    test('pre-generates recurring series occurrences up to count', () async {
+      const rule = RecurrenceRule(
+        freq: RecurrenceFreq.monthly,
+        interval: 1,
+        count: 6,
+      );
+
+      final primary = await service.createObligation(
+        title: 'Netflix Subscription',
+        type: ObligationType.subscription,
+        direction: ObligationDirection.outflow,
+        amount: 186000.0,
+        dueDate: DateTime(2026, 10, 15),
+        recurrenceRule: rule,
+      );
+
+      expect(primary.seriesId, isNotNull);
+
+      // Fetch all stored obligations for the user
+      final all = await service.getAllObligations();
+      expect(all.length, 6);
+
+      // Verify sequence of due dates (Oct, Nov, Dec, Jan, Feb, Mar)
+      expect(all[0].dueDate, '2026-10-15');
+      expect(all[1].dueDate, '2026-11-15');
+      expect(all[2].dueDate, '2026-12-15');
+      expect(all[3].dueDate, '2027-01-15');
+      expect(all[4].dueDate, '2027-02-15');
+      expect(all[5].dueDate, '2027-03-15');
+    });
+
+    test('can skip an individual obligation cycle', () async {
+      final ob = await service.createObligation(
+        title: 'Gym Membership',
+        type: ObligationType.subscription,
+        amount: 450000.0,
+        dueDate: DateTime(2026, 10, 22),
+      );
+
+      await service.skipObligation(ob.id);
+
+      final updated = await repository.getObligationById(ob.id);
+      expect(updated, isNotNull);
+      expect(updated!.status, ObligationStatus.skipped);
+      expect(updated.isSkipped, true);
+    });
+
+    test('can delete an obligation or an entire series', () async {
+      const rule = RecurrenceRule(freq: RecurrenceFreq.monthly, count: 4);
+
+      final ob = await service.createObligation(
+        title: 'Internet Indihome',
+        type: ObligationType.recurringBill,
+        amount: 385000.0,
+        dueDate: DateTime(2026, 10, 20),
+        recurrenceRule: rule,
+      );
+
+      expect(ob.seriesId, isNotNull);
+      var all = await service.getAllObligations();
+      expect(all.length, 4);
+
+      // Delete the entire series
+      await service.deleteObligation(ob.id, deleteSeries: true);
+
+      all = await service.getAllObligations();
+      expect(all, isEmpty);
+    });
+
+    test('calculates active date markers for monthly calendar grid', () async {
+      await service.createObligation(
+        title: 'Bill 1',
+        type: ObligationType.recurringBill,
+        amount: 100000.0,
+        dueDate: DateTime(2026, 10, 5),
+      );
+
+      await service.createObligation(
+        title: 'Salary 1',
+        type: ObligationType.salary,
+        amount: 10000000.0,
+        dueDate: DateTime(2026, 10, 25),
+      );
+
+      final activeDates = await service.getActiveDatesForMonth(DateTime(2026, 10, 1));
+      expect(activeDates, contains('2026-10-05'));
+      expect(activeDates, contains('2026-10-25'));
+      expect(activeDates.contains('2026-10-10'), false);
+    });
+
+    test('fulfillObligation creates real transaction and updates obligation to fulfilled', () async {
+      final ob = await service.createObligation(
+        title: 'BCA Deposito Maturity',
+        type: ObligationType.depositMaturity,
+        direction: ObligationDirection.inflow,
+        amount: 25000000.0,
+        dueDate: DateTime(2026, 10, 28),
+        pocketId: 2,
+        pocketName: 'BCA Account',
+      );
+
+      expect(ob.status, ObligationStatus.pending);
+      expect(ob.linkedTransactionId, isNull);
+
+      final tx = await service.fulfillObligation(
+        obligationId: ob.id,
+        pocketId: 2,
+        actualAmount: 25000000.0,
+        notes: 'Maturity principal returned',
+      );
+
+      expect(tx.id, isNotEmpty);
+      expect(tx.title, 'BCA Deposito Maturity');
+      expect(tx.amount, 25000000.0);
+      expect(tx.isIncome, true);
+
+      // Verify obligation was updated in database
+      final stored = await repository.getObligationById(ob.id);
+      expect(stored, isNotNull);
+      expect(stored!.status, ObligationStatus.fulfilled);
+      expect(stored.isFulfilled, true);
+      expect(stored.linkedTransactionId, tx.id);
+      expect(stored.fulfilledAt, isNotNull);
+    });
+  });
+}

@@ -1,0 +1,4 @@
+cash
+bank
+ewallet
+credit

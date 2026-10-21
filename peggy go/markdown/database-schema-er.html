@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Peggy — Database ER Diagram</title>
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial;
+        margin: 0;
+        padding: 1rem;
+        background: #fff;
+        color: #111;
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .header {
+        margin-bottom: 1rem;
+      }
+      .note {
+        color: #555;
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+      }
+      .mermaid {
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 class="header">Peggy — Database ER Diagram</h1>
+      <div class="note">
+        Rendered with Mermaid.js. If the diagram does not show, open this file
+        in a browser with internet access.
+      </div>
+
+      <pre class="mermaid">
+graph TD
+  USERS[Users]
+  POCKETS[Pockets]
+  TRANSACTIONS[Transactions]
+  CATEGORIES[Categories]
+  SUBCATEGORIES[Subcategories]
+  MERCHANTS[Merchants]
+  MERCHANT_TAGS[Merchant_Tags]
+  MERCHANT_TAG_RELATIONS[Merchant_Tag_Relations]
+  COUNTRIES[Countries]
+  CURRENCIES[Currencies]
+  TAGS[Tags]
+  TRANSACTION_TAGS[Transaction_Tags]
+  ENTITIES[Entities]
+  BUDGETS[Budgets]
+  GOALS[Goals]
+  RECURRING_RULES[Recurring_Rules]
+  INTEREST_SOURCES[Interest_Sources]
+  REMINDERS[Reminders]
+  EVENTS[Events]
+  RULES[Rules]
+  RULE_CONDITIONS[Rule_Conditions]
+  RULE_ACTIONS[Rule_Actions]
+  DECISION_LOGS[Decision_Logs]
+  MERCHANT_PREFERENCES[Merchant_Preferences]
+  DEPOSITS[Deposits]
+
+  USERS -->|owns| POCKETS
+  USERS -->|has| TRANSACTIONS
+  POCKETS -->|contains| TRANSACTIONS
+
+  CATEGORIES -->|has| SUBCATEGORIES
+  CATEGORIES -->|category_of| MERCHANTS
+  SUBCATEGORIES -->|subcategory_of| MERCHANTS
+
+  MERCHANTS -->|tagged| MERCHANT_TAG_RELATIONS
+  MERCHANT_TAGS -->|has| MERCHANT_TAG_RELATIONS
+
+  CURRENCIES -->|used_by| COUNTRIES
+  COUNTRIES -->|located_in| MERCHANTS
+
+  TRANSACTIONS -->|tagged_with| TRANSACTION_TAGS
+  TAGS -->|has| TRANSACTION_TAGS
+
+  TRANSACTIONS -->|involves| ENTITIES
+
+  USERS -->|sets| BUDGETS
+  USERS -->|sets| GOALS
+  USERS -->|schedules| RECURRING_RULES
+  USERS -->|configs| INTEREST_SOURCES
+  USERS -->|creates| REMINDERS
+  USERS -->|generates| EVENTS
+  USERS -->|defines| RULES
+
+  RULES -->|has| RULE_CONDITIONS
+  RULES -->|has| RULE_ACTIONS
+  RULES -->|produces| DECISION_LOGS
+  TRANSACTIONS -->|logged_for| DECISION_LOGS
+
+  USERS -->|stores| MERCHANT_PREFERENCES
+  POCKETS -->|contains| DEPOSITS
+
+%% Note: simplified diagram; some lookup tables and audit fields omitted.
+      </pre>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+      // Initialize and explicitly run Mermaid after DOM loads
+      window.addEventListener("DOMContentLoaded", () => {
+        try {
+          mermaid.initialize({ startOnLoad: false, theme: "default" });
+          // mermaid.run() finds all .mermaid elements and renders them
+          mermaid.run();
+        } catch (err) {
+          console.error("Mermaid render error:", err);
+        }
+      });
+    </script>
+  </body>
+</html>

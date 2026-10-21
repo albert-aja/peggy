@@ -1,0 +1,12 @@
+{
+  "folders": [
+    {
+      "uri": "vscode-remote://wsl+ubuntu/home/albert/projects/Peggy",
+    },
+    {
+      "uri": "vscode-remote://wsl+ubuntu/mnt/c/D/Project/Peggy/mobile",
+    },
+  ],
+  "remoteAuthority": "wsl+ubuntu",
+  "settings": {},
+}

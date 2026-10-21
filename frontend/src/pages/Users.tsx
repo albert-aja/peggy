@@ -1,0 +1,176 @@
+import { useEffect, useState } from "react";
+import { Button } from "../components/Button";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardDescription,
+} from "../components/Card";
+import { DataTable, Column } from "../components/DataTable";
+import { SearchBar } from "../components/SearchBar";
+import { apiFetch } from "../lib/apiClient";
+import { Users as UsersIcon, RefreshCw, Shield, CheckCircle, Ban } from "lucide-react";
+
+interface AdminUser {
+  id: number;
+  email: string;
+  fullName: string;
+  role: string;
+  status: string;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export function Users() {
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [error, setError] = useState("");
+
+  const loadUsers = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = (await apiFetch("/api/v1/admin/users")) as { data: AdminUser[] };
+      setUsers(res.data || []);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to load users";
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const toggleStatus = async (user: AdminUser) => {
+    const newStatus = user.status === "active" ? "suspended" : "active";
+    try {
+      await apiFetch(`/api/v1/admin/users/${user.id}/status`, {
+        method: "PUT",
+        body: { status: newStatus },
+      });
+      loadUsers();
+    } catch (_err: unknown) {
+      alert("Failed to update status");
+    }
+  };
+
+  const filteredUsers = users.filter(
+    (u) =>
+      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (u.fullName && u.fullName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (u.role && u.role.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  const columns: Column<AdminUser>[] = [
+    { key: "id", label: "ID", sortable: true },
+    { key: "email", label: "Email", sortable: true },
+    {
+      key: "fullName",
+      label: "Full Name",
+      render: (_val, u) => u.fullName || "-",
+    },
+    {
+      key: "role",
+      label: "Role",
+      render: (_val, u) => (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
+          <Shield size={12} />
+          {u.role || "USER"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (_val, u) => (
+        <span
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+            u.status === "active"
+              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
+              : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
+          }`}
+        >
+          {u.status === "active" ? <CheckCircle size={12} /> : <Ban size={12} />}
+          {u.status}
+        </span>
+      ),
+    },
+    {
+      key: "createdAt",
+      label: "Joined",
+      render: (_val, u) => (u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "-"),
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (_val, u) => (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => toggleStatus(u)}
+          className="text-xs"
+        >
+          {u.status === "active" ? "Suspend" : "Activate"}
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <UsersIcon className="h-8 w-8 text-primary" />
+            User Management
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Monitor and manage registered users, permissions, and account statuses.
+          </p>
+        </div>
+        <Button variant="outline" onClick={loadUsers} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
+
+      {error && (
+        <div className="p-4 rounded-md bg-destructive/15 text-destructive text-sm">
+          {error}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <CardTitle>All Users</CardTitle>
+              <CardDescription>Total {users.length} registered accounts</CardDescription>
+            </div>
+            <div className="w-full sm:w-64">
+              <SearchBar
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search users..."
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <DataTable
+            data={filteredUsers}
+            columns={columns}
+            isLoading={loading}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default Users;

@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 6000ms
+  cloud:
+    gateway:
+      routes:
+        - id: business-service-admin
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/admin/education/**,/api/v1/admin/pockets/**,/api/v1/admin/notifications/**,/api/admin/pockets/**,/api/admin/notifications/**,/api/admin/education/**,/api/v1/admin/historical-balances/**,/api/admin/historical-balances/**,/api/admin/scheduler/**,/api/admin/email/**
+        - id: base-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/admin/api-discovery/**,/api/admin/api-discovery/**,/api/auth/**,/api/users/**,/api/admin/**,/api/v1/admin/**,/api/masterdata/**,/api/v1/masterdata/**,/api/categories/**,/api/subcategories/**,/api/currencies/**,/api/countries/**,/api/pocket-types/**,/api/institutions/**,/api/institution-types/**,/api/merchants/**,/api/merchant-tags/**,/api/translations/**
+        - id: business-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/pockets/**,/api/transactions/**,/api/balances/**,/api/v1/balances/**,/api/v1/pockets/**,/api/comments/**,/api/transaction-entities/**,/api/tags/**,/api/transaction-tags/**,/api/budgets/**,/api/goals/**,/api/deposits/**,/api/recurring-rules/**,/api/interest-sources/**,/api/execution-logs/**,/api/reminders/**,/api/merchant-preferences/**,/api/user-profiles/**,/api/events/**,/api/rules/**,/api/rule-conditions/**,/api/rule-actions/**,/api/decision-logs/**,/api/transfers/**,/api/notifications/**,/api/split-bills/**,/api/subpockets/**,/api/allocations/**,/api/pocket-roles/**,/api/pocket-users/**,/api/pocket-invitations/**,/api/pocket-approvals/**,/api/pocket-user-denied-capabilities/**,/api/education/**,/api/aquascape/**,/api/qris/**,/api/contacts/**,/api/currency/**,/api/gamification/**,/api/email/**
+
+
+jwt:
+  secret: change-me-please-change-me-please-change-me
+
+dubbo:
+  application:
+    name: api-gateway
+  registry:
+    address: zookeeper://127.0.0.1:2181

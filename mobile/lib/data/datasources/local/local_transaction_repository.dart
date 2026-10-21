@@ -1,0 +1,383 @@
+import 'package:sqflite/sqflite.dart' hide Transaction;
+import 'package:peggy/data/datasources/local/app_database.dart';
+import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/data/models/sync_outbox_item.dart';
+import 'package:peggy/data/models/transaction_audit_entry.dart';
+import 'package:peggy/domain/repositories/transaction_repository.dart';
+
+class LocalTransactionRepository implements ITransactionRepository {
+  final AppDatabase _appDatabase;
+
+  LocalTransactionRepository({AppDatabase? appDatabase})
+      : _appDatabase = appDatabase ?? AppDatabase();
+
+  Future<Database> get _db => _appDatabase.database;
+
+  /// Retrieve all transactions for a user (by default active ones or including voided if requested)
+  @override
+  Future<List<Transaction>> getTransactions(String userId, {bool includeVoided = true}) async {
+    final db = await _db;
+    final whereClause = includeVoided
+        ? 'user_id = ? AND is_deleted = 0'
+        : 'user_id = ? AND is_deleted = 0 AND status != ?';
+    final whereArgs = includeVoided
+        ? [userId]
+        : [userId, 'voided'];
+
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_transactions',
+      where: whereClause,
+      whereArgs: whereArgs,
+      orderBy: 'date DESC',
+    );
+    return maps.map((m) => Transaction.fromMap(m)).toList();
+  }
+
+  /// Retrieve a transaction by ID
+  @override
+  Future<Transaction?> getById(String id, String userId) async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_transactions',
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [id, userId],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return Transaction.fromMap(maps.first);
+  }
+
+  /// Atomically write a new transaction and its outbox sync record
+  @override
+  Future<void> saveTransactionWithOutbox(
+    Transaction transaction,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.insert(
+        'local_transactions',
+        transaction.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await txn.insert(
+        'sync_outbox',
+        outboxItem.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (auditEntry != null) {
+        await txn.insert(
+          'local_transaction_audit_logs',
+          auditEntry.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Atomically update an existing transaction and append an UPDATE outbox item
+  @override
+  Future<void> updateTransactionWithOutbox(
+    Transaction transaction,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.update(
+        'local_transactions',
+        transaction.toMap(),
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [transaction.id, transaction.userId],
+      );
+      await txn.insert(
+        'sync_outbox',
+        outboxItem.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (auditEntry != null) {
+        await txn.insert(
+          'local_transaction_audit_logs',
+          auditEntry.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Atomically soft-delete a transaction and append a DELETE outbox item
+  @override
+  Future<void> deleteTransactionWithOutbox(
+    String id,
+    String userId,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.update(
+        'local_transactions',
+        {
+          'is_deleted': 1,
+          'status': 'deleted',
+          'sync_status': SyncStatus.pending.name,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
+      await txn.insert(
+        'sync_outbox',
+        outboxItem.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (auditEntry != null) {
+        await txn.insert(
+          'local_transaction_audit_logs',
+          auditEntry.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Atomically mark a transaction as voided, reversing balance impact and recording audit
+  @override
+  Future<void> voidTransactionWithOutbox(
+    String id,
+    String userId,
+    String reason,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.update(
+        'local_transactions',
+        {
+          'status': 'voided',
+          'is_deleted': 1,
+          'correction_reason': reason,
+          'sync_status': SyncStatus.pending.name,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
+      await txn.insert(
+        'sync_outbox',
+        outboxItem.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (auditEntry != null) {
+        await txn.insert(
+          'local_transaction_audit_logs',
+          auditEntry.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Atomically restore a voided/deleted transaction, restoring balance impact and recording audit
+  @override
+  Future<void> restoreTransactionWithOutbox(
+    String id,
+    String userId,
+    String reason,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.update(
+        'local_transactions',
+        {
+          'status': 'completed',
+          'is_deleted': 0,
+          'correction_reason': reason,
+          'sync_status': SyncStatus.pending.name,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [id, userId],
+      );
+      await txn.insert(
+        'sync_outbox',
+        outboxItem.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (auditEntry != null) {
+        await txn.insert(
+          'local_transaction_audit_logs',
+          auditEntry.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Save an audit entry to local persistence
+  @override
+  Future<void> saveAuditEntry(TransactionAuditEntry entry) async {
+    final db = await _db;
+    await db.insert(
+      'local_transaction_audit_logs',
+      entry.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Retrieve the audit lifecycle history for a specific transaction
+  @override
+  Future<List<TransactionAuditEntry>> getAuditHistory(String transactionId) async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_transaction_audit_logs',
+      where: 'transaction_id = ?',
+      whereArgs: [transactionId],
+      orderBy: 'created_at ASC',
+    );
+    return maps.map((m) => TransactionAuditEntry.fromMap(m)).toList();
+  }
+
+  /// Retrieve all audit logs for a user
+  @override
+  Future<List<TransactionAuditEntry>> getAllAuditLogs(String userId) async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_transaction_audit_logs',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'created_at DESC',
+    );
+    return maps.map((m) => TransactionAuditEntry.fromMap(m)).toList();
+  }
+
+  /// Bulk insert or update transactions synced from server
+  Future<void> saveServerTransactions(List<Transaction> transactions) async {
+    if (transactions.isEmpty) return;
+    final db = await _db;
+    final batch = db.batch();
+    for (final tx in transactions) {
+      batch.insert(
+        'local_transactions',
+        tx.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// Retrieve pending outbox operations for a user
+  Future<List<SyncOutboxItem>> getPendingOutbox(String userId, {int limit = 50}) async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'sync_outbox',
+      where: 'user_id = ? AND status != ?',
+      whereArgs: [userId, 'PROCESSING'],
+      orderBy: 'created_at ASC',
+      limit: limit,
+    );
+    return maps.map((m) => SyncOutboxItem.fromMap(m)).toList();
+  }
+
+  /// Mark outbox operation as currently processing
+  Future<void> markOutboxProcessing(List<String> operationIds) async {
+    if (operationIds.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(operationIds.length, '?').join(',');
+    await db.rawUpdate(
+      'UPDATE sync_outbox SET status = ? WHERE operation_id IN ($placeholders)',
+      ['PROCESSING', ...operationIds],
+    );
+  }
+
+  /// Mark operation as successfully processed on backend
+  Future<void> markOutboxProcessed(
+    String operationId, {
+    required String entityId,
+    required int serverVersion,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'sync_outbox',
+        where: 'operation_id = ?',
+        whereArgs: [operationId],
+      );
+      await txn.update(
+        'local_transactions',
+        {
+          'sync_status': SyncStatus.synced.name,
+          'version': serverVersion,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [entityId],
+      );
+    });
+  }
+
+  /// Mark operation as failed with an error message
+  Future<void> markOutboxFailed(String operationId, String error) async {
+    final db = await _db;
+    await db.rawUpdate(
+      '''
+      UPDATE sync_outbox 
+      SET status = ?, retry_count = retry_count + 1, last_attempt_at = ?, last_error = ? 
+      WHERE operation_id = ?
+      ''',
+      ['FAILED', DateTime.now().toIso8601String(), error, operationId],
+    );
+  }
+
+  /// Mark batch of operations as failed with an error message (releasing PROCESSING lock)
+  Future<void> markOutboxFailedBatch(List<String> operationIds, String error) async {
+    if (operationIds.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(operationIds.length, '?').join(',');
+    await db.rawUpdate(
+      '''
+      UPDATE sync_outbox 
+      SET status = ?, retry_count = retry_count + 1, last_attempt_at = ?, last_error = ? 
+      WHERE operation_id IN ($placeholders)
+      ''',
+      ['FAILED', DateTime.now().toIso8601String(), error, ...operationIds],
+    );
+  }
+
+  /// Update transaction version and status on conflict
+  Future<void> markTransactionConflict(String entityId, int serverVersion) async {
+    final db = await _db;
+    await db.update(
+      'local_transactions',
+      {
+        'sync_status': SyncStatus.failed.name,
+        'version': serverVersion,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [entityId],
+    );
+  }
+
+  /// Get count of pending outbox items for a user
+  Future<int> getPendingCount(String userId) async {
+    final db = await _db;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as cnt FROM sync_outbox WHERE user_id = ?',
+      [userId],
+    );
+    if (result.isEmpty) return 0;
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// Clear all local data for a specific user (used on account sign-out/switch)
+  Future<void> clearAll(String userId) async {
+    final db = await _db;
+    await db.delete('local_transactions', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('sync_outbox', where: 'user_id = ?', whereArgs: [userId]);
+  }
+}

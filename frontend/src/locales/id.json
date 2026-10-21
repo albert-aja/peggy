@@ -1,0 +1,444 @@
+{
+  "categories": {
+    "anErrorOccurred": "Terjadi kesalahan",
+    "columns": {
+      "color": "Warna",
+      "icon": "Ikon",
+      "id": "ID",
+      "name": "Nama",
+      "order": "Urutan",
+      "type": "Tipe"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus kategori ini?",
+    
+    "error": "Kesalahan",
+    "form": {
+      "svgPath": "Path SVG",
+      "svgPathPlaceholder": "/assets/icons/icon.svg",
+      "color": "Warna",
+      "colorPlaceholder": "cth. #22c55e",
+      "expense": "Pengeluaran",
+      "icon": "Ikon",
+      "iconPlaceholder": "cth. 🛒",
+      "income": "Pemasukan",
+      "name": "Nama",
+      "namePlaceholder": "cth. Belanja",
+      "sortOrder": "Urutan Tampil",
+      "sortOrderPlaceholder": "Urutan tampil",
+      "type": "Tipe"
+    },
+    "searchPlaceholder": "Cari kategori berdasarkan nama...",
+    "subtitle": "Kelola kategori produk Anda",
+    "title": "Kategori"
+  },
+  "categoryTypes": {
+    "addButton": "Tambah Jenis Kategori",
+    "addTitle": "Tambah Jenis Kategori Baru",
+    "allItems": "Semua Jenis Kategori",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus jenis kategori ini?",
+    "editTitle": "Edit Jenis Kategori",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Pengeluaran",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} jenis kategori",
+    "searchPlaceholder": "Cari jenis kategori...",
+    "subtitle": "Kelola jenis kategori",
+    "title": "Jenis Kategori"
+  },
+  "classificationRules": {
+    "subtitle": "Konfigurasi aturan klasifikasi",
+    "title": "Aturan Klasifikasi"
+  },
+  "common": {
+    "add": "Tambah",
+    "anErrorOccurred": "Terjadi kesalahan",
+    "cancel": "Batal",
+    "create": "Buat",
+    "delete": "Hapus",
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus item ini?",
+    "showingCount": "Menampilkan {{count}} dari {{total}} {{entity}}",
+    "error": "Kesalahan",
+    "exportExcel": "Ekspor ke Excel",
+    "exporting": "Mengekspor...",
+    "exportSuccess": "File Excel berhasil diekspor!",
+    "exportError": "Gagal mengekspor file Excel.",
+    "form": {
+      "nameEn": "Nama (Inggris)",
+      "nameEnPlaceholder": "Nama dalam bahasa Inggris",
+      "nameId": "Nama (Indonesia)",
+      "nameIdPlaceholder": "Nama dalam bahasa Indonesia"
+    },
+    "manage": "Kelola",
+    "save": "Simpan",
+    "saving": "Menyimpan...",
+    "update": "Perbarui"
+  },
+  "dashboard": {
+    "activitySubtitle": "Aktivitas Anda selama 6 bulan terakhir",
+    "backendConnection": "Koneksi Backend",
+    "backendSubtitle": "Uji koneksi API Anda",
+    "clear": "Hapus",
+    "error": "Kesalahan",
+    "fromLastMonth": "+5% dari bulan lalu",
+    "messagePlaceholder": "Masukkan pesan...",
+    "metric": "Metrik {{n}}",
+    "monthlyActivity": "Aktivitas Bulanan",
+    "response": "Respons",
+    "send": "Kirim",
+    "sending": "Mengirim...",
+    "subtitle": "Selamat datang di dasbor Peggy Anda",
+    "title": "Dasbor"
+  },
+  "enumGroup": {
+    "addButton": "Tambah Grup Enum",
+    "addTitle": "Tambah Grup Enum Baru",
+    "allItems": "Semua Grup Enum",
+    "columns": {
+      "description": "Deskripsi",
+      "entityType": "Tipe Entitas",
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus grup enum ini?",
+    "editTitle": "Edit Grup Enum",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "description": "Deskripsi",
+      "descriptionPlaceholder": "cth. Mengelompokkan enum institusi",
+      "entityType": "Tipe Entitas (slug)",
+      "entityTypePlaceholder": "cth. institution_types",
+      "name": "Nama",
+      "namePlaceholder": "cth. Jenis Institusi",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} grup enum",
+    "searchPlaceholder": "Cari grup enum...",
+    "subtitle": "Kelola grup enum yang digunakan sebagai tipe entitas untuk terjemahan",
+    "title": "Grup Enum"
+  },
+  "importExport": {
+    "title": "Pusat Ekspor Data Master",
+    "subtitle": "Ekspor catatan data master Peggy ke dalam buku kerja Excel (.xlsx) yang terorganisir",
+    "exportAll": "Ekspor Semua Data Master",
+    "exportAllDesc": "Unduh file Excel multi-lembar (.xlsx) yang berisi seluruh Kategori, Subkategori, Institusi, Mata Uang, Negara, Jenis Saku, Pedagang, Tag, dan Permintaan.",
+    "exportSelected": "Ekspor Terpilih",
+    "selectAll": "Pilih Semua",
+    "deselectAll": "Batal Pilih Semua",
+    "selectedCount": "{{count}} dari {{total}} entitas dipilih",
+    "lastExported": "Terakhir diekspor: {{date}}",
+    "neverExported": "Belum pernah diekspor di sesi ini",
+    "entitiesTitle": "Entitas Data Master",
+    "entitiesSubtitle": "Pilih masing-masing entitas atau unduh spreadsheet Excel tersendiri",
+    "records": "data",
+    "loadingData": "Memuat data...",
+    "downloadWorkbook": "Unduh Buku Kerja Multi-lembar (.xlsx)",
+    "quickExport": "Ekspor Cepat",
+    "openPage": "Kelola Data",
+    "statsTitle": "Ringkasan Ekspor",
+    "totalRecords": "Total Catatan Master",
+    "totalEntities": "Tabel Data Master",
+    "sheetsCount": "Lembar Buku Kerja"
+  },
+  "institutionTypes": {
+    "addButton": "Tambah Jenis Institusi",
+    "addTitle": "Tambah Jenis Institusi Baru",
+    "allItems": "Semua Jenis Institusi",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus jenis institusi ini?",
+    "editTitle": "Edit Jenis Institusi",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Bank",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} jenis institusi",
+    "searchPlaceholder": "Cari jenis institusi...",
+    "subtitle": "Kelola jenis institusi",
+    "title": "Jenis Institusi"
+  },
+  "login": {
+    "loginFailed": "Login gagal",
+    "password": "Kata Sandi",
+    "signIn": "Masuk",
+    "signingIn": "Sedang masuk…",
+    "subtitle": "Masuk ke akun Anda",
+    "username": "Nama Pengguna"
+  },
+  "logs": {
+    "subtitle": "Log sistem",
+    "title": "Log"
+  },
+  "menu": {
+    "categories": "Kategori",
+    "categoryTypes": "Jenis Kategori",
+    "countries": "Negara",
+    "currencies": "Mata Uang",
+    "dashboard": "Dasbor",
+    "education": "Edukasi & Pembelajaran",
+    "enumGroup": "Grup Enum",
+    "institutionTypes": "Jenis Institusi",
+    "institutions": "Institusi",
+    "masterDataRequests": "Permintaan Data",
+    "merchantTags": "Label Merchant",
+    "merchants": "Merchant",
+    "notificationStatuses": "Status Notifikasi",
+    "notificationTypes": "Jenis Notifikasi",
+    "pocketModeration": "Moderasi Dompet",
+    "pocketTypes": "Jenis Kantong",
+    "recurrenceTypes": "Jenis Perulangan",
+    "recurringStatuses": "Status Perulangan",
+    "subcategories": "Subkategori",
+    "systemBroadcasts": "Siaran Sistem",
+    "transaction": "Transaksi",
+    "transactionStatuses": "Status Transaksi",
+    "transactionTypes": "Jenis Transaksi",
+    "users": "Pengguna"
+  },
+  "metadataSchema": {
+    "subtitle": "Kelola skema metadata",
+    "title": "Skema Metadata"
+  },
+  "merchantTags": {
+    "columns": {
+      "description": "Deskripsi",
+      "id": "ID",
+      "name": "Nama"
+    },
+    "form": {
+      "description": "Deskripsi",
+      "descriptionPlaceholder": "Masukkan deskripsi",
+      "name": "Nama",
+      "namePlaceholder": "Masukkan nama label"
+    },
+    "searchPlaceholder": "Cari label merchant...",
+    "subtitle": "Kelola label merchant"
+  },
+  "nav": {
+    "classificationRules": "Aturan Klasifikasi",
+    "importExport": "Impor / Ekspor Lengkap",
+    "logs": "Log",
+    "metadataSchema": "Skema Metadata",
+    "settings": "Pengaturan",
+    "tags": "Tag",
+    "transactionSchema": "Skema Transaksi",
+    "translation": "Editor Terjemahan"
+  },
+  "notificationStatus": {
+    "addButton": "Tambah Status Notifikasi",
+    "addTitle": "Tambah Status Notifikasi Baru",
+    "allItems": "Semua Status Notifikasi",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus status notifikasi ini?",
+    "editTitle": "Edit Status Notifikasi",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Dibaca",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} status notifikasi",
+    "searchPlaceholder": "Cari status notifikasi...",
+    "subtitle": "Kelola status notifikasi",
+    "title": "Status Notifikasi"
+  },
+  "notificationTypes": {
+    "addButton": "Tambah Jenis Notifikasi",
+    "addTitle": "Tambah Jenis Notifikasi Baru",
+    "allItems": "Semua Jenis Notifikasi",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus jenis notifikasi ini?",
+    "editTitle": "Edit Jenis Notifikasi",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Push",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} jenis notifikasi",
+    "searchPlaceholder": "Cari jenis notifikasi...",
+    "subtitle": "Kelola jenis notifikasi",
+    "title": "Jenis Notifikasi"
+  },
+  "recurringStatus": {
+    "addButton": "Tambah Status Perulangan",
+    "addTitle": "Tambah Status Perulangan Baru",
+    "allItems": "Semua Status Perulangan",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus status perulangan ini?",
+    "editTitle": "Edit Status Perulangan",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Aktif",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} status perulangan",
+    "searchPlaceholder": "Cari status perulangan...",
+    "subtitle": "Kelola status perulangan",
+    "title": "Status Perulangan"
+  },
+  "settings": {
+    "activeLanguage": "Bahasa Aktif",
+    "dark": "Gelap",
+    "dualLanguageReady": "Dukungan Dua Bahasa: Bahasa Inggris & Bahasa Indonesia aktif",
+    "english": "English",
+    "indonesian": "Bahasa Indonesia",
+    "language": "Bahasa",
+    "languageDescription": "Pilih bahasa tampilan yang Anda inginkan untuk antarmuka admin",
+    "light": "Terang",
+    "subtitle": "Konfigurasi dan preferensi sistem",
+    "systemInfo": "Informasi Sistem",
+    "theme": "Tema",
+    "themeDescription": "Pilih tampilan antarmuka yang diinginkan",
+    "title": "Pengaturan",
+    "version": "Versi"
+  },
+  "sidebar": {
+    "adminPanel": "Panel Admin",
+    "darkMode": "Mode Gelap",
+    "groups": {
+      "configuration": "KONFIGURASI",
+      "externalApi": "API EKSTERNAL",
+      "overview": "Ikhtisar",
+      "rulesConfig": "KONFIG ATURAN",
+      "systemConfig": "KONFIG SISTEM",
+      "systemTools": "ALAT SISTEM",
+      "translation": "TERJEMAHAN"
+    },
+    "item": {
+      "apiPlayground": "API Playground",
+      "enum": "Enum",
+      "masterData": "Data Induk"
+    },
+    "lightMode": "Mode Terang",
+    "signOut": "Keluar"
+  },
+  "subcategories": {
+    "columns": {
+      "color": "Warna",
+      "icon": "Ikon",
+      "id": "ID",
+      "name": "Nama",
+      "parent": "Kategori Induk",
+      "type": "Tipe"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus subkategori ini?",
+    "error": "Kesalahan",
+    "form": {
+      "color": "Warna",
+      "icon": "Ikon",
+      "name": "Nama",
+      "namePlaceholder": "cth. Belanja",
+      "parent": "Kategori Induk",
+      "parentPlaceholder": "Pilih kategori induk",
+      "sortOrder": "Urutan Tampil",
+      "type": "Tipe"
+    },
+    "searchPlaceholder": "Cari subkategori...",
+    "subtitle": "Kelola subkategori",
+    "title": "Subkategori"
+  },
+  "tags": {
+    "subtitle": "Kelola tag",
+    "title": "Tag"
+  },
+  "transactionSchema": {
+    "subtitle": "Kelola skema transaksi",
+    "title": "Skema Transaksi"
+  },
+  "transactionStatus": {
+    "addButton": "Tambah Status Transaksi",
+    "addTitle": "Tambah Status Transaksi Baru",
+    "allItems": "Semua Status Transaksi",
+    "columns": {
+      "id": "ID",
+      "name": "Nama"
+    },
+    "deleteConfirm": "Apakah Anda yakin ingin menghapus status transaksi ini?",
+    "editTitle": "Edit Status Transaksi",
+    "error": "Kesalahan",
+    "form": {
+      "cancel": "Batal",
+      "create": "Buat",
+      "name": "Nama",
+      "namePlaceholder": "cth. Tertunda",
+      "saving": "Menyimpan..."
+    },
+    "itemCount": "{{count}} dari {{total}} status transaksi",
+    "searchPlaceholder": "Cari status transaksi...",
+    "subtitle": "Kelola status transaksi",
+    "title": "Status Transaksi"
+  },
+  "translations": {
+    "addError": "Gagal menambah terjemahan",
+    "addTitle": "Tambah Terjemahan",
+    "deleteConfirm": "Hapus Terjemahan",
+    "deleteDescription": "Hapus semua terjemahan untuk",
+    "deleteRow": "Hapus baris",
+    "empty": "Tidak ada terjemahan ditemukan.",
+    "filter": {
+      "all": "Semua tipe entitas"
+    },
+    "form": {
+      "cancel": "Batal",
+      "enValue": "Nilai Bahasa Inggris",
+      "enValuePlaceholder": "Terjemahan Bahasa Inggris",
+      "entityId": "ID Entitas",
+      "entityIdPlaceholder": "UUID rekaman entitas",
+      "entityType": "Tipe Entitas",
+      "field": "Kolom",
+      "fieldPlaceholder": "cth. name",
+      "idValue": "Nilai Bahasa Indonesia",
+      "idValuePlaceholder": "Terjemahan Bahasa Indonesia",
+      "saving": "Menyimpan...",
+      "selectEntityType": "pilih tipe entitas",
+      "validationError": "Tipe entitas, ID entitas, dan kolom wajib diisi."
+    },
+    "noDataFound": "Data tidak ditemukan",
+    "rowsPerPage": "Baris per halaman:",
+    "previousPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya",
+    "confirm": "Konfirmasi",
+    "loading": "Memuat terjemahan...",
+    "rows": "baris",
+    "saveError": "Gagal menyimpan terjemahan",
+    "saving": "Menyimpan...",
+    "searchPlaceholder": "Cari kunci atau nilai...",
+    "subtitle": "Kelola terjemahan entitas per bahasa",
+    "tableTitle": "Terjemahan",
+    "title": "Editor Terjemahan",
+    "unsavedChanges": "Perubahan belum disimpan"
+  }
+}

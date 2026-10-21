@@ -1,0 +1,53 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: business-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/peggy_business
+    username: peggy
+    password: peggy
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 6000ms
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+base-service:
+  url: http://localhost:8081
+
+dubbo:
+  application:
+    name: business-service
+  registry:
+    address: zookeeper://127.0.0.1:2181
+  protocol:
+    name: dubbo
+    port: 20881
+
+peggy:
+  scheduler:
+    recurring:
+      cron: "${PEGGY_RECURRING_CRON:0 * * * * ?}"
+    market-feeds:
+      enabled: ${PEGGY_MARKET_FEED_ENABLED:true}
+      cron: "${PEGGY_MARKET_FEED_CRON:0 0 */4 * * ?}"
+    email-digest:
+      enabled: ${PEGGY_EMAIL_DIGEST_ENABLED:true}
+      cron: "${PEGGY_EMAIL_DIGEST_CRON:0 0 8 1 * ?}"
+  mail:
+    from-address: "${PEGGY_MAIL_FROM:no-reply@peggy.app}"
+    from-name: "${PEGGY_MAIL_FROM_NAME:Peggy Financial Intelligence}"
+
+

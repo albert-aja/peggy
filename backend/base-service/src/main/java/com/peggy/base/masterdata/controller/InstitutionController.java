@@ -1,0 +1,64 @@
+package com.peggy.base.masterdata.controller;
+
+import com.peggy.base.common.exception.BusinessException;
+import com.peggy.base.masterdata.converter.InstitutionConverter;
+import com.peggy.base.masterdata.dto.InstitutionDTO;
+import com.peggy.base.masterdata.entity.Institution;
+import com.peggy.base.masterdata.service.InstitutionService;
+import com.peggy.shared.dto.BaseResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping({"/api/masterdata/institutions", "/api/institutions"})
+@RequiredArgsConstructor
+public class InstitutionController {
+
+	private final InstitutionService institutionService;
+	private final InstitutionConverter institutionConverter;
+
+	@GetMapping
+	public BaseResponse<List<InstitutionDTO>> list() {
+		return BaseResponse.ok(institutionService.list().stream().map(institutionConverter::toDto).toList());
+	}
+
+	@GetMapping("/{id}")
+	public BaseResponse<InstitutionDTO> getById(@PathVariable Long id) {
+		return BaseResponse.ok(institutionConverter.toDto(require(id)));
+	}
+
+	@PostMapping
+	public BaseResponse<InstitutionDTO> create(@Valid @RequestBody InstitutionDTO dto) {
+		dto.setId(null);
+		Institution entity = institutionConverter.toEntity(dto);
+		institutionService.save(entity);
+		return BaseResponse.ok(institutionConverter.toDto(entity));
+	}
+
+	@PutMapping("/{id}")
+	public BaseResponse<InstitutionDTO> update(@PathVariable Long id, @Valid @RequestBody InstitutionDTO dto) {
+		require(id);
+		dto.setId(id);
+		Institution entity = institutionConverter.toEntity(dto);
+		institutionService.updateById(entity);
+		return BaseResponse.ok(institutionConverter.toDto(entity));
+	}
+
+	@DeleteMapping("/{id}")
+	public BaseResponse<Void> delete(@PathVariable Long id) {
+		require(id);
+		institutionService.removeById(id);
+		return BaseResponse.ok(null);
+	}
+
+	private Institution require(Long id) {
+		Institution entity = institutionService.getById(id);
+		if (entity == null) {
+			throw new BusinessException("INSTITUTION_NOT_FOUND", "Institution not found: " + id);
+		}
+		return entity;
+	}
+}

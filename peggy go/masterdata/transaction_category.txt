@@ -1,0 +1,24 @@
+expense
+
+food              → fork-knife
+transport         → truck / car
+bills             → receipt-percent
+shopping          → shopping-bag
+entertainment     → film
+health            → heart / medical-cross
+education         → academic-cap
+personal_care     → user / sparkles
+insurance         → shield-check
+debt_payment      → credit-card
+charity           → heart-hand
+vacation          → airplane
+other_expense     → squares-2x2
+
+income
+
+salary            → briefcase
+business          → building-office
+investment        → chart-bar / trending-up
+bonus             → gift
+debt_receivable   → arrow-down-circle
+other_income      → wallet
