@@ -2,7 +2,9 @@ import 'package:sqflite/sqflite.dart' hide Transaction;
 import 'package:peggy/data/datasources/local/app_database.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
+import 'package:peggy/data/models/sync_conflict_item.dart';
 import 'package:peggy/data/models/transaction_audit_entry.dart';
+import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/domain/repositories/transaction_repository.dart';
 
 class LocalTransactionRepository implements ITransactionRepository {
@@ -13,9 +15,14 @@ class LocalTransactionRepository implements ITransactionRepository {
 
   Future<Database> get _db => _appDatabase.database;
 
-  /// Retrieve all transactions for a user (by default active ones or including voided if requested)
+  /// Retrieve transactions for a user with optional limit and offset pagination
   @override
-  Future<List<Transaction>> getTransactions(String userId, {bool includeVoided = true}) async {
+  Future<List<Transaction>> getTransactions(
+    String userId, {
+    bool includeVoided = true,
+    int? limit,
+    int? offset,
+  }) async {
     final db = await _db;
     final whereClause = includeVoided
         ? 'user_id = ? AND is_deleted = 0'
@@ -29,8 +36,29 @@ class LocalTransactionRepository implements ITransactionRepository {
       where: whereClause,
       whereArgs: whereArgs,
       orderBy: 'date DESC',
+      limit: limit,
+      offset: offset,
     );
     return maps.map((m) => Transaction.fromMap(m)).toList();
+  }
+
+  /// Total count of non-deleted transactions for a user
+  @override
+  Future<int> getTransactionCount(String userId, {bool includeVoided = true}) async {
+    final db = await _db;
+    final whereClause = includeVoided
+        ? 'user_id = ? AND is_deleted = 0'
+        : 'user_id = ? AND is_deleted = 0 AND status != ?';
+    final whereArgs = includeVoided
+        ? [userId]
+        : [userId, 'voided'];
+
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as cnt FROM local_transactions WHERE $whereClause',
+      whereArgs,
+    );
+    if (result.isEmpty) return 0;
+    return Sqflite.firstIntValue(result) ?? 0;
   }
 
   /// Retrieve a transaction by ID
@@ -73,6 +101,15 @@ class LocalTransactionRepository implements ITransactionRepository {
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
+      if (transaction.isSplit) {
+        for (final split in transaction.splits!) {
+          await txn.insert(
+            'local_transaction_splits',
+            split.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
     });
   }
 
@@ -102,6 +139,20 @@ class LocalTransactionRepository implements ITransactionRepository {
           auditEntry.toMap(),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+      }
+      if (transaction.splits != null) {
+        await txn.delete(
+          'local_transaction_splits',
+          where: 'transaction_id = ?',
+          whereArgs: [transaction.id],
+        );
+        for (final split in transaction.splits!) {
+          await txn.insert(
+            'local_transaction_splits',
+            split.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
       }
     });
   }
@@ -266,6 +317,15 @@ class LocalTransactionRepository implements ITransactionRepository {
         tx.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      if (tx.isSplit) {
+        for (final split in tx.splits!) {
+          batch.insert(
+            'local_transaction_splits',
+            split.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
     }
     await batch.commit(noResult: true);
   }
@@ -379,5 +439,105 @@ class LocalTransactionRepository implements ITransactionRepository {
     final db = await _db;
     await db.delete('local_transactions', where: 'user_id = ?', whereArgs: [userId]);
     await db.delete('sync_outbox', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete('sync_conflicts');
+  }
+
+  /// Persist or update a detected conflict
+  Future<void> saveConflict(SyncConflictItem conflict) async {
+    final db = await _db;
+    await db.insert(
+      'sync_conflicts',
+      conflict.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Retrieve all unresolved conflicts
+  Future<List<SyncConflictItem>> getUnresolvedConflicts() async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'sync_conflicts',
+      where: 'status = ?',
+      whereArgs: ['UNRESOLVED'],
+      orderBy: 'created_at DESC',
+    );
+    return maps.map((m) => SyncConflictItem.fromMap(m)).toList();
+  }
+
+  /// Get count of unresolved conflicts
+  Future<int> getConflictCount() async {
+    final db = await _db;
+    final result = await db.rawQuery(
+      "SELECT COUNT(*) as cnt FROM sync_conflicts WHERE status = 'UNRESOLVED'",
+    );
+    if (result.isEmpty) return 0;
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// Mark conflict as resolved
+  Future<void> markConflictResolved(String conflictId, String resolutionType) async {
+    final db = await _db;
+    await db.update(
+      'sync_conflicts',
+      {
+        'status': 'RESOLVED',
+        'resolution_type': resolutionType,
+        'resolved_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [conflictId],
+    );
+  }
+
+  /// Release outbox item from PROCESSING lock back to PENDING on conflict or failure
+  Future<void> releaseOutboxProcessing(String operationId, {String? status, String? error}) async {
+    final db = await _db;
+    await db.rawUpdate(
+      'UPDATE sync_outbox SET status = ?, last_error = ? WHERE operation_id = ?',
+      [status ?? 'PENDING', error, operationId],
+    );
+  }
+
+  /// Remove resolved conflict record
+  Future<void> deleteConflict(String conflictId) async {
+    final db = await _db;
+    await db.delete(
+      'sync_conflicts',
+      where: 'id = ?',
+      whereArgs: [conflictId],
+    );
+  }
+
+  /// Retrieve category splits for a specific transaction
+  @override
+  Future<List<TransactionCategorySplit>> getSplitsForTransaction(String transactionId) async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_transaction_splits',
+      where: 'transaction_id = ?',
+      whereArgs: [transactionId],
+      orderBy: 'amount DESC',
+    );
+    return maps.map((m) => TransactionCategorySplit.fromMap(m)).toList();
+  }
+
+  /// Save or replace category splits for a specific transaction
+  @override
+  Future<void> saveSplits(String transactionId, List<TransactionCategorySplit> splits) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'local_transaction_splits',
+        where: 'transaction_id = ?',
+        whereArgs: [transactionId],
+      );
+      for (final split in splits) {
+        await txn.insert(
+          'local_transaction_splits',
+          split.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 }

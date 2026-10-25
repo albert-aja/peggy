@@ -9,8 +9,14 @@ import 'package:peggy/domain/aquascape/services/aquascape_storage.dart';
 import 'package:peggy/domain/aquascape/services/creature_catalogue.dart';
 import 'package:peggy/domain/aquascape/services/financial_visual_mapper.dart';
 
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});

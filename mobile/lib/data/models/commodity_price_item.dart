@@ -368,3 +368,29 @@ class RegionPriceComparison {
   bool get isIdentical => (priceA - priceB).abs() < 0.001;
   String get cheaperRegion => priceA <= priceB ? regionA : regionB;
 }
+
+/// Represents a historical price observation point for trend charting
+class CommodityPriceHistoryPoint {
+  final DateTime date;
+  final double price;
+  final double changePercent;
+
+  const CommodityPriceHistoryPoint({
+    required this.date,
+    required this.price,
+    this.changePercent = 0.0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'price': price,
+        'changePercent': changePercent,
+      };
+
+  factory CommodityPriceHistoryPoint.fromJson(Map<String, dynamic> json) =>
+      CommodityPriceHistoryPoint(
+        date: DateTime.parse(json['date'] as String),
+        price: (json['price'] as num).toDouble(),
+        changePercent: (json['changePercent'] as num?)?.toDouble() ?? 0.0,
+      );
+}

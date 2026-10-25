@@ -17,13 +17,21 @@ import {
   Sun,
   ChevronDown,
   CircleSmall,
+  Server,
+  Activity,
+  Clock,
+  QrCode,
+  Gauge,
+  ShieldCheck,
+  KeyRound,
+  Sliders,
   LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/utils";
 import type { Admin } from "../stores/authStore";
-import { useThemeStore } from "../stores/themeStore";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface NavItem {
   id?: string;
@@ -242,6 +250,12 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
         href: "#/settings",
         icon: Settings,
       },
+      {
+        id: "rbac-matrix",
+        label: "RBAC Permissions Matrix",
+        href: "#/rbac-matrix",
+        icon: KeyRound,
+      },
     ],
   },
   {
@@ -259,6 +273,48 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
         label: "Historical Balances",
         href: "#/historical-balances",
         icon: Database,
+      },
+      {
+        id: "redis-cache",
+        label: "Redis Cache Inspector",
+        href: "#/redis-cache",
+        icon: Server,
+      },
+      {
+        id: "websocket-telemetry",
+        label: "WebSocket Telemetry",
+        href: "#/websocket-telemetry",
+        icon: Activity,
+      },
+      {
+        id: "scheduled-jobs",
+        label: "Scheduled Jobs Console",
+        href: "#/scheduled-jobs",
+        icon: Clock,
+      },
+      {
+        id: "mock-banking-simulator",
+        label: "Mock Banking Simulator",
+        href: "#/mock-banking-simulator",
+        icon: QrCode,
+      },
+      {
+        id: "sla-probes",
+        label: "Synthetic SLA & Latency Probes",
+        href: "#/sla-probes",
+        icon: Gauge,
+      },
+      {
+        id: "data-quality",
+        label: "Data Quality Center",
+        href: "#/data-quality",
+        icon: ShieldCheck,
+      },
+      {
+        id: "feature-flags",
+        label: "Feature Flags & Remote Config",
+        href: "#/feature-flags",
+        icon: Sliders,
       },
     ],
   },
@@ -357,7 +413,6 @@ export function Sidebar({ onSignOut, admin }: SidebarProps) {
   const [open, setOpen] = useState(true);
   const [active, setActive] = useState("#/");
   const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
-  const { theme, toggle: toggleTheme } = useThemeStore();
 
   const toggleLanguage = () => {
     const next = i18n.language === "en" ? "id" : "en";
@@ -431,18 +486,8 @@ export function Sidebar({ onSignOut, admin }: SidebarProps) {
             </span>
           </button>
 
-          {/* Dark mode toggle */}
-          <button
-            onClick={toggleTheme}
-            className="flex items-center gap-3 w-full px-4 py-2 rounded-md text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-          >
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-            <span>
-              {theme === "dark"
-                ? t("sidebar.lightMode")
-                : t("sidebar.darkMode")}
-            </span>
-          </button>
+          {/* Sleek Theme Toggle */}
+          <ThemeToggle variant="sidebar" />
 
           {admin && (
             <p className="text-xs text-muted-foreground truncate px-1">

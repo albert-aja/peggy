@@ -15,6 +15,7 @@ import 'package:peggy/presentation/screens/aquascape/aquascape_shop_sheet.dart';
 import 'package:peggy/presentation/screens/aquascape/creature_inspector_sheet.dart';
 import 'package:peggy/presentation/screens/aquascape/financial_echo_sheet.dart';
 import 'package:peggy/presentation/screens/achievements_screen.dart';
+import 'package:peggy/presentation/widgets/aquascape_canvas.dart';
 
 class AquascapeMainScreen extends StatefulWidget {
   final VoidCallback onOpenDlcManager;
@@ -124,7 +125,7 @@ class _AquascapeMainScreenState extends State<AquascapeMainScreen> with SingleTi
                 _previousScale = details.scale;
               }
             },
-            child: GameWidget(game: _game),
+            child: AquascapeCanvas(game: _game),
           ),
 
           // 2. In-World Floating Zone Health Card (Left side)

@@ -13,6 +13,7 @@ public class UserProfileDTO {
 	private BigDecimal disciplineScore;
 	private BigDecimal impulsivenessScore;
 	private BigDecimal consistencyScore;
+	private String timezone;
 	private LocalDateTime createTime;
 	private LocalDateTime updateTime;
 }

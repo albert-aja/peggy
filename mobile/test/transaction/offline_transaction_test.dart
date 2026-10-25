@@ -53,6 +53,36 @@ class MockApiDataService implements ApiDataService {
       'data': {'results': results},
     };
   }
+
+  Map<String, dynamic>? customResolveResponse;
+
+  @override
+  Future<Map<String, dynamic>> resolveConflict({
+    required String operationId,
+    required String clientId,
+    int? serverTransactionId,
+    required String resolutionType,
+    required int expectedServerVersion,
+    Map<String, dynamic>? localData,
+  }) async {
+    if (shouldFailNetwork) {
+      throw Exception('Connection timed out');
+    }
+    if (customResolveResponse != null) {
+      return customResolveResponse!;
+    }
+    return {
+      'code': 200,
+      'data': {
+        'operationId': operationId,
+        'clientId': clientId,
+        'serverTransactionId': serverTransactionId ?? 1001,
+        'status': 'SYNCED',
+        'serverVersion': expectedServerVersion + 1,
+        'message': 'Resolution applied',
+      },
+    };
+  }
 }
 
 void main() {
@@ -412,6 +442,132 @@ void main() {
       final stored = await repository.getById(tx.id, userA);
       expect(stored!.syncStatus, SyncStatus.failed);
       expect(stored.version, 4);
+
+      // Verify conflict was recorded to SQLite sync_conflicts table
+      final conflicts = await repository.getUnresolvedConflicts();
+      expect(conflicts.length, 1);
+      expect(conflicts.first.clientId, 'tx-conflict-1');
+      expect(conflicts.first.serverVersion, 4);
+      expect(syncService.conflictCount.value, 1);
+    });
+
+    test('Sync conflicts survive application restart simulation', () async {
+      mockApi.customBatchResponse = {
+        'code': 200,
+        'data': {
+          'results': [
+            {
+              'operationId': 'op-conflict-survive',
+              'clientId': 'tx-conflict-survive',
+              'serverTransactionId': 9010,
+              'status': 'CONFLICT',
+              'serverVersion': 3,
+              'conflictReason': 'VERSION_MISMATCH',
+              'conflictingFields': ['amount'],
+              'allowedResolutions': ['KEEP_LOCAL', 'KEEP_SERVER'],
+              'message': 'Version conflict',
+            }
+          ]
+        }
+      };
+
+      final tx = Transaction(
+        id: 'tx-conflict-survive',
+        title: 'Dinner Bill',
+        amount: 85000.0,
+        type: TransactionType.expense,
+        category: 'food',
+        date: DateTime.now(),
+        userId: userA,
+        version: 1,
+      );
+      await repository.saveTransactionWithOutbox(
+        tx,
+        SyncOutboxItem(
+          operationId: 'op-conflict-survive',
+          userId: userA,
+          entityType: 'transaction',
+          entityId: tx.id,
+          operationType: 'UPDATE',
+          payload: tx.toMap(),
+          version: 1,
+        ),
+      );
+
+      await syncService.syncPendingOperations(userId: userA);
+
+      // Verify conflict recorded
+      expect(await repository.getConflictCount(), 1);
+
+      // Simulate App Restart by creating new service instances pointing to same repository
+      final newSyncService = OfflineSyncService(repository: repository, api: mockApi);
+      await newSyncService.refreshPendingCount();
+
+      expect(newSyncService.conflictCount.value, 1);
+      final restoredConflicts = await newSyncService.getUnresolvedConflicts();
+      expect(restoredConflicts.length, 1);
+      expect(restoredConflicts.first.clientId, 'tx-conflict-survive');
+      expect(restoredConflicts.first.serverVersion, 3);
+    });
+
+    test('Resolving conflict with KEEP_LOCAL marks outbox processed and resolves conflict', () async {
+      mockApi.customBatchResponse = {
+        'code': 200,
+        'data': {
+          'results': [
+            {
+              'operationId': 'op-res-test',
+              'clientId': 'tx-res-test',
+              'serverTransactionId': 9011,
+              'status': 'CONFLICT',
+              'serverVersion': 2,
+              'message': 'Version conflict',
+            }
+          ]
+        }
+      };
+
+      final tx = Transaction(
+        id: 'tx-res-test',
+        title: 'Books',
+        amount: 150000.0,
+        type: TransactionType.expense,
+        category: 'education',
+        date: DateTime.now(),
+        userId: userA,
+        version: 1,
+      );
+      await repository.saveTransactionWithOutbox(
+        tx,
+        SyncOutboxItem(
+          operationId: 'op-res-test',
+          userId: userA,
+          entityType: 'transaction',
+          entityId: tx.id,
+          operationType: 'UPDATE',
+          payload: tx.toMap(),
+          version: 1,
+        ),
+      );
+
+      await syncService.syncPendingOperations(userId: userA);
+      final conflicts = await repository.getUnresolvedConflicts();
+      expect(conflicts.length, 1);
+
+      // Resolve conflict with KEEP_LOCAL
+      final ok = await syncService.resolveConflict(
+        conflict: conflicts.first,
+        resolutionType: 'KEEP_LOCAL',
+      );
+      expect(ok, isTrue);
+
+      // Conflict should now be resolved
+      expect(await repository.getConflictCount(), 0);
+      expect(syncService.conflictCount.value, 0);
+
+      // Outbox item should be removed/processed
+      final remaining = await repository.getPendingOutbox(userA);
+      expect(remaining.any((op) => op.operationId == 'op-res-test'), isFalse);
     });
   });
 

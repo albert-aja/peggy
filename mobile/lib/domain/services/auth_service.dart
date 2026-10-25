@@ -43,7 +43,10 @@ class AuthService {
   }
 
   /// Authenticate with biometric
-  Future<bool> authenticate() async {
+  Future<bool> authenticate({
+    String localizedReason = 'Please authenticate to access your wallet',
+    bool biometricOnly = true,
+  }) async {
     try {
       final isDeviceSupported = await _localAuth.canCheckBiometrics;
 
@@ -52,8 +55,8 @@ class AuthService {
       }
 
       final isAuthenticated = await _localAuth.authenticate(
-        localizedReason: 'Please authenticate to access your wallet',
-        biometricOnly: true,
+        localizedReason: localizedReason,
+        biometricOnly: biometricOnly,
         persistAcrossBackgrounding: true,
       );
 

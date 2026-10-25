@@ -23,11 +23,17 @@ public class UserProfileServiceImpl
 			existing.setDisciplineScore(profile.getDisciplineScore());
 			existing.setImpulsivenessScore(profile.getImpulsivenessScore());
 			existing.setConsistencyScore(profile.getConsistencyScore());
+			if (profile.getTimezone() != null && !profile.getTimezone().isBlank()) {
+				existing.setTimezone(profile.getTimezone());
+			}
 			updateById(existing);
 			return existing;
 		} else {
 			profile.setId(null);
 			profile.setUserId(userId);
+			if (profile.getTimezone() == null || profile.getTimezone().isBlank()) {
+				profile.setTimezone("UTC");
+			}
 			save(profile);
 			return profile;
 		}

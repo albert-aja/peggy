@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:peggy/data/datasources/local/local_transaction_repository.dart';
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
+import 'package:peggy/data/models/sync_conflict_item.dart';
 import 'package:peggy/data/models/transaction.dart';
 
 class QueuedOperation {
@@ -47,6 +48,7 @@ class OfflineSyncService {
   final ApiDataService _api;
 
   final ValueNotifier<int> pendingCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> conflictCount = ValueNotifier<int>(0);
   final ValueNotifier<bool> isSyncing = ValueNotifier<bool>(false);
   final ValueNotifier<bool> isOnline = ValueNotifier<bool>(true);
   final ValueNotifier<SyncStatus> syncStatus = ValueNotifier<SyncStatus>(SyncStatus.synced);
@@ -65,14 +67,16 @@ class OfflineSyncService {
     return _instance;
   }
 
+  Future<void>? initialLoadFuture;
+
   OfflineSyncService._internal()
       : _repository = LocalTransactionRepository(),
         _api = ApiDataService() {
-    _loadInitialCount();
+    initialLoadFuture = _loadInitialCount();
   }
 
   OfflineSyncService._custom(this._repository, this._api) {
-    _loadInitialCount();
+    initialLoadFuture = _loadInitialCount();
   }
 
   String _getActiveUserId() {
@@ -85,18 +89,34 @@ class OfflineSyncService {
   }
 
   Future<void> _loadInitialCount() async {
-    final userId = _getActiveUserId();
-    final count = await _repository.getPendingCount(userId);
-    pendingCount.value = count;
-    syncStatus.value = count > 0 ? SyncStatus.pending : SyncStatus.synced;
+    try {
+      final userId = _getActiveUserId();
+      final count = await _repository.getPendingCount(userId);
+      final conflicts = await _repository.getConflictCount();
+      pendingCount.value = count;
+      conflictCount.value = conflicts;
+      syncStatus.value = conflicts > 0
+          ? SyncStatus.failed
+          : (count > 0 ? SyncStatus.pending : SyncStatus.synced);
+    } catch (_) {
+      // Ignored if database is closed or in testing environment
+    }
   }
 
   Future<void> refreshPendingCount() async {
-    final userId = _getActiveUserId();
-    final count = await _repository.getPendingCount(userId);
-    pendingCount.value = count;
-    if (!isSyncing.value) {
-      syncStatus.value = count > 0 ? SyncStatus.pending : SyncStatus.synced;
+    try {
+      final userId = _getActiveUserId();
+      final count = await _repository.getPendingCount(userId);
+      final conflicts = await _repository.getConflictCount();
+      pendingCount.value = count;
+      conflictCount.value = conflicts;
+      if (!isSyncing.value) {
+        syncStatus.value = conflicts > 0
+            ? SyncStatus.failed
+            : (count > 0 ? SyncStatus.pending : SyncStatus.synced);
+      }
+    } catch (_) {
+      // Ignored if database is closed or in testing environment
     }
   }
 
@@ -119,7 +139,7 @@ class OfflineSyncService {
     List<SyncOutboxItem> pendingOps = [];
 
     try {
-      pendingOps = await _repository.getPendingOutbox(targetUserId, limit: 50);
+      pendingOps = await _repository.getPendingOutbox(targetUserId, limit: 100);
       if (pendingOps.isEmpty) {
         pendingCount.value = 0;
         syncStatus.value = SyncStatus.synced;
@@ -189,7 +209,40 @@ class OfflineSyncService {
           );
           syncedCount++;
         } else if (status == 'CONFLICT') {
+          final serverData = (res['currentServerData'] is Map<String, dynamic>)
+              ? (res['currentServerData'] as Map<String, dynamic>)
+              : <String, dynamic>{};
+          final conflictingFields = (res['conflictingFields'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              ['version'];
+          final allowedResolutions = (res['allowedResolutions'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              ['KEEP_LOCAL', 'KEEP_SERVER'];
+          final conflictReason = res['conflictReason'] as String? ?? 'VERSION_MISMATCH';
+
+          final conflictItem = SyncConflictItem(
+            id: 'conflict-${op.operationId}',
+            operationId: op.operationId,
+            clientId: op.entityId,
+            serverTransactionId: res['serverTransactionId'] as int?,
+            localPayload: op.payload,
+            serverPayload: serverData,
+            conflictingFields: conflictingFields,
+            allowedResolutions: allowedResolutions,
+            conflictReason: conflictReason,
+            serverVersion: serverVersion,
+            localVersion: op.version,
+          );
+
+          await _repository.saveConflict(conflictItem);
           await _repository.markTransactionConflict(op.entityId, serverVersion);
+          await _repository.releaseOutboxProcessing(
+            op.operationId,
+            status: 'FAILED',
+            error: res['message'] as String? ?? 'Version conflict detected',
+          );
           lastSyncError.value = res['message'] as String? ?? 'Version conflict detected on server';
         } else {
           final errorMsg = res['message'] as String? ?? 'Operation rejected by server';
@@ -239,8 +292,95 @@ class OfflineSyncService {
     cancelRetries();
     _consecutiveFailures = 0;
     pendingCount.value = 0;
+    conflictCount.value = 0;
     syncStatus.value = SyncStatus.synced;
     lastSyncError.value = null;
+  }
+
+  /// Fetch all unresolved sync conflicts stored in SQLite
+  Future<List<SyncConflictItem>> getUnresolvedConflicts() {
+    return _repository.getUnresolvedConflicts();
+  }
+
+  /// Resolves an offline transaction sync conflict with server-side optimistic revalidation
+  Future<bool> resolveConflict({
+    required SyncConflictItem conflict,
+    required String resolutionType,
+  }) async {
+    try {
+      final response = await _api.resolveConflict(
+        operationId: conflict.operationId,
+        clientId: conflict.clientId,
+        serverTransactionId: conflict.serverTransactionId,
+        resolutionType: resolutionType,
+        expectedServerVersion: conflict.serverVersion,
+        localData: conflict.localPayload,
+      );
+
+      final data = response['data'] as Map<String, dynamic>? ?? response;
+      final status = (data['status'] as String?)?.toUpperCase() ?? 'SYNCED';
+
+      if (status == 'SYNCED') {
+        final serverVersion = (data['serverVersion'] as int?) ?? (conflict.serverVersion + 1);
+
+        if (resolutionType == 'KEEP_SERVER') {
+          // Accept server version: update local transaction fields if server payload exists
+          final serverData = data['currentServerData'] as Map<String, dynamic>? ?? conflict.serverPayload;
+          if (serverData.isNotEmpty) {
+            final existing = await _repository.getById(conflict.clientId, _getActiveUserId());
+            if (existing != null) {
+              final updatedTx = existing.copyWith(
+                amount: (serverData['amount'] as num?)?.toDouble() ?? existing.amount,
+                title: (serverData['merchantName'] as String?) ?? existing.title,
+                version: serverVersion,
+                syncStatus: SyncStatus.synced,
+              );
+              await _repository.updateTransactionWithOutbox(
+                updatedTx,
+                SyncOutboxItem(
+                  operationId: 'res-outbox-${DateTime.now().millisecondsSinceEpoch}',
+                  userId: _getActiveUserId(),
+                  entityType: 'transaction',
+                  entityId: conflict.clientId,
+                  operationType: 'UPDATE',
+                  payload: {},
+                  version: serverVersion,
+                  status: 'PROCESSED',
+                ),
+              );
+            }
+          }
+        }
+
+        await _repository.markOutboxProcessed(
+          conflict.operationId,
+          entityId: conflict.clientId,
+          serverVersion: serverVersion,
+        );
+        await _repository.markConflictResolved(conflict.id, resolutionType);
+        await refreshPendingCount();
+        return true;
+      } else if (status == 'CONFLICT') {
+        // Stale preview: server state updated in the meantime
+        final updatedServerVersion = (data['serverVersion'] as int?) ?? conflict.serverVersion;
+        final updatedServerData = data['currentServerData'] as Map<String, dynamic>? ?? conflict.serverPayload;
+        final updatedConflict = conflict.copyWith(
+          serverVersion: updatedServerVersion,
+          serverPayload: updatedServerData,
+          conflictReason: data['conflictReason'] as String? ?? 'STALE_PREVIEW',
+        );
+        await _repository.saveConflict(updatedConflict);
+        lastSyncError.value = data['message'] as String? ?? 'Server state updated. Please review latest changes.';
+        await refreshPendingCount();
+        return false;
+      } else {
+        lastSyncError.value = data['message'] as String? ?? 'Conflict resolution failed';
+        return false;
+      }
+    } catch (e) {
+      lastSyncError.value = 'Resolution error: $e';
+      return false;
+    }
   }
 
   // Backward compatibility methods for SharedPreferences cache

@@ -29,8 +29,13 @@ class TransactionCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: category.color.withValues(alpha: 0.2),
-          child: Icon(category.icon, color: category.color),
+          backgroundColor: transaction.isSplit
+              ? Colors.deepPurple.withValues(alpha: 0.2)
+              : category.color.withValues(alpha: 0.2),
+          child: Icon(
+            transaction.isSplit ? Icons.call_split_rounded : category.icon,
+            color: transaction.isSplit ? Colors.deepPurpleAccent : category.color,
+          ),
         ),
         title: Row(
           children: [
@@ -76,8 +81,14 @@ class TransactionCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  category.getName(l10n),
-                  style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                  transaction.isSplit
+                      ? 'Split (${transaction.splits!.length})'
+                      : category.getName(l10n),
+                  style: TextStyle(
+                    color: transaction.isSplit ? Colors.deepPurpleAccent : Colors.grey[500],
+                    fontSize: 11,
+                    fontWeight: transaction.isSplit ? FontWeight.bold : FontWeight.normal,
+                  ),
                 ),
               ],
             ),

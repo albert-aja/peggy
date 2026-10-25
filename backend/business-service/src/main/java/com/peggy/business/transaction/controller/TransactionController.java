@@ -103,6 +103,15 @@ public class TransactionController {
 		return BaseResponse.ok(response);
 	}
 
+	@PostMapping("/sync/resolve")
+	public BaseResponse<com.peggy.business.transaction.dto.TransactionSyncResultDTO> resolveConflict(
+			@RequestHeader("X-User-Id") Long userId,
+			@Valid @RequestBody com.peggy.business.transaction.dto.SyncConflictResolutionRequest request) {
+		com.peggy.business.transaction.dto.TransactionSyncResultDTO response = transactionService.resolveConflict(userId, request);
+		redisService.evictUserPocketsCache(userId);
+		return BaseResponse.ok(response);
+	}
+
 	@PutMapping("/{id}")
 	public BaseResponse<TransactionDTO> update(
 			@RequestHeader("X-User-Id") Long userId, @PathVariable Long id, @Valid @RequestBody TransactionDTO dto) {

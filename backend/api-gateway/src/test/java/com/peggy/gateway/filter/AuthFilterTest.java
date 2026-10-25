@@ -95,4 +95,29 @@ class AuthFilterTest {
 						"ROLE_USER".equals(ex.getRequest().getHeaders().getFirst("X-User-Role"))
 		));
 	}
+
+	@Test
+	@DisplayName("Token issued before its device was revoked is rejected; newer token passes")
+	void testRevokedDeviceRejected() {
+		String token = "device-token";
+		MockServerHttpRequest request = MockServerHttpRequest.get("/api/pockets")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+				.header("X-Device-Id", "dev-1")
+				.build();
+
+		Claims claims = mock(Claims.class);
+		when(claims.getSubject()).thenReturn("99");
+		when(jwtUtil.parseClaims(token)).thenReturn(claims);
+		when(redisService.getDeviceRevokedAt(99L, "dev-1")).thenReturn(5000L);
+
+		when(claims.getIssuedAt()).thenReturn(new java.util.Date(4000L));
+		MockServerWebExchange stale = MockServerWebExchange.from(request);
+		StepVerifier.create(filter.filter(stale, chain)).verifyComplete();
+		assertThat(stale.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+		when(claims.getIssuedAt()).thenReturn(new java.util.Date(6000L));
+		MockServerWebExchange fresh = MockServerWebExchange.from(request);
+		StepVerifier.create(filter.filter(fresh, chain)).verifyComplete();
+		assertThat(fresh.getResponse().getStatusCode()).isNull();
+	}
 }

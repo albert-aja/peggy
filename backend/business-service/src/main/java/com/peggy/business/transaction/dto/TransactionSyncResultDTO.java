@@ -21,4 +21,7 @@ public class TransactionSyncResultDTO {
 	private Integer serverVersion;
 	private String message;
 	private TransactionDTO currentServerData;
+	private String conflictReason;
+	private java.util.List<String> conflictingFields;
+	private java.util.List<String> allowedResolutions;
 }

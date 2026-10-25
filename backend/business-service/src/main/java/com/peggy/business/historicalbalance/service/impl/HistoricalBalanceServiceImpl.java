@@ -41,11 +41,15 @@ public class HistoricalBalanceServiceImpl implements HistoricalBalanceService {
 	private final TransactionMapper transactionMapper;
 	private final TransferMapper transferMapper;
 
+	private LocalDate nowInUserZone() {
+		return LocalDate.now(com.peggy.business.common.timezone.TimezoneContext.getZoneId());
+	}
+
 	@Override
 	public HistoricalBalanceDTO getHistoricalBalance(Long userId, Long pocketId, LocalDate date) {
 		Pocket pocket = validatePocketOwned(userId, pocketId);
 		if (date == null) {
-			date = LocalDate.now();
+			date = nowInUserZone();
 		}
 
 		LocalDateTime endOfDay = date.atTime(LocalTime.MAX);
@@ -122,10 +126,10 @@ public class HistoricalBalanceServiceImpl implements HistoricalBalanceService {
 		Pocket pocket = validatePocketOwned(userId, pocketId);
 
 		if (from == null) {
-			from = LocalDate.now().minusDays(30);
+			from = nowInUserZone().minusDays(30);
 		}
 		if (to == null) {
-			to = LocalDate.now();
+			to = nowInUserZone();
 		}
 		if (from.isAfter(to)) {
 			throw new BusinessException("INVALID_DATE_RANGE", "'from' date cannot be after 'to' date");
@@ -190,7 +194,7 @@ public class HistoricalBalanceServiceImpl implements HistoricalBalanceService {
 	@Override
 	public CombinedHistoricalBalanceDTO getCombinedHistoricalBalance(Long userId, LocalDate date) {
 		if (date == null) {
-			date = LocalDate.now();
+			date = nowInUserZone();
 		}
 		List<Pocket> userPockets = pocketService.listByUserId(userId);
 		if (userPockets == null || userPockets.isEmpty()) {
@@ -247,8 +251,8 @@ public class HistoricalBalanceServiceImpl implements HistoricalBalanceService {
 	@Override
 	public HistoricalBalanceSeriesResponseDTO getCombinedHistoricalSeries(
 			Long userId, LocalDate from, LocalDate to, String interval) {
-		if (from == null) from = LocalDate.now().minusDays(30);
-		if (to == null) to = LocalDate.now();
+		if (from == null) from = nowInUserZone().minusDays(30);
+		if (to == null) to = nowInUserZone();
 		if (from.isAfter(to)) throw new BusinessException("INVALID_DATE_RANGE", "'from' date cannot be after 'to' date");
 
 		String normalizedInterval = interval != null ? interval.trim().toLowerCase() : "day";

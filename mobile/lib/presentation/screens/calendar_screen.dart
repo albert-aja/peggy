@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/activity_reminder_prefs.dart';
 import 'package:peggy/data/models/calendar_activity.dart';
+import 'package:peggy/data/models/financial_obligation.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/presentation/providers/activity_provider.dart';
@@ -21,6 +22,11 @@ import 'package:peggy/presentation/widgets/holiday_intelligence_sheet.dart';
 import 'package:peggy/presentation/widgets/holiday_surge_warning_card.dart';
 import 'package:peggy/presentation/widgets/obligation_card.dart';
 import 'package:peggy/presentation/widgets/obligation_fulfillment_sheet.dart';
+import 'package:peggy/presentation/widgets/quick_date_jump_scrubber.dart';
+
+import 'package:peggy/core/utils/currency_amount_helper.dart';
+import 'package:peggy/presentation/providers/theme_provider.dart';
+import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
 
 enum _CalendarViewMode { obligations, activities }
 
@@ -70,15 +76,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     context.read<HolidayProvider>().focusMonth(focusedDay);
   }
 
+  void _jumpToDate(DateTime date) {
+    setState(() => _focusedDay = date);
+    context.read<ActivityProvider>().selectDate(date);
+    context.read<ActivityProvider>().focusMonth(date);
+    context.read<FinancialObligationProvider>().selectDate(date);
+    context.read<FinancialObligationProvider>().focusMonth(date);
+    context.read<HolidayProvider>().selectDate(date);
+    context.read<HolidayProvider>().focusMonth(date);
+  }
+
   void _goToToday() {
-    final now = DateTime.now();
-    setState(() => _focusedDay = now);
-    context.read<ActivityProvider>().selectDate(now);
-    context.read<ActivityProvider>().focusMonth(now);
-    context.read<FinancialObligationProvider>().selectDate(now);
-    context.read<FinancialObligationProvider>().focusMonth(now);
-    context.read<HolidayProvider>().selectDate(now);
-    context.read<HolidayProvider>().focusMonth(now);
+    _jumpToDate(DateTime.now());
   }
 
   Future<void> _openPlanActivity([DateTime? date]) async {
@@ -123,6 +132,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context.read<FinancialObligationProvider>().refresh(),
       context.read<HolidayProvider>().refresh(),
     ]);
+  }
+
+  Future<void> _openAmountRangeSheet() async {
+    final obligationProv = context.read<FinancialObligationProvider>();
+    final themeProv = context.read<ThemeProvider>();
+    final result = await AmountRangeFilterSheet.show(
+      context,
+      initialMin: obligationProv.minAmount,
+      initialMax: obligationProv.maxAmount,
+      initialLabel: obligationProv.amountFilterLabel,
+      currencyCode: themeProv.currency,
+    );
+
+    if (result != null && mounted) {
+      if (result.isCleared) {
+        context.read<FinancialObligationProvider>().clearAmountFilter();
+        context.read<ActivityProvider>().clearAmountFilter();
+      } else {
+        context.read<FinancialObligationProvider>().setAmountFilter(
+              result.minAmount,
+              result.maxAmount,
+              label: result.label,
+            );
+        context.read<ActivityProvider>().setAmountFilter(
+              result.minAmount,
+              result.maxAmount,
+              label: result.label,
+            );
+      }
+    }
   }
 
   @override
@@ -270,6 +309,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   isLoading: obligationProv.isLoading,
                 ),
               ),
+
+            // Quick Date Jump & Calendar Scrubber Bar
+            SliverToBoxAdapter(
+              child: QuickDateJumpScrubber(
+                focusedDay: _focusedDay,
+                selectedDay: selectedDate,
+                onDateJump: _jumpToDate,
+                proximityInfo: obligationProv.paydayProximityInfo,
+                safeToSpend: obligationProv.cashFlowSummary?.safeToSpend,
+              ),
+            ),
 
             // Calendar Monthly Grid
             SliverToBoxAdapter(
@@ -559,6 +609,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
 
+            // Amount Range Filter & Preset Chips Strip (Handles all currencies)
+            SliverToBoxAdapter(
+              child: _buildAmountFilterStrip(context, isDark),
+            ),
+
             // Agenda Header for Selected Day
             SliverToBoxAdapter(
               child: Padding(
@@ -581,8 +636,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                         Text(
                           _viewMode == _CalendarViewMode.obligations
-                              ? '${obligations.length} obligation${obligations.length == 1 ? '' : 's'} scheduled'
-                              : '${activities.length} planned activity${activities.length == 1 ? '' : 'ies'}',
+                              ? '${obligations.length} obligation${obligations.length == 1 ? '' : 's'} scheduled${obligationProv.hasAmountFilter ? ' (${obligationProv.amountFilterLabel ?? "filtered"})' : ''}'
+                              : '${activities.length} planned activity${activities.length == 1 ? '' : 'ies'}${activityProv.hasAmountFilter ? ' (${activityProv.amountFilterLabel ?? "filtered"})' : ''}',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey[600],
@@ -620,6 +675,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           }
                         },
                         onSkip: () => obligationProv.skipObligation(ob.id),
+                        onSnooze: () => _handleSnoozeObligation(context, ob, obligationProv),
+                        onUnsnooze: () async {
+                          await obligationProv.unsnoozeObligation(ob.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Snooze cancelled. Restored to original due date.'),
+                              ),
+                            );
+                          }
+                        },
                         onDelete: () => obligationProv.deleteObligation(ob.id),
                       );
                     },
@@ -735,6 +801,134 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  Widget _buildAmountFilterStrip(BuildContext context, bool isDark) {
+    final theme = Theme.of(context);
+    final themeProv = context.watch<ThemeProvider>();
+    final obligationProv = context.watch<FinancialObligationProvider>();
+    final currency = themeProv.currency;
+    final presets = CurrencyAmountHelper.getPresetRanges(currency);
+
+    final hasAmountFilter = obligationProv.hasAmountFilter;
+    final activeLabel = obligationProv.amountFilterLabel ?? 'Amount Range';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: SizedBox(
+        height: 34,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            // Amount Range button with Slider / Tune icon
+            InkWell(
+              key: const ValueKey('calendar_amount_range_button'),
+              onTap: _openAmountRangeSheet,
+              borderRadius: BorderRadius.circular(16),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: hasAmountFilter
+                      ? theme.primaryColor
+                      : (isDark ? Colors.grey[850] : Colors.grey[200]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: hasAmountFilter
+                        ? theme.primaryColor
+                        : Colors.grey.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.tune,
+                      size: 14,
+                      color: hasAmountFilter
+                          ? Colors.white
+                          : (isDark ? Colors.grey[300] : Colors.grey[800]),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      activeLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: hasAmountFilter ? FontWeight.bold : FontWeight.w500,
+                        color: hasAmountFilter
+                            ? Colors.white
+                            : (isDark ? Colors.grey[300] : Colors.grey[800]),
+                      ),
+                    ),
+                    if (hasAmountFilter) ...[
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: () {
+                          context.read<FinancialObligationProvider>().clearAmountFilter();
+                          context.read<ActivityProvider>().clearAmountFilter();
+                        },
+                        child: const Icon(Icons.close, size: 14, color: Colors.white),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Dynamic Preset Chips based on currency (< Rp 50.000, 50k-250k, 250k-1M, > 1M)
+            ...presets.map((preset) {
+              final isSelected = obligationProv.minAmount == preset.min &&
+                  obligationProv.maxAmount == preset.max;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ActionChip(
+                  key: ValueKey('calendar_preset_${preset.shortLabel}'),
+                  label: Text(
+                    preset.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? Colors.white : (isDark ? Colors.grey[300] : Colors.black87),
+                    ),
+                  ),
+                  backgroundColor: isSelected
+                      ? theme.primaryColor
+                      : (isDark ? Colors.grey[850] : Colors.grey[100]),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isSelected
+                          ? theme.primaryColor
+                          : Colors.grey.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    if (isSelected) {
+                      context.read<FinancialObligationProvider>().clearAmountFilter();
+                      context.read<ActivityProvider>().clearAmountFilter();
+                    } else {
+                      context.read<FinancialObligationProvider>().setAmountFilter(
+                            preset.min,
+                            preset.max,
+                            label: preset.shortLabel,
+                          );
+                      context.read<ActivityProvider>().setAmountFilter(
+                            preset.min,
+                            preset.max,
+                            label: preset.shortLabel,
+                          );
+                    }
+                  },
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMonthlyHolidaysStrip(
     BuildContext context,
     HolidayProvider holidayProv,
@@ -787,6 +981,168 @@ class _CalendarScreenState extends State<CalendarScreen> {
           );
         },
       ),
+    );
+  }
+
+  Future<void> _handleSnoozeObligation(
+    BuildContext context,
+    FinancialObligation obligation,
+    FinancialObligationProvider obligationProv,
+  ) async {
+    final now = DateTime.now();
+    final obDate = obligation.date;
+    final base = obDate.isBefore(now) ? now : obDate;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.snooze, color: Colors.amber, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Snooze "${obligation.title}"',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Currently due: ${DateFormat('MMM dd, yyyy').format(obligation.date)}',
+                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.calendar_today, size: 20),
+                  title: const Text('Snooze 1 Day'),
+                  subtitle: Text(
+                    'Postpone to ${DateFormat('EEEE, MMM dd').format(base.add(const Duration(days: 1)))}',
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await obligationProv.snoozeObligation(
+                      obligation.id,
+                      base.add(const Duration(days: 1)),
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Snoozed "${obligation.title}" to ${DateFormat('MMM dd').format(base.add(const Duration(days: 1)))}',
+                          ),
+                          backgroundColor: Colors.amber[800],
+                        ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.calendar_view_week, size: 20),
+                  title: const Text('Snooze 3 Days'),
+                  subtitle: Text(
+                    'Postpone to ${DateFormat('EEEE, MMM dd').format(base.add(const Duration(days: 3)))}',
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await obligationProv.snoozeObligation(
+                      obligation.id,
+                      base.add(const Duration(days: 3)),
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Snoozed "${obligation.title}" to ${DateFormat('MMM dd').format(base.add(const Duration(days: 3)))}',
+                          ),
+                          backgroundColor: Colors.amber[800],
+                        ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.date_range, size: 20),
+                  title: const Text('Snooze 1 Week'),
+                  subtitle: Text(
+                    'Postpone to ${DateFormat('EEEE, MMM dd').format(base.add(const Duration(days: 7)))}',
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await obligationProv.snoozeObligation(
+                      obligation.id,
+                      base.add(const Duration(days: 7)),
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Snoozed "${obligation.title}" to ${DateFormat('MMM dd').format(base.add(const Duration(days: 7)))}',
+                          ),
+                          backgroundColor: Colors.amber[800],
+                        ),
+                      );
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit_calendar, size: 20),
+                  title: const Text('Pick Specific Date...'),
+                  subtitle: const Text('Choose a postponement date'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: base.add(const Duration(days: 1)),
+                      firstDate: now,
+                      lastDate: now.add(const Duration(days: 365)),
+                    );
+                    if (picked != null) {
+                      await obligationProv.snoozeObligation(obligation.id, picked);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Snoozed "${obligation.title}" to ${DateFormat('MMM dd').format(picked)}',
+                            ),
+                            backgroundColor: Colors.amber[800],
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

@@ -8,18 +8,28 @@ import 'package:peggy/domain/repositories/transaction_repository.dart';
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
 import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/data/models/transaction_audit_entry.dart';
 import 'package:peggy/data/models/transaction_search_filter.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
+import 'package:peggy/domain/services/fraud_detection_service.dart';
+import 'package:peggy/domain/services/home_widget_service.dart';
+import 'package:peggy/data/datasources/local/transaction_lru_cache.dart';
 
 class TransactionService {
   static final TransactionService _instance = TransactionService._internal();
+
+  /// Maximum in-memory cached transactions window to eliminate memory bloat
+  static const int maxCachedRecords = 500;
 
   final ApiDataService _api;
   final ITransactionRepository _repository;
   final OfflineSyncService _syncService;
   final PocketService _pocketService;
-  final List<Transaction> _cachedTransactions = [];
+  final TransactionLruCache _lruCache = TransactionLruCache(maxCapacity: maxCachedRecords);
+
+  List<Transaction> get _cachedTransactions => _lruCache.values();
+  int get inMemoryCacheCount => _lruCache.length;
 
   factory TransactionService({
     ITransactionRepository? repository,
@@ -88,9 +98,16 @@ class TransactionService {
 
   Future<void> _loadFromLocal() async {
     try {
-      final local = await _repository.getTransactions(_activeUserId, includeVoided: true);
-      _cachedTransactions.clear();
-      _cachedTransactions.addAll(local);
+      final local = await _repository.getTransactions(
+        _activeUserId,
+        includeVoided: true,
+        limit: maxCachedRecords,
+      );
+      _lruCache.clear();
+      // Insert in reverse order so newest items remain at the MRU end
+      for (final tx in local.reversed) {
+        _lruCache.put(tx);
+      }
     } catch (_) {
       // In-memory transactions remain intact if DB read errors
     }
@@ -239,6 +256,7 @@ class TransactionService {
   Future<String> addTransaction(Transaction transaction, {String? reason}) async {
     final txId = transaction.id.isNotEmpty ? transaction.id : const Uuid().v4();
     final userId = transaction.userId.isNotEmpty ? transaction.userId : _activeUserId;
+    final resolvedSplits = transaction.splits?.map((s) => s.copyWith(transactionId: txId)).toList();
 
     final localTx = transaction.copyWith(
       id: txId,
@@ -250,6 +268,7 @@ class TransactionService {
       correctionReason: reason,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
+      splits: resolvedSplits,
     );
 
     final outboxItem = SyncOutboxItem(
@@ -286,13 +305,21 @@ class TransactionService {
     // Atomic local persistence
     await _repository.saveTransactionWithOutbox(localTx, outboxItem, auditEntry: auditEntry);
 
-    // Update in-memory state immediately
-    _cachedTransactions.removeWhere((t) => t.id == txId);
-    _cachedTransactions.add(localTx);
+    // Snapshot history before mutating the cache for behavioural fraud screening
+    final historyBefore = List<Transaction>.from(_cachedTransactions);
+
+    // Update in-memory LRU cache immediately
+    _lruCache.put(localTx);
     await _syncService.refreshPendingCount();
+
+    // Behavioural fraud detection (never blocks or fails the save)
+    unawaited(FraudDetectionService().screen(localTx, historyBefore));
 
     // Trigger async sync in background without blocking the UI
     unawaited(_syncService.syncPendingOperations(userId: userId));
+
+    // Update Home Screen Widget snapshot in background
+    unawaited(HomeWidgetService().syncWidget());
 
     return txId;
   }
@@ -306,12 +333,14 @@ class TransactionService {
     final newVersion = (original?.version ?? transaction.version) + 1;
     final effectiveReason = reason ?? transaction.correctionReason ?? 'Transaction updated';
 
+    final resolvedSplits = transaction.splits?.map((s) => s.copyWith(transactionId: transaction.id)).toList();
     final updatedTx = transaction.copyWith(
       userId: userId,
       syncStatus: SyncStatus.pending,
       version: newVersion,
       correctionReason: effectiveReason,
       updatedAt: DateTime.now(),
+      splits: resolvedSplits,
     );
 
     // Compute balance adjustments between original and updated transaction
@@ -368,17 +397,15 @@ class TransactionService {
     // Atomic local persistence
     await _repository.updateTransactionWithOutbox(updatedTx, outboxItem, auditEntry: auditEntry);
 
-    // Update in-memory state immediately
-    final index = _cachedTransactions.indexWhere((t) => t.id == updatedTx.id);
-    if (index >= 0) {
-      _cachedTransactions[index] = updatedTx;
-    } else {
-      _cachedTransactions.add(updatedTx);
-    }
+    // Update in-memory LRU cache immediately
+    _lruCache.put(updatedTx);
     await _syncService.refreshPendingCount();
 
     // Trigger async sync in background
     unawaited(_syncService.syncPendingOperations(userId: userId));
+
+    // Update Home Screen Widget snapshot in background
+    unawaited(HomeWidgetService().syncWidget());
   }
 
   /// Void transaction: marks status as 'voided', reverses pocket balance impact,
@@ -444,10 +471,7 @@ class TransactionService {
       auditEntry: auditEntry,
     );
 
-    final idx = _cachedTransactions.indexWhere((t) => t.id == id);
-    if (idx >= 0) {
-      _cachedTransactions[idx] = voidedTx;
-    }
+    _lruCache.put(voidedTx);
     await _syncService.refreshPendingCount();
 
     unawaited(_syncService.syncPendingOperations(userId: targetUserId));
@@ -514,10 +538,7 @@ class TransactionService {
       auditEntry: auditEntry,
     );
 
-    final idx = _cachedTransactions.indexWhere((t) => t.id == id);
-    if (idx >= 0) {
-      _cachedTransactions[idx] = restoredTx;
-    }
+    _lruCache.put(restoredTx);
     await _syncService.refreshPendingCount();
 
     unawaited(_syncService.syncPendingOperations(userId: targetUserId));
@@ -568,11 +589,14 @@ class TransactionService {
     await _repository.deleteTransactionWithOutbox(id, targetUserId, outboxItem, auditEntry: auditEntry);
 
     // Remove from in-memory state immediately
-    _cachedTransactions.removeWhere((t) => t.id == id);
+    _lruCache.remove(id);
     await _syncService.refreshPendingCount();
 
     // Trigger async sync in background
     unawaited(_syncService.syncPendingOperations(userId: targetUserId));
+
+    // Update Home Screen Widget snapshot in background
+    unawaited(HomeWidgetService().syncWidget());
   }
 
   /// Retrieve the complete audit lifecycle history for a transaction
@@ -629,23 +653,57 @@ class TransactionService {
           transaction.type == TransactionType.expense &&
           transaction.date.year == month.year &&
           transaction.date.month == month.month) {
-        categorySpending[transaction.category] =
-            (categorySpending[transaction.category] ?? 0) + transaction.amount;
+        if (transaction.isSplit) {
+          for (final split in transaction.splits!) {
+            categorySpending[split.category] =
+                (categorySpending[split.category] ?? 0) + split.amount;
+          }
+        } else {
+          categorySpending[transaction.category] =
+              (categorySpending[transaction.category] ?? 0) + transaction.amount;
+        }
       }
     }
 
     return categorySpending;
   }
 
+  /// Retrieve category splits from local SQLite repository
+  Future<List<TransactionCategorySplit>> getSplitsForTransaction(String transactionId) async {
+    return _repository.getSplitsForTransaction(transactionId);
+  }
+
   // Clear all cached transactions (for test or session reset)
   void clearAll() {
-    _cachedTransactions.clear();
+    _lruCache.clear();
   }
 
   // Add cached transaction for unit testing without remote sync
   void addCachedTransactionForTesting(Transaction tx) {
-    _cachedTransactions.removeWhere((t) => t.id == tx.id);
-    _cachedTransactions.add(tx);
+    _lruCache.put(tx);
+  }
+
+  /// Dynamically stream older historical transactions from SQLite into the LRU window
+  Future<List<Transaction>> fetchOlderTransactions({
+    required int offset,
+    int limit = 50,
+    bool includeVoided = true,
+  }) async {
+    final older = await _repository.getTransactions(
+      _activeUserId,
+      includeVoided: includeVoided,
+      limit: limit,
+      offset: offset,
+    );
+    for (final tx in older) {
+      _lruCache.put(tx);
+    }
+    return older;
+  }
+
+  /// Total count of transactions stored in SQLite (beyond active in-memory window)
+  Future<int> getTotalStoredTransactionCount({bool includeVoided = true}) async {
+    return await _repository.getTransactionCount(_activeUserId, includeVoided: includeVoided);
   }
 
   /// Export transactions to formatted CSV string

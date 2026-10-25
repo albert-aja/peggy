@@ -139,6 +139,7 @@ enum ObligationStatus {
   fulfilled,
   skipped,
   cancelled,
+  snoozed,
 }
 
 extension ObligationStatusX on ObligationStatus {
@@ -159,6 +160,8 @@ extension ObligationStatusX on ObligationStatus {
         return ObligationStatus.skipped;
       case 'cancelled':
         return ObligationStatus.cancelled;
+      case 'snoozed':
+        return ObligationStatus.snoozed;
       default:
         return ObligationStatus.pending;
     }
@@ -209,6 +212,9 @@ class FinancialObligation {
   final int reminderDaysBefore;
   final String? notes;
 
+  /// Original due date (YYYY-MM-DD) if this obligation occurrence was snoozed.
+  final String? originalDueDate;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -235,6 +241,7 @@ class FinancialObligation {
     this.fulfilledAt,
     this.reminderDaysBefore = 1,
     this.notes,
+    this.originalDueDate,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -262,6 +269,7 @@ class FinancialObligation {
   bool get isFulfilled => status == ObligationStatus.fulfilled;
   bool get isSkipped => status == ObligationStatus.skipped;
   bool get isCancelled => status == ObligationStatus.cancelled;
+  bool get isSnoozed => status == ObligationStatus.snoozed || originalDueDate != null;
   bool get isRecurring => recurrenceRule != null;
 
   /// Evaluates whether the obligation is overdue relative to a target date.
@@ -304,6 +312,7 @@ class FinancialObligation {
     'fulfilled_at': fulfilledAt?.toIso8601String(),
     'reminder_days_before': reminderDaysBefore,
     'notes': notes,
+    'original_due_date': originalDueDate,
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
   };
@@ -342,6 +351,7 @@ class FinancialObligation {
       fulfilledAt: map['fulfilled_at'] != null ? parseTs(map['fulfilled_at']) : null,
       reminderDaysBefore: (map['reminder_days_before'] as int?) ?? 1,
       notes: map['notes'] as String?,
+      originalDueDate: map['original_due_date'] as String?,
       createdAt: parseTs(map['created_at']),
       updatedAt: parseTs(map['updated_at']),
     );
@@ -374,6 +384,7 @@ class FinancialObligation {
     Object? fulfilledAt = _kSentinel,
     int? reminderDaysBefore,
     Object? notes = _kSentinel,
+    Object? originalDueDate = _kSentinel,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -408,6 +419,9 @@ class FinancialObligation {
           : fulfilledAt as DateTime?,
       reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
       notes: notes == _kSentinel ? this.notes : notes as String?,
+      originalDueDate: originalDueDate == _kSentinel
+          ? this.originalDueDate
+          : originalDueDate as String?,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

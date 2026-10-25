@@ -9,6 +9,7 @@ import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/subpocket.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
+import 'package:peggy/domain/services/orphan_reclaimer_service.dart';
 
 class PocketService {
   static final PocketService _instance = PocketService._internal();
@@ -16,6 +17,11 @@ class PocketService {
   final IPocketRepository _localRepo;
   final List<Pocket> _cached = [];
   final Map<String, List<Subpocket>> _subpocketCache = {};
+  OrphanReclaimerService? _reclaimerService;
+
+  void setReclaimerService(OrphanReclaimerService reclaimer) {
+    _reclaimerService = reclaimer;
+  }
 
   static const String _storageKey = 'local_cached_pockets_v1';
   static const String _subpocketsStorageKey = 'local_cached_subpockets_v1';
@@ -266,9 +272,20 @@ class PocketService {
     } catch (_) {}
 
     _cached.removeWhere((p) => p.id == id);
+    _subpocketCache.remove(id);
     await _saveToLocalCache();
     try {
-      await _localRepo.deletePocketWithOutbox(id, 'default_user', null as dynamic);
+      await _localRepo.deletePocket(id, 'default_user');
+    } catch (_) {}
+
+    // Auto-reclaim orphaned envelopes and sweep stranded cash
+    try {
+      final reclaimer = _reclaimerService ??
+          OrphanReclaimerService(
+            pocketRepo: _localRepo,
+            pocketService: this,
+          );
+      await reclaimer.autoReclaimOnPocketDeleted(id);
     } catch (_) {}
   }
 

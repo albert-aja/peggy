@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/domain/services/ai/ai_models.dart';
 import 'package:peggy/domain/services/ai/gemini_ai_service.dart';
+import 'package:peggy/data/models/feature_flag_config.dart';
+import 'package:peggy/domain/services/feature_flag_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
@@ -97,6 +99,16 @@ I'm connected to your pockets and transactions. Ask me anything like:
   Future<void> _sendMessage(String text) async {
     final clean = text.trim();
     if (clean.isEmpty || _isLoading) return;
+
+    if (!FeatureFlagService().isFeatureEnabled(FeatureFlagKeys.geminiCopilot)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gemini AI Copilot is currently paused via remote config kill-switch.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
     _inputController.clear();
     _refreshFinancialContext();
@@ -286,6 +298,24 @@ I'm connected to your pockets and transactions. Ask me anything like:
       ),
       body: Column(
         children: [
+          if (!FeatureFlagService().isFeatureEnabled(FeatureFlagKeys.geminiCopilot))
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: Colors.amber.shade900.withOpacity(0.25),
+              child: const Row(
+                children: [
+                  Icon(Icons.shield_outlined, color: Colors.amber, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Gemini AI Copilot is paused by remote admin configuration.',
+                      style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // 1. Quick Prompts Scroll
           Container(
             height: 44,

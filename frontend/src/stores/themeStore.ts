@@ -1,38 +1,168 @@
 import { create } from 'zustand'
 
-const THEME_KEY = 'theme'
+const THEME_MODE_KEY = 'peggy_admin_theme_mode'
+const LOW_LIGHT_KEY = 'peggy_admin_low_light_filter'
 
-type Theme = 'light' | 'dark'
+export type ThemeMode = 'light' | 'dark' | 'midnight' | 'system'
+export type ResolvedTheme = 'light' | 'dark' | 'midnight'
 
 interface ThemeState {
-  theme: Theme
+  theme: ResolvedTheme
+  mode: ThemeMode
+  resolvedTheme: ResolvedTheme
+  isDark: boolean
+  lowLightFilter: boolean
   init: () => void
+  setMode: (mode: ThemeMode) => void
   toggle: () => void
+  toggleLowLightFilter: () => void
 }
 
-function applyTheme(theme: Theme) {
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark')
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === 'undefined') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+function resolveEffectiveTheme(mode: ThemeMode): ResolvedTheme {
+  if (mode === 'system') {
+    return getSystemTheme()
+  }
+  return mode
+}
+
+function applyThemeClasses(resolved: ResolvedTheme, lowLight: boolean) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+
+  // Enable smooth transition
+  root.classList.add('theme-transition')
+  const existingTimeout = (window as unknown as { __themeTransitionTimeout?: number }).__themeTransitionTimeout
+  if (existingTimeout) {
+    window.clearTimeout(existingTimeout)
+  }
+  ;(window as unknown as { __themeTransitionTimeout?: number }).__themeTransitionTimeout = window.setTimeout(() => {
+    root.classList.remove('theme-transition')
+  }, 300)
+
+  // Clear previous theme root classes
+  root.classList.remove('dark', 'midnight')
+
+  if (resolved === 'dark') {
+    root.classList.add('dark')
+  } else if (resolved === 'midnight') {
+    root.classList.add('dark', 'midnight')
+  }
+
+  // Low light eye-care filter
+  if (lowLight) {
+    root.classList.add('low-light-filter')
   } else {
-    document.documentElement.classList.remove('dark')
+    root.classList.remove('low-light-filter')
   }
 }
 
+let isMediaListenerBound = false
+
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  theme: 'light',
+  theme: 'dark',
+  mode: 'dark',
+  resolvedTheme: 'dark',
+  isDark: true,
+  lowLightFilter: false,
 
   init: () => {
-    const saved = localStorage.getItem(THEME_KEY) as Theme | null
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    const theme: Theme = saved ?? (prefersDark ? 'dark' : 'light')
-    applyTheme(theme)
-    set({ theme })
+    if (typeof window === 'undefined') return
+
+    // Load saved preferences with graceful fallback
+    const savedLegacyTheme = localStorage.getItem('theme') as ThemeMode | null
+    const savedMode = (localStorage.getItem(THEME_MODE_KEY) as ThemeMode | null) ?? savedLegacyTheme ?? 'dark'
+    const savedLowLight = localStorage.getItem(LOW_LIGHT_KEY) === 'true'
+
+    const resolved = resolveEffectiveTheme(savedMode)
+    const isDark = resolved === 'dark' || resolved === 'midnight'
+
+    applyThemeClasses(resolved, savedLowLight)
+
+    set({
+      mode: savedMode,
+      theme: resolved,
+      resolvedTheme: resolved,
+      isDark,
+      lowLightFilter: savedLowLight,
+    })
+
+    // Listen for OS system theme changes
+    if (!isMediaListenerBound && window.matchMedia) {
+      isMediaListenerBound = true
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+      const listener = (e: MediaQueryListEvent) => {
+        if (get().mode === 'system') {
+          const systemResolved: ResolvedTheme = e.matches ? 'dark' : 'light'
+          applyThemeClasses(systemResolved, get().lowLightFilter)
+          set({
+            theme: systemResolved,
+            resolvedTheme: systemResolved,
+            isDark: systemResolved !== 'light',
+          })
+        }
+      }
+
+      if (mediaQuery.addEventListener) {
+        mediaQuery.addEventListener('change', listener)
+      } else {
+        // Fallback for older browsers
+        mediaQuery.addListener(listener)
+      }
+    }
+  },
+
+  setMode: (mode: ThemeMode) => {
+    const resolved = resolveEffectiveTheme(mode)
+    const isDark = resolved === 'dark' || resolved === 'midnight'
+    const lowLight = get().lowLightFilter
+
+    applyThemeClasses(resolved, lowLight)
+
+    try {
+      localStorage.setItem(THEME_MODE_KEY, mode)
+      localStorage.setItem('theme', resolved) // Keep backward compatibility
+    } catch {
+      // Ignore localStorage write error if sandboxed
+    }
+
+    set({
+      mode,
+      theme: resolved,
+      resolvedTheme: resolved,
+      isDark,
+    })
   },
 
   toggle: () => {
-    const next: Theme = get().theme === 'light' ? 'dark' : 'light'
-    applyTheme(next)
-    localStorage.setItem(THEME_KEY, next)
-    set({ theme: next })
+    const current = get().mode
+    let next: ThemeMode = 'dark'
+
+    if (current === 'light') {
+      next = 'dark'
+    } else if (current === 'dark') {
+      next = 'midnight'
+    } else {
+      next = 'light'
+    }
+
+    get().setMode(next)
+  },
+
+  toggleLowLightFilter: () => {
+    const nextVal = !get().lowLightFilter
+    applyThemeClasses(get().resolvedTheme, nextVal)
+
+    try {
+      localStorage.setItem(LOW_LIGHT_KEY, String(nextVal))
+    } catch {
+      // Ignore localStorage write error
+    }
+
+    set({ lowLightFilter: nextVal })
   },
 }))

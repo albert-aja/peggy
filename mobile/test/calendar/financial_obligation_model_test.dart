@@ -49,6 +49,7 @@ void main() {
       expect(ObligationStatusX.fromString('received'), ObligationStatus.fulfilled);
       expect(ObligationStatusX.fromString('skipped'), ObligationStatus.skipped);
       expect(ObligationStatusX.fromString('cancelled'), ObligationStatus.cancelled);
+      expect(ObligationStatusX.fromString('snoozed'), ObligationStatus.snoozed);
     });
   });
 

@@ -153,6 +153,8 @@ class NotificationItem {
       case 'SOCIAL':
       case 'POCKET':
         return Icons.people_outline;
+      case 'MARKET':
+        return Icons.show_chart;
       case 'REMINDER':
         return Icons.alarm_outlined;
       case 'SECURITY':
@@ -173,6 +175,8 @@ class NotificationItem {
       case 'SOCIAL':
       case 'POCKET':
         return AppColors.darkBg;
+      case 'MARKET':
+        return const Color(0xFF00897B); // Teal
       case 'REMINDER':
         return const Color(0xFF7B1FA2); // Purple
       case 'SECURITY':

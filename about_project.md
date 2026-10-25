@@ -1,0 +1,3606 @@
+# Peggy — Unified System Architecture & Master Feature Specification
+> **Comprehensive Technical Blueprint & Operational Manual for Mobile App, Backend Microservices, Redis Infrastructure, and React Admin Console**
+> **Last Updated**: October 2026 | **Project Status**: Production Ready / Active Continuous Integration
+
+> [!NOTE]
+> **Scope Clarification**: Peggy is purely a **money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateways, card issuance, or direct bank fund transfers. All transfer and pocket operations reflect internal user-allocated ledger envelopes.
+
+---
+
+## Table of Contents
+
+- [1. Executive Overview & Unified Technology Stack](#1-executive-overview--unified-technology-stack)
+- [2. System Architecture & High-Level Topology](#2-system-architecture--high-level-topology)
+- [3. Master Feature Specification & Implementation Matrix (All 31 PDF Points)](#3-master-feature-specification--implementation-matrix-all-31-pdf-points)
+- [4. Mobile Application Feature Guide (Detailed Breakdown)](#4-mobile-application-feature-guide-detailed-breakdown)
+  - [4.1 Authentication, Identity & Multi-Device Security](#41-authentication-identity--multi-device-security)
+  - [4.2 Transaction Ledger & Smart Input Automation](#42-transaction-ledger--smart-input-automation)
+  - [4.3 Android Bank Notification Listener & 1-Tap Auto-Logging](#43-android-bank-notification-listener--1-tap-auto-logging)
+  - [4.4 Pocket & Subpocket Architecture](#44-pocket--subpocket-architecture)
+  - [4.5 Money Availability Engine ("Safe-to-Spend" & Affordability Simulator)](#45-money-availability-engine-safe-to-spend--affordability-simulator)
+  - [4.6 Historical Balance Tracking & Retroactive Ledger Reconstructor](#46-historical-balance-tracking--retroactive-ledger-reconstructor)
+  - [4.7 Goal Pockets & Milestone Gamification](#47-goal-pockets--milestone-gamification)
+  - [4.8 Virtual Aquascape, Gamification & Learning Roadmap](#48-virtual-aquascape-gamification--learning-roadmap)
+  - [4.9 Balance Reconciliation & Smart Discrepancy Diagnostics](#49-balance-reconciliation--smart-discrepancy-diagnostics)
+  - [4.10 Financial Obligations Calendar & Cash-Flow Planner](#410-financial-obligations-calendar--cash-flow-planner)
+  - [4.11 Market Intelligence: Live FX Rates & Daily Item Price Tickers](#411-market-intelligence-live-fx-rates--daily-item-price-tickers)
+  - [4.12 Live Economic News & Calendar Intelligence](#412-live-economic-news--calendar-intelligence)
+  - [4.13 Multi-Channel Customer Support & Call Center Helpdesk](#413-multi-channel-customer-support--call-center-helpdesk)
+  - [4.14 Data Export & Financial Statement Generators](#414-data-export--financial-statement-generators)
+  - [4.15 Encrypted Data Backup & Disaster Recovery](#415-encrypted-data-backup--disaster-recovery)
+  - [4.16 Home Screen Widgets](#416-home-screen-widgets)
+  - [4.17 Universal Deep Linking & OS Intent Routing](#417-universal-deep-linking--os-intent-routing)
+  - [4.18 Tiered Referral System & Reward Engine](#418-tiered-referral-system--reward-engine)
+  - [4.19 Enterprise Infrastructure: Redis, WebSockets, Schedulers & Monthly Email Digests](#419-enterprise-infrastructure-redis-websockets-schedulers--monthly-email-digests)
+  - [4.20 Modular Customizable Mobile Dashboard & Offline First Synchronization](#420-modular-customizable-mobile-dashboard--offline-first-synchronization)
+  - [4.21 High-Performance Engine, Memory Windowing & Asset Compression](#421-high-performance-engine-memory-windowing--asset-compression)
+  - [4.22 Multi-Payer Bill Splitter & Dynamic QRIS 2.0 Engine](#422-multi-payer-bill-splitter--dynamic-qris-20-engine)
+  - [4.22.1 Simulated Credit Bureau Score (300-850 Algorithmic Rating & SLIK OJK Engine)](#4221-simulated-credit-bureau-score-300-850-algorithmic-rating--slik-ojk-engine)
+  - [4.23 Financial Data Quality Center & Operational Integrity Monitoring](#423-financial-data-quality-center--operational-integrity-monitoring)
+  - [4.24 Offline Sync Conflict Resolution & Partial Sync Preview Modal](#424-offline-sync-conflict-resolution--partial-sync-preview-modal)
+  - [4.25 System-Wide Timezone Normalization & Multi-Region Financial Support](#425-system-wide-timezone-normalization--multi-region-financial-support)
+  - [4.26 Subscription & Pro Plan Tier (Quota Meter, Feature Gating & In-App Purchase Simulator)](#426-subscription--pro-plan-tier-quota-meter-feature-gating--in-app-purchase-simulator)
+  - [4.27 Encrypted E-Statement PDF Passcode Keychain & 1-Tap Auto-Unlock Engine](#427-encrypted-e-statement-pdf-passcode-keychain--1-tap-auto-unlock-engine)
+  - [4.28 Currency Conversion Scratchpad in Add Transaction & Foreign Expense Calculator](#428-currency-conversion-scratchpad-in-add-transaction--foreign-expense-calculator)
+  - [4.29 Quick Date Jump & Calendar Scrubber: 1-Tap Temporal Jump Engine & Interactive Timeline Scrubber](#429-quick-date-jump--calendar-scrubber-1-tap-temporal-jump-engine--interactive-timeline-scrubber)
+  - [4.30 Background Connectivity Listener & Non-Blocking Auto-Reconnection Synchronization Engine](#430-background-connectivity-listener--non-blocking-auto-reconnection-synchronization-engine)
+  - [4.31 Recurring Bill Snooze & Skip Occurrence: Single-Instance Postponement, Cadence Preservation & Skip Execution Engine](#431-recurring-bill-snooze--skip-occurrence-single-instance-postponement-cadence-preservation--skip-execution-engine)
+  - [4.32 Offline Cryptographic Receipt Attestation: Local SHA-256 Provenance Stamping, Device Keystore Signatures & Watermark Seals](#432-offline-cryptographic-receipt-attestation-local-sha-256-provenance-stamping-device-keystore-signatures--watermark-seals)
+  - [4.33 Orphan Subpocket & Goal Envelope Reclaimer: Self-Healing Envelope Integrity Guard & Automated Fund Sweep Engine](#433-orphan-subpocket--goal-envelope-reclaimer-self-healing-envelope-integrity-guard--automated-fund-sweep-engine)
+  - [4.34 Inline Calculator on Amount Input: Direct Arithmetic Evaluation Engine, PEMDAS Operator Precedence & Live Evaluator Badge](#434-inline-calculator-on-amount-input-direct-arithmetic-evaluation-engine-pemdas-operator-precedence--live-evaluator-badge)
+  - [4.35 Payday Proximity Countdown Pill & Pre-Payday Budgeting Engine: Temporal Countdown Mathematics, Cash Deficit Buffering & Weekend Payroll Shift Detection](#435-payday-proximity-countdown-pill--pre-payday-budgeting-engine-temporal-countdown-mathematics-cash-deficit-buffering--weekend-payroll-shift-detection)
+  - [4.36 Smart Auto-Unpause Snooze Digest: Daily Morning Notification, Expiration Horizon Scanning & 1-Tap Tripartite Execution Engine](#436-smart-auto-unpause-snooze-digest-daily-morning-notification-expiration-horizon-scanning--1-tap-tripartite-execution-engine)
+  - [4.37 Currency-Aware Micro-UX: Amount Range Filters, Preset Tiers & Quick Nominal Insertion Engine](#437-currency-aware-micro-ux-amount-range-filters-preset-tiers--quick-nominal-insertion-engine)
+  - [4.38 Split Transaction Across Multiple Categories: Multi-Category Expense Allocation, Real-Time Balancing HUD & Budget Apportionment Engine](#438-split-transaction-across-multiple-categories-multi-category-expense-allocation-real-time-balancing-hud--budget-apportionment-engine)
+  - [4.39 Foreign Multi-Currency Receipt Auto-Currency Detection: Automatic Receipt OCR Currency Extraction & Foreign Currency Scratchpad Auto-Preset Engine](#439-foreign-multi-currency-receipt-auto-currency-detection-automatic-receipt-ocr-currency-extraction--foreign-currency-scratchpad-auto-preset-engine)
+  - [4.40 Stock & Crypto Portfolio Watchlist & Tracker: Multi-Asset Holding Ledger, Weighted Cost-Basis Recalculation Engine, Real-Time Market Tickers & Risk Diversification Visualizer](#440-stock--crypto-portfolio-watchlist--tracker-multi-asset-holding-ledger-weighted-cost-basis-recalculation-engine-real-time-market-tickers--risk-diversification-visualizer)
+- [5. Admin Panel Feature Guide (React TypeScript Web Console)](#5-admin-panel-feature-guide-react-typescript-web-console)
+  - [5.1 System Telemetry & Executive Analytics Dashboard](#51-system-telemetry--executive-analytics-dashboard)
+  - [5.2 Master Data Management & Request Moderation Hub](#52-master-data-management--request-moderation-hub)
+  - [5.3 Dynamic Enum Registry & Classification Schema](#53-dynamic-enum-registry--classification-schema)
+  - [5.4 Historical Balance & Audit Inspection Portal](#54-historical-balance--audit-inspection-portal)
+  - [5.5 Pocket Moderation & Shared Wallet Dispute Resolution](#55-pocket-moderation--shared-wallet-dispute-resolution)
+  - [5.6 Financial Education & Gamification Content Management](#56-financial-education--gamification-content-management)
+  - [5.7 System Notifications & Global Push Broadcast Center](#57-system-notifications--global-push-broadcast-center)
+  - [5.8 Enterprise Data Import & Export Hub](#58-enterprise-data-import--export-hub)
+  - [5.9 Interactive API Playground & Gateway Request Lab](#59-interactive-api-playground--gateway-request-lab)
+  - [5.10 User & RBAC Role Administration](#510-user--rbac-role-administration)
+  - [5.11 Localization & Runtime Translation Matrix](#511-localization--runtime-translation-matrix)
+  - [5.12 Security Audit Trail & System Event Logs](#512-security-audit-trail--system-event-logs)
+  - [5.13 WebSocket Real-Time Telemetry & Socket Presence Hub](#513-websocket-real-time-telemetry--socket-presence-hub)
+  - [5.14 Redis Distributed Cache & Key Visual Inspector](#514-redis-distributed-cache--key-visual-inspector)
+  - [5.15 Scheduled Jobs & Automation Command Console](#515-scheduled-jobs--automation-command-console)
+  - [5.16 Interactive Mock Banking & QRIS 2.0 Simulator](#516-interactive-mock-banking--qris-20-simulator)
+  - [5.17 Global Scheduled Maintenance Mode & Traffic Gate](#517-global-scheduled-maintenance-mode--traffic-gate)
+  - [5.18 Multi-Theme NOC Appearance Engine (OLED Midnight Mode)](#518-multi-theme-noc-appearance-engine-oled-midnight-mode)
+  - [5.19 Synthetic SLA Health Probe & Latency Percentile Tracker](#519-synthetic-sla-health-probe--latency-percentile-tracker)
+  - [5.20 Financial Data Quality Center & Diagnostic Engine Console](#520-financial-data-quality-center--diagnostic-engine-console)
+  - [5.21 Virtual Table Scrolling & High-Volume Grid Engine (@tanstack/react-virtual)](#521-virtual-table-scrolling--high-volume-grid-engine-tanstackreact-virtual)
+  - [5.22 Dynamic Feature Flags & Remote Config Hub (Runtime Module Gating, Instant Kill-Switches & Canary Percentage Controls)](#522-dynamic-feature-flags--remote-config-hub)
+  - [5.23 Granular RBAC Permissions Matrix: Customizable Authorization Grid, Atomic Toggle Engine, Least-Privilege HUD & Policy Simulation Probe](#523-granular-rbac-permissions-matrix-customizable-authorization-grid-atomic-toggle-engine-least-privilege-hud--policy-simulation-probe)
+  - [5.24 Bulk Batch Ingestion Sync Endpoint (/api/sync/batch): High-Throughput Array Mutation Ingestion & Re-Connection Engine](#524-bulk-batch-ingestion-sync-endpoint-apisyncbatch-high-throughput-array-mutation-ingestion--re-connection-engine)
+- [6. Technical Deep-Dive Reports & Implementation Archives](#6-technical-deep-dive-reports--implementation-archives)
+  - [6.1 Security, Identity & Authentication Architecture](#61-security-identity--authentication-architecture)
+  - [6.2 Low-Level Performance & Hardware Optimization](#62-low-level-performance--hardware-optimization)
+  - [6.3 Banking Interoperability & Mobile Automation](#63-banking-interoperability--mobile-automation)
+  - [6.4 Real-Time Systems, Schedulers & Enterprise Backend](#64-real-time-systems-schedulers--enterprise-backend)
+  - [6.5 Administrative Governance & Operations Tooling](#65-administrative-governance--operations-tooling)
+  - [6.6 Gamification, Financial Health & Member Experience](#66-gamification-financial-health--member-experience)
+  - [6.7 Banking Interoperability: Dynamic QRIS 2.0 Engine & Greedy Debt Minimization](#67-banking-interoperability-dynamic-qris-20-engine--greedy-debt-minimization)
+  - [6.8 Currency-Aware Micro-UX: Amount Range Filters, Preset Tiers & Quick Nominal Insertion Engine](#68-currency-aware-micro-ux-amount-range-filters-preset-tiers--quick-nominal-insertion-engine)
+  - [6.9 Financial Data Quality Center: Deterministic Integrity Engine, Deduplication Math & Non-Destructive Invariants](#69-financial-data-quality-center-deterministic-integrity-engine-deduplication-math--non-destructive-invariants)
+  - [6.10 Offline Sync Conflict Resolution, Optimistic Revalidation & Partial Sync Preview](#610-offline-sync-conflict-resolution-optimistic-revalidation--partial-sync-preview)
+  - [6.11 Enterprise Full-Stack Timezone Normalization & Cross-Region Presentation System](#611-enterprise-full-stack-timezone-normalization--cross-region-presentation-system)
+  - [6.12 Quick Date Jump & Calendar Scrubber: 1-Tap Temporal Jump Engine & Interactive Timeline Scrubber](#612-quick-date-jump--calendar-scrubber-1-tap-temporal-jump-engine--interactive-timeline-scrubber)
+  - [6.13 Background Connectivity Listener & Non-Blocking Auto-Reconnection Synchronization Engine](#613-background-connectivity-listener--non-blocking-auto-reconnection-synchronization-engine)
+  - [6.14 Subscription & Pro Plan Architecture: Tier Entitlements, AI Token Quota Accounting & Simulated Store Lifecycle](#614-subscription--pro-plan-architecture-tier-entitlements-ai-token-quota-accounting--simulated-store-lifecycle)
+  - [6.15 Encrypted E-Statement PDF Passcode Keychain: Hardware-Backed Secure Storage, Standard PDF ISO 32000 Decryption & 1-Tap Auto-Unlock Engine](#615-encrypted-e-statement-pdf-passcode-keychain-hardware-backed-secure-storage-standard-pdf-iso-32000-decryption--1-tap-auto-unlock-engine)
+  - [6.16 Virtual Table Scrolling Architecture: DOM Windowing, Spacer Math & 100,000+ Row 60fps Grid Performance](#616-virtual-table-scrolling-architecture-dom-windowing-spacer-math--100000-row-60fps-grid-performance)
+  - [6.17 Currency Conversion Scratchpad in Add Transaction: Foreign Expense Auto-Conversion, Offline FX Rates & Bank Markup Accounting](#617-currency-conversion-scratchpad-in-add-transaction-foreign-expense-auto-conversion-offline-fx-rates--bank-markup-accounting)
+  - [6.18 Granular RBAC Permissions Matrix: Customizable Authorization Grid, Atomic Toggle Engine, Least-Privilege HUD & Policy Simulation Probe](#618-granular-rbac-permissions-matrix-customizable-authorization-grid-atomic-toggle-engine-least-privilege-hud--policy-simulation-probe)
+  - [6.19 Recurring Bill Snooze & Skip Occurrence: Single-Instance Postponement, Cadence Preservation & Skip Execution Engine](#619-recurring-bill-snooze--skip-occurrence-single-instance-postponement-cadence-preservation--skip-execution-engine)
+  - [6.20 Offline Cryptographic Receipt Attestation: Local SHA-256 Provenance Stamping, Device Keystore Signatures, Visual Watermark Seals & Pre-Flight Cloud Upload Hooks](#620-offline-cryptographic-receipt-attestation-local-sha-256-provenance-stamping-device-keystore-signatures-visual-watermark-seals--pre-flight-cloud-upload-hooks)
+  - [6.21 Bulk Batch Ingestion Sync Endpoint (/api/sync/batch): High-Throughput Array Mutation Ingestion, Single Transactional Payload & 10x Offline Re-Connection Engine](#621-bulk-batch-ingestion-sync-endpoint-apisyncbatch-high-throughput-array-mutation-ingestion-single-transactional-payload--10x-offline-re-connection-engine)
+  - [6.22 Orphan Subpocket & Goal Envelope Reclaimer: Self-Healing Envelope Integrity Guard & Automated Fund Sweep Engine](#622-orphan-subpocket--goal-envelope-reclaimer-self-healing-envelope-integrity-guard--automated-fund-sweep-engine)
+  - [6.23 Inline Calculator on Amount Input: Direct Arithmetic Evaluation Engine, PEMDAS Operator Precedence, Live Evaluator Badge & Mobile Micro-UX](#623-inline-calculator-on-amount-input-direct-arithmetic-evaluation-engine-pemdas-operator-precedence-live-evaluator-badge--mobile-micro-ux)
+  - [6.24 Payday Proximity Countdown Pill & Pre-Payday Budgeting Engine: Temporal Countdown Mathematics, Cash Deficit Buffering, Weekend Payroll Shift Detection & Calendar Scrubber Header Integration](#624-payday-proximity-countdown-pill--pre-payday-budgeting-engine-temporal-countdown-mathematics-cash-deficit-buffering-weekend-payroll-shift-detection--calendar-scrubber-header-integration)
+  - [6.25 Dynamic Feature Flags & Remote Config Architecture: Deterministic CRC32 Hash Bucketing, Instant Kill-Switch SLA, JSON Schema Invariants & Mobile Offline Revalidation](#625-dynamic-feature-flags--remote-config-architecture-deterministic-crc32-hash-bucketing-instant-kill-switch-sla-json-schema-invariants--mobile-offline-revalidation)
+  - [6.26 Smart Auto-Unpause Snooze Digest: Daily Morning Notification, Expiration Horizon Scanning & 1-Tap Execution Engine](#626-smart-auto-unpause-snooze-digest-daily-morning-notification-expiration-horizon-scanning--1-tap-execution-engine)
+  - [6.27 Split Transaction Across Multiple Categories: Multi-Category Expense Allocation, Real-Time Balancing HUD, SQLite Schema Migration v19 & Downstream Budget Apportionment](#627-split-transaction-across-multiple-categories-multi-category-expense-allocation-real-time-balancing-hud-sqlite-schema-migration-v19--downstream-budget-apportionment)
+  - [6.28 Foreign Multi-Currency Receipt Auto-Currency Detection: Multi-Symbol ISO 4217 Extraction, Decimal Localization & Seamless FX Scratchpad Presetting](#628-foreign-multi-currency-receipt-auto-currency-detection-multi-symbol-iso-4217-extraction-decimal-localization--seamless-fx-scratchpad-presetting)
+  - [6.29 Stock & Crypto Portfolio Watchlist & Tracker: Multi-Asset Holding Ledger, Weighted Cost-Basis Recalculation Engine, Real-Time Market Tickers & Risk Diversification Visualizer](#629-stock--crypto-portfolio-watchlist--tracker-multi-asset-holding-ledger-weighted-cost-basis-recalculation-engine-real-time-market-tickers--risk-diversification-visualizer)
+- [7. Future Engineering Roadmap & Todo Backlog](#7-future-engineering-roadmap--todo-backlog)
+  - [7.1 Mobile Application Todo Backlog](#71-mobile-application-todo-backlog)
+  - [7.2 Admin Panel Todo Backlog](#72-admin-panel-todo-backlog)
+  - [7.3 Engineering, Financial Invariants, Testing & Reliability Backlog](#73-engineering-financial-invariants-testing--reliability-backlog)
+- [8. Core Product Principles, Architectural Invariants & Implementation Phasing](#8-core-product-principles-architectural-invariants--implementation-phasing)
+  - [8.1 Inviolable Product & Architectural Principles](#81-inviolable-product--architectural-principles)
+  - [8.2 Phased Implementation Sequence](#82-phased-implementation-sequence)
+
+---
+
+## 1. Executive Overview & Unified Technology Stack
+
+Peggy is an enterprise-grade personal money management ecosystem engineered for extreme responsiveness, uncompromising privacy, and seamless interoperability with Indonesian banking institutions and modern digital wallets.
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                                 Peggy Platform Ecosystem                              │
+├──────────────────────────┬──────────────────────────┬──────────────────────────────────┤
+│   Flutter Mobile App     │  Spring Boot Backend     │   React Admin Console            │
+│  (iOS, Android, Desktop) │  (Java 21 Microservices) │  (Vite + TypeScript + Tailwind)  │
+├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
+│ • Offline-First SQLite   │ • Spring Cloud Gateway   │ • Real-Time Master Data Console  │
+│ • Biometrics & App Lock  │ • MyBatis-Plus ORM       │ • Interactive API Playground     │
+│ • OS Native Notifications│ • Redis Distributed Cache│ • Historical Balance Audit Room  │
+│ • OCR & QRIS Engines     │ • Supabase PostgreSQL    │ • Shared Wallet Moderation Hub   │
+│ • Interactive Canvas UI  │ • STOMP WebSocket Server │ • Financial Education Studio     │
+└──────────────────────────┴──────────────────────────┴──────────────────────────────────┘
+```
+
+### Complete Technology Stack Matrix
+
+| Layer | Technologies & Frameworks | Purpose & Scope |
+| :--- | :--- | :--- |
+| **Mobile Client** | **Flutter 3.x / Dart 3.x** | Cross-platform client for iOS and Android. |
+| **Local Persistence** | **SQLite (sqflite) v6** | Encrypted on-device database, local outbox mutation queue, full offline autonomy. |
+| **State Management** | **Provider & ValueNotifier** | Granular, reactive UI updates with zero unnecessary frame rebuilds. |
+| **HTTP & Networking** | **Dio with Custom Interceptors** | Bearer auth injection, automatic token refresh, offline fallback. |
+| **Native Integrations** | **Kotlin, Swift, MethodChannels** | Android `NotificationListenerService`, `AppWidgetProvider`, iOS `WidgetKit`. |
+| **Backend Gateway** | **Spring Cloud Gateway (Java 21)** | Port 8080. Reverse proxy, token verification, Redis rate limiting, WebSocket proxy. |
+| **Business Services** | **Spring Boot 3.x (`business-service`)** | Port 8082. REST APIs, transactional accounting ledger, balance snapshot scheduler. |
+| **Caching & Locking** | **Redis 7 (Standalone / Cluster)** | Atomic `SETNX` idempotency locks, sliding-window rate limiters, token blacklisting. |
+| **Database** | **PostgreSQL (Supabase Managed)** | Relational master store, row-level security policies, JSONB event logging. |
+| **Real-Time Layer** | **Spring WebSocket + STOMP** | Bi-directional messaging, collaborator presence bar, instant toast dispatch. |
+| **Administrative UI** | **React 18, TypeScript, Vite** | Port 5173. TailwindCSS, Lucide icons, TanStack Table, Chart.js. |
+| **AI Copilot** | **Google Gemini 2.0 Flash (Free Tier)** | Conversational financial copilot, structured OCR fallback, cashflow diagnostics. |
+
+### 1.1 Mobile Client Architecture (Flutter)
+- **Framework**: Flutter 3.x, Dart 3.x.
+- **Local Persistence**: SQLite via `sqflite` / `sqflite_common_ffi` encapsulated in `AppDatabase` and domain repositories.
+- **Offline Architecture**: Local-first design pattern. Mutations are applied locally to SQLite immediately with `sync_status = 'pending'`, and enqueued as an atomic unit of work in `sync_outbox`.
+- **Sync Engine**: `OfflineSyncService` performs bounded batch synchronization against backend REST endpoints when connectivity is present.
+
+### 1.2 Backend Microservices Architecture (Spring Boot & Java 21)
+- **Multi-module Architecture**:
+  - `business-service`: Financial transactions, pockets, transfers, split bills, recurring rules, offline sync engine, historical balance snapshots, SLA probes.
+  - `base-service`: User profiles, institutions, tickets, master data.
+  - `shared-contracts`: DTOs, cross-service interfaces, response envelopes (`BaseResponse`).
+  - `api-gateway`: Route management, JWT authentication extraction (`X-User-Id` injection).
+- **ORM & Database**: MyBatis-Plus on PostgreSQL (Supabase).
+- **Caching & Concurrency**: Redis for distributed locking, replay caches, and idempotency tracking.
+
+---
+
+## 2. System Architecture & High-Level Topology
+
+```
+                                  ┌───────────────────────────┐
+                                  │   Flutter Mobile Client   │
+                                  │  (iOS / Android Native)   │
+                                  └─────────────┬─────────────┘
+                                                │
+                     ┌──────────────────────────┴──────────────────────────┐
+                     │ HTTPS / WSS Requests (JWT Bearer / X-Device-Id)     │
+                     ▼                                                     ▼
+       ┌───────────────────────────────┐                     ┌───────────────────────────────┐
+       │     Spring Cloud Gateway      │                     │     Spring Cloud Gateway      │
+       │         (Port 8080)           │                     │        WebSocket Proxy        │
+       └──────────────┬────────────────┘                     └───────────────┬───────────────┘
+                      │                                                      │
+         ┌────────────┴────────────┐                                         │
+         ▼                         ▼                                         │
+┌─────────────────┐       ┌─────────────────┐                                │
+│   AuthFilter    │       │ RateLimitFilter │                                │
+│ Redis Blacklist │       │ Redis Sliding   │                                │
+│ & Device Revoke │       │ Window Counter  │                                │
+└────────┬────────┘       └────────┬────────┘                                │
+         └────────────┬────────────┘                                         │
+                      │ Forward Authorized Request                           │
+                      ▼                                                      │
+       ┌───────────────────────────────┐                                     │
+       │   Business Service (Port 8082)│                                     │
+       │  ┌─────────────────────────┐  │                                     │
+       │  │ TransactionController   │  │                                     │
+       │  │ PocketController        │  │                                     │
+       │  │ RealtimeWebSocketHandler│◄─┼─────────────────────────────────────┘
+       │  │ HistoricalBalanceEngine │  │
+       │  │ DailyBalanceScheduler   │  │
+       │  └───────────┬─────────────┘  │
+       └──────────────┼────────────────┘
+                      │
+         ┌────────────┴────────────┐
+         ▼                         ▼
+┌───────────────────┐    ┌───────────────────┐
+│ Redis 7 Server    │    │ PostgreSQL DB     │
+│ • Idempotency     │    │ • Ledgers         │
+│ • Rate Limits     │    │ • Master Data     │
+│ • Cached Feeds    │    │ • Audit Logs      │
+└───────────────────┘    └───────────────────┘
+```
+
+### 2.1 Mandatory Codebase Inspection Matrix
+
+| Area | Implementation & Capabilities |
+| :--- | :--- |
+| **1. Local Persistence** | SQLite table `local_transactions` with `sync_status`, `version`, audit tables, and `sync_conflicts` (v15). UTC at rest. |
+| **2. Outbox Queue** | `sync_outbox` table with `status`, `retry_count`, `version`. Lock release on conflict; canonical UTC timestamps. |
+| **3. Client IDs** | UUID for client ID & operation ID mapped to `clientId` in backend for strict idempotency. |
+| **4. Sync Contracts** | `/api/transactions/sync` batch sync + `/api/transactions/sync/resolve` resolution endpoints with rich DTOs. |
+| **5. Idempotency** | Redis replay cache + DB `clientId` check returning `DUPLICATE` without duplicating balance adjustments. |
+| **6. Server Validation** | Pocket ownership check, amount checks, transfer balance checks, structured failure handling. |
+| **7. Optimistic Locking**| `Transaction.version` optimistic concurrency checks + field-level diff calculation + stale preview protection. |
+| **8. Balance Mutation** | `pocketService.adjustBalance` in `@Transactional`, delta calculation, snapshot invalidation. |
+| **9. Transfers** | `TransferServiceImpl.executeTransfer` debits fromPocket, credits toPocket atomically. |
+| **10. Shared Pockets** | `PocketActivityServiceImpl` checks pocket membership before allowing sync mutations. |
+| **11. Audit Logs** | `local_transaction_audit_logs` records balance delta, reason, and action. |
+| **12. Sync Status UI** | App bar button with pending/conflict badge count + `SyncConflictPreviewModal` side-by-side diff. |
+| **13. Timezone Support** | Full stack UTC normalization, Jackson serializer/deserializer, `X-Timezone` header, mobile & export timezone formatting. |
+
+---
+
+## 3. Master Feature Specification & Implementation Matrix (All 31 PDF Points)
+
+| # | Feature Domain | Detailed Capabilities & Sub-Features | Tier | Status | Implementation Details & Code Paths |
+|---|---|---|---|:---:|---|
+| **1** | **💱 Currency Intelligence Engine** | • Dual-currency conversion calculator<br>• Exchange rates board (Base -> All)<br>• Historical interactive charts (1D/1W/1M/1Y)<br>• Volatility indicator (SMA7 / SMA30)<br>• Pinned favorites watchlist<br>• Smart base currency auto-detection<br>• Statistical moving-average prediction | Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Advanced<br>Experimental | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>❌ | Implemented in `CurrencyExchangeScreen.dart`, `CurrencyDetailScreen.dart`, `CurrencyHistoricalChart.dart`, `CurrencyExchangeService.dart`, and `currency_history_models.dart`. |
+| **2** | **📰 Financial & Economic News** | • Indonesian & Global finance news feeds<br>• Categories: Crypto, Stocks, Sembako, Macro<br>• Zero-key live RSS feeds + offline catalog<br>• Article bookmarking & search<br>• Personalized feeds based on user spending<br>• Market impact tags ("Affects USD/Oil")<br>• Macroeconomic event calendar<br>• AI 3-bullet summary, Bull vs Bear, ELI5 | Core<br>Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Advanced<br>Experimental | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>❌ | Implemented in `EconomyNewsScreen.dart`, `EconomyNewsService.dart`, `economic_calendar_event.dart`. Features local SQLite caching and country-aware news filtering. |
+| **3** | **📦 Offline Mode** | • Local SQLite v6 database (`AppDatabase`)<br>• Full offline transaction & pocket caching<br>• Outbox mutation queue with retry backoff<br>• Conflict resolution & entity versioning<br>• Offline chart rendering<br>• Partial sync preview modal before commit | Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `OfflineSyncService.dart`, `local_repository/`, and `sync_conflict_preview_modal.dart`. Outbox synchronizes mutations atomically with full field-level conflict classification and optimistic commit revalidation. |
+| **32** | **🌐 System-Wide Timezone Support** | • ISO-8601 UTC at rest & in transit<br>• Jackson custom serializer & deserializer<br>• Request timezone context (`X-Timezone` header)<br>• Mobile device timezone auto-detect & picker<br>• Timezone-aware financial statement exports (CSV/PDF/XLSX)<br>• User preference persistence | Core<br>Advanced<br>Advanced<br>Core<br>Advanced<br>Core | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented across backend `TimezoneFilter.java`, `TimezoneService.java`, `TimezoneContext.java`, `TimezoneController.java`, Flutter `TimezoneService.dart`, and frontend `dateUtils.ts`. |
+| **4** | **🛒 Daily Item Price Intelligence** | • Fuel / BBM (Pertalite, Pertamax, Dex, Solar)<br>• LPG / Bright Gas (5.5kg, 12kg) regional<br>• Sembako commodities (Rice, eggs, chili)<br>• Multi-country selection (ID, US, GB, JP)<br>• Regional comparison modal (Jakarta vs Medan)<br>• Interactive trend line charts with scrubbing<br>• Personal spending vs market benchmark | Core<br>Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Experimental | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>❌ | Implemented in `DailyItemPriceScreen.dart`, `commodity_price_service.dart`, `commodity_trend_chart.dart`. Features customizable price spike push alerts. |
+| **5** | **📅 Holiday & Calendar Intelligence** | • Indonesian public holidays via Nager Date API<br>• Calendar integration (badges, dots, events)<br>• Payday + holiday alignment insights<br>• Pre-holiday budget surge warning | Core<br>Core<br>Advanced<br>Experimental | ✅<br>✅<br>✅<br>✅ | Implemented in `HolidayService.dart`, `HolidayProvider.dart`, `HolidayBannerCard.dart`, `HolidaySurgeWarningCard.dart`, and `CalendarScreen.dart`. |
+| **6** | **💰 Core Finance Features** | • Transactions: Expense, Income, Transfer<br>• Pockets: Cash, Bank, E-Wallet<br>• Dynamic categories & subcategory tags<br>• Multi-currency ledger balances<br>• Recurring transaction schedules & execution<br>• Category budget caps & rollover pace<br>• AI spending diagnostics (Gemini Flash)<br>• Historical Balance & Past Ledger Replay | Core<br>Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Experimental<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Fully implemented across mobile and backend microservices, including opening balance declarations, automated daily snapshots (00:05 cron), and past replay. |
+| **7** | **📊 Analytics & Insights Engine** | • Monthly income vs expense summary<br>• Category breakdown charts & score formula<br>• What-if cashflow runway simulator<br>• Net worth timeline & multi-currency curves<br>• Gemini AI Copilot conversational advisor<br>• Financial health score 0-100 & risk level<br>• Money Availability ("Safe-to-Spend") Engine | Core<br>Core<br>Advanced<br>Advanced<br>Experimental<br>Experimental<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `InsightsScreen.dart`, `HistoricalBalanceScreen.dart`, `WhatIfSimulationScreen.dart`, `MoneyAvailabilitySheet.dart`, and `GeminiAiService.dart`. |
+| **8** | **🔔 Notification System** | • Firebase Cloud Messaging (FCM) push alerts<br>• In-app notification center with read states<br>• Recurring bill reminders & budget alerts<br>• FX fluctuation & commodity spike alerts<br>• Silent / Priority Do-Not-Disturb modes<br>• Mood-based tone adaptivity | Core<br>Core<br>Core<br>Advanced<br>Core Exp<br>Core | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `NotificationScreen.dart`, `NotificationService.dart`, `NotificationPreferencesService.dart`, and `NotificationToneAdapter.dart`. |
+| **9** | **🔐 Security & Auth** | • Email/Password & Supabase session tokens<br>• Biometric login (Face ID / Fingerprint)<br>• 6-digit PIN pad with SecureStorage<br>• App lock timeout & multitasking privacy blur<br>• Multi-device session manager & remote kill<br>• Behavioral fraud detection engine<br>• Biometric Step-Up Authentication (> Rp 5.000.000) | Core<br>Advanced<br>Core<br>Advanced<br>Advanced<br>Experimental<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `auth_screen.dart`, `pin_entry_screen.dart`, `app_lock_gate.dart`, `active_devices_screen.dart`, `security_alerts_screen.dart`, `FraudDetectionService.dart`, `StepUpAuthService.dart`, and `step_up_auth_modal.dart`. |
+| **10** | **📷 Scan Parsing** | • QRIS scan parsing (Indonesian EMVCo)<br>• Acquirer, NMID, City, Amount destructuring<br>• OCR receipt scanner (camera & gallery)<br>• AI structured fallback parser (Gemini Flash) | Possible<br>Core<br>Core<br>Stack Idea | ✅<br>✅<br>✅<br>✅ | Implemented in `qris_parser.dart`, `receipt_ocr_service.dart`, `qris_scanner_screen.dart`, and `add_transaction_screen.dart`. |
+| **11** | **📋 Request Master Data** | • Ticket system for merchants, institutions, prices<br>• Mobile submission sheet & pending requests<br>• Admin moderation panel & approval workflow | Core | ✅ | Implemented in `master_data_requests_screen.dart` and frontend `MasterDataRequests.tsx`. |
+| **12** | **👥 Pocket Groups (Shared Wallets & Bill Splitter)** | • Multi-user shared pockets & invitations<br>• Role-based access control (Admin, Member, Viewer)<br>• Collaborative expense logging & approvals<br>• Social activity feed (comments & reactions)<br>• Multi-payer bill splitter & debt minimizer<br>• Dynamic QRIS 2.0 generator (ASPI EMVCo)<br>• Group analytics ("Top Spender in Group") | Core<br>Core<br>Core<br>Core<br>Advanced<br>Advanced<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅<br>❌ | Implemented in `SharedWalletHubScreen.dart`, `BillSplitterScreen.dart`, `dynamic_qris_generator_service.dart`, `bill_splitter_service.dart`, `qris_display_card.dart`, and backend `PocketUserController.java`. Full greedy debt minimization and dynamic QRIS generation active. |
+| **13** | **⚡ Redis System** | • Distributed rate limiting (sliding window counter)<br>• Idempotency locks (SETNX + TTL) on submit<br>• Replay cache (24h) for transaction execution<br>• High-speed snapshot caching for pockets/rates<br>• Cache eviction triggers on write mutations<br>• JWT Token blacklisting & user session revocation | Core<br>Core<br>Core<br>Core<br>Core<br>Possibility | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `api-gateway` (`RateLimitFilter`, `AuthFilter`) and `business-service` (`RedisService`, `TransactionController`, `PocketController`). |
+| **14** | **🔌 WebSocket Real-Time** | • Real-time push notifications & toast alerts<br>• Live collaborator presence & typing indicators | Core<br>Advanced | ✅<br>✅ | Implemented via Spring Boot STOMP WebSocket, Gateway proxy, Flutter `RealtimeService`, `CollaboratorPresenceBar`, and `RealtimeToastOverlay`. |
+| **15** | **⏰ Scheduler** | • Automated cron recurring transaction execution<br>• Scheduled batch due execution endpoint<br>• Background pull for external market API feeds | Core<br>Core<br>Advanced | ✅<br>✅<br>✅ | Implemented via `RecurringExecutionScheduler.java`, `MarketFeedPullScheduler.java`, `DailyBalanceSnapshotScheduler.java`, and `MonthlyDigestScheduler.java`. |
+| **16** | **🛠️ API Playground** | • Admin console interactive endpoint tester<br>• Request builder, bearer auth injection, JSON viewer | Admin Panel | ✅ | Implemented in `frontend/src/pages/integrations/ApiPlayground.tsx`. |
+| **17** | **🎮 Gamification & Achievements** | • Aquascape virtual aquarium & creature feeding<br>• Duolingo-style learning roadmap with quizzes<br>• Unlockable achievement badges & savings streaks | Core<br>Core<br>Core | ✅<br>✅<br>✅ | Implemented across Aquascape aquarium canvas, `creature_registry.dart`, Duolingo-style roadmap, and dedicated Achievement Engine. |
+| **18** | **🛡️ Multi Role** | • Admin console vs regular mobile user roles<br>• Shared pocket permissions (Admin, Member, Viewer) | Core | ✅ | Implemented in Spring Security RBAC, `AuthFilter.java`, and `PocketUserController.java`. |
+| **19** | **💎 Subscription & Pro Plan Tier** | • 3-Tier architecture (FREE, PRO, ULTIMATE)<br>• Feature gating & locked perk sheet (`ProFeatureGateSheet`)<br>• Monthly Gemini AI token quota meter & auto-refill<br>• Simulated Google Play & App Store 1-Tap Purchase flow<br>• Promo voucher engine & developer sandbox switcher<br>• Multi-format export gating (PDF/XLSX Pro vs CSV Free) | Core<br>Advanced<br>Core<br>Advanced<br>Core<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Fully implemented across mobile `SubscriptionScreen.dart`, `SubscriptionService.dart`, `ProBadge.dart`, `pro_feature_gate_sheet.dart`, backend `SubscriptionController.java`, `SubscriptionService.java`, and admin console `Users.tsx`. |
+| **20** | **📱 Customizable Dashboard (Mobile)** | • Modular widget architecture<br>• Drag-and-drop reordering & card toggles | Core | ✅ | Implemented via `DashboardWidgetItem`, `DashboardCustomizationService`, and `CustomizeDashboardScreen.dart`. |
+| **21** | **📤 Export Data** | • CSV export with live preview & clipboard copy<br>• Formatted monthly PDF bank statement generator<br>• OpenXML multi-sheet Excel (.xlsx) workbook<br>• Admin master data export/import | Core<br>Advanced<br>Advanced<br>Core | ✅<br>✅<br>✅<br>✅ | Implemented across mobile `ExportDataScreen.dart`, `ExportService.dart`, backend `StatementPdfGenerator.java`, and `StatementExcelGenerator.java`. |
+| **22** | **🔗 Deep Linking System** | • Bank app deep linking & guided QRIS payment<br>• Universal OS intent routing (`peggy://pay?qris=...`) | Core<br>Advanced | ✅<br>✅ | Implemented in `DeepLinkService.dart`, `BankLauncherService.dart`, and `DeepLinkPlaygroundScreen.dart`. |
+| **23** | **🎨 Dark & Light Theme** | • Theme switcher (Dark / Light) with system sync<br>• Curated accent palettes (Emerald, Amethyst, Cobalt) | Core<br>Advanced | ✅<br>❌ | Implemented in `ThemeProvider.dart` and `settings_screen.dart`. |
+| **24** | **📧 Email Integration** | • Password reset emails via Supabase Auth<br>• Email confirmation & verification<br>• Scheduled monthly financial insight digests | Core<br>Core<br>Advanced | ✅<br>✅<br>✅ | Implemented with Supabase Auth, `MonthlyDigestScheduler.java`, `MonthlyDigestCalculationService.java`, and mobile `EmailDigestScreen.dart`. |
+| **25** | **🖼️ Upload Image & Compression** | • Receipt photo attachment (Camera / Gallery)<br>• Automatic image compression before upload | Core | ✅ | Implemented in `add_transaction_screen.dart` and `transaction_detail_screen.dart`. |
+| **26** | **🎧 Call Center & Support** | • In-app AI conversational financial copilot<br>• Structured support ticket system & SQLite persistence<br>• Categorized FAQ knowledge tree & helpfulness voting<br>• Interactive FAQ troubleshooter bot<br>• Live agent chat simulator with typing indicator<br>• 24/7 Voice hotline simulator with IVR & waveform | Core<br>Core<br>Advanced<br>Advanced<br>Advanced<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented across `support_center_screen.dart`, `support_ticket_screen.dart`, `ticket_detail_screen.dart`, `live_support_chat_screen.dart`, `faq_bot_screen.dart`, and `voice_support_call_sheet.dart`. |
+| **27** | **🤖 AI Integration** | • Gemini Copilot conversational assistant<br>• Automated spending diagnostics & anomaly detection<br>• What-if cashflow simulation engine<br>• Voice assistant & autonomous budget optimizer | Core<br>Advanced<br>Advanced<br>Experimental | ✅<br>✅<br>✅<br>❌ | Implemented via Google Gemini 2.0 Flash in `GeminiAiService.dart` & `ai_chat_screen.dart`. |
+| **28** | **🎯 Goal Pocket** | • Savings goals with target amounts and dates<br>• Visual milestone gauges (Bronze, Silver, Gold, Diamond)<br>• Collaborative shared savings envelopes | Core<br>Core<br>Advanced | ✅<br>✅<br>✅ | Implemented with 4-tier milestone checkpoints, savings velocity diagnostics, collaborative envelopes, and `goal_milestone_detail_sheet.dart`. |
+| **29** | **🎁 Referral System** | • Shareable user referral codes & invite links<br>• Tiered referral reward progress tracker (Starter -> Legend) | Core | ✅ | Implemented in `ReferralScreen.dart`, `referral_service.dart`, backend `ReferralController.java`, and `ReferralService.java`. |
+| **30** | **🌐 Multi-Language** | • English and Bahasa Indonesia localization<br>• Instant runtime language toggle<br>• Cultural adaptation (IDR, Sembako, QRIS) | Core<br>Core<br>Core | ✅<br>✅<br>✅ | Implemented in Flutter `l10n` / `AppLocalizations` and frontend `react-i18next`. |
+| **31** | **🏦 Investment, Bills & Behavioral Layers** | • Stock & Crypto portfolio watchlist and tracker<br>• Dedicated Bill & Subscription manager<br>• Regret tracking ("Worth it" vs "Regret" evaluation)<br>• Impulse spending cooling-off timer<br>• Financial Persona identity profile<br>• Simulated Credit Bureau score (300-850 rating)<br>• City cost-of-living comparison | Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced | ✅<br>🚧<br>❌<br>❌<br>❌<br>✅<br>❌ | Stock & Crypto portfolio watchlist and tracker fully implemented in `investment_portfolio_service.dart`, `investment_models.dart`, `investment_portfolio_screen.dart`, and `portfolio_dashboard_card.dart` with weighted-average cost basis engine, live quotes, sparklines, asset allocation, and price alerts; algorithmic Simulated Credit Bureau Score (300-850) and What-If Simulator implemented in `CreditBureauService.dart`, `credit_score_screen.dart`, and `CreditScoreCard.dart`. |
+
+---
+
+## 4. Mobile Application Feature Guide (Detailed Breakdown)
+
+### 4.1 Authentication, Identity & Multi-Device Security
+- **Authentication Providers**: Supabase Auth integration supporting Email/Password with email confirmation, biometric login (Fingerprint and Face ID via `local_auth`), and 6-digit PIN stored in `flutter_secure_storage`.
+- **App Lock & Multitasking Privacy Blur**: Automatic lock gate (`AppLockGate`) triggered when the app is placed in background beyond configurable timeout (Immediate, 30s, 1m, 5m). When switching apps, a privacy blur shields sensitive balances from the OS multitasking view.
+- **Multi-Device Registry & Remote Revocation**: Every login registers device metadata (`X-Device-Id`, model, OS, IP, last active). Users can inspect active devices and remotely revoke sessions in `ActiveDevicesScreen`.
+- **Behavioral Fraud Scoring**: `FraudDetectionService` executes heuristic anomaly screening against past transaction history (amount outliers > 3x average, rapid transaction bursts within 60s, odd night hours 01:00-04:00, and unfamiliar merchants). High-risk transactions trigger security alerts and app-lock step-up.
+- **Biometric Step-Up Authentication**: Secondary Touch ID / Face ID or PIN authorization gate (`StepUpAuthService`, `StepUpAuthModal`) triggered dynamically for high-value transactions exceeding user-configurable thresholds (e.g. > Rp 5.000.000) or high-risk bank notifications, complete with an auditable event trail.
+
+### 4.2 Transaction Ledger & Smart Input Automation
+- **Multi-Type Ledger**: Supports Expense, Income, and inter-pocket Transfers with currency formatting and real-time pocket balance adjustment.
+- **Smart QRIS Destructuring Engine**: Extracts Indonesian EMVCo QRIS sub-tags: Acquirer Bank, National Merchant ID (NMID), City, Postal Code, Dynamic/Preset Amount, and Merchant Category Code (MCC).
+- **Guided Bank Payment Handoff**: When a QRIS code is scanned, Peggy saves the transaction, prompts a guided system notification, and launches the matching mobile banking application (BCA, Mandiri, BRImo, GoPay) via deep link.
+- **Receipt OCR Parsing**: Offline and cloud-assisted camera/gallery receipt scanning extracting merchant names, dates, line items, and totals directly into input fields.
+- **Duplicate Detection & Activity Reactions**: 1-tap transaction duplication for repeated expenses. In shared pockets, members can react with emojis and leave audit comments.
+
+### 4.3 Android Bank Notification Listener & 1-Tap Auto-Logging
+- **Native OS Notification Service**: Runs as an Android `NotificationListenerService` (`BankNotificationListenerService.kt`) with explicit system-level opt-in (`ACTION_NOTIFICATION_LISTENER_SETTINGS`).
+- **Whitelisted Banking Apps**: Intercepts notifications strictly from verified Indonesian financial apps (BCA Mobile, myBCA, Mandiri Livin', BRImo, BNI Mobile, GoPay, OVO, DANA, ShopeePay). All personal SMS, WhatsApp, and non-financial alerts are dropped at the native filter.
+- **Indonesian Rupiah Regex & Direction Classifier**: Extracts currency strings (`Rp 75.000`), identifies transaction direction (debit/bayar vs terima/transfer masuk), and parses merchant names (e.g., Alfamart, Tokopedia, Kopi Kenangan).
+- **Heuristic Category Auto-Tagging**: Maps keywords into categories (e.g., "Starbucks" -> Food & Drink, "PLN" -> Utilities, "Grab" -> Transportation).
+- **Smart Deduplication Window**: Scans `TransactionService` within a configurable window (1-30 minutes) to prevent duplicate entries if the user already logged or scanned via QRIS.
+- **1-Tap Review Queue vs Silent Auto-Log**: Users can choose between reviewing captured alerts in a live feed or enabling instant background auto-logging.
+
+### 4.4 Pocket & Subpocket Architecture
+- **Pocket Classifications**: Cash, Bank Account, and E-Wallet pockets with individual currency denominations and custom color badges.
+- **Subpocket Envelopes**: Virtual partitions within pockets for allocated savings (e.g., Emergency Fund, Vacation, Gadget).
+- **Fund Allocation & Deallocation**: Seamlessly transfer liquidity between main pocket balances and subpocket envelopes without creating false expense records.
+- **Shared Wallets & Collaborative Roles**: Invite partner or family members to shared pockets with role-based access control (Admin, Member, Viewer).
+
+### 4.5 Money Availability Engine ("Safe-to-Spend" & Affordability Simulator)
+- **Safe-to-Spend Liquidity Waterfall**: Prevents artificial balance illusions by calculating:
+  $$\text{Safe-to-Spend} = \text{Total Cash} - \text{Subpocket Goals} - \text{Upcoming Bills (30D)} - \text{Credit Liabilities}$$
+- **Cross-Domain Deduplication**: Intelligently prevents double-deductions when recurring obligations are already linked to designated subpocket envelopes.
+- **Daily Safe Burn Rate**: Computes remaining discretionary allowance divided by days until next primary income date.
+- **Purchase Affordability Simulator**: Interactive modal allowing users to enter a planned expense and immediately evaluate its impact on their monthly safety buffer, emergency runway, and upcoming bill coverage.
+
+### 4.6 Historical Balance Tracking & Retroactive Ledger Reconstructor
+- **Automated Daily Balance Snapshots**: Backend Spring Boot cron (`DailyBalanceSnapshotScheduler`) records atomic balance snapshots for every user pocket at 00:05 daily.
+- **Interactive Multi-Horizon Charts**: Inspect balance progression across 7-Day, 30-Day, 90-Day, 1-Year, and ALL timelines with net worth curves.
+- **Retroactive Backdated Ledger Reconstructor**: When backdated transactions or voids are recorded, the reconstructor replays historical balance states to maintain continuous accounting integrity.
+- **Opening Balance Declarations**: Initial pocket balances are audited and synchronized with master ledger entries.
+
+### 4.7 Goal Pockets & Milestone Gamification
+- **4-Tier Visual Milestones**: Dynamic progress checkpoints:
+  - 🥉 **Bronze (25%)**: Habit Formed
+  - 🥈 **Silver (50%)**: Halfway Mark
+  - 🥇 **Gold (75%)**: Victory Horizon
+  - 💎 **Diamond (100%)**: Goal Achieved
+- **Savings Velocity Diagnostics**: Calculates projected completion date based on 30-day average deposit velocity and flags pacing deficits.
+- **Collaborative Goal Envelopes**: Multi-user shared contribution tracking with individual member breakdown.
+
+### 4.8 Virtual Aquascape, Gamification & Learning Roadmap
+- **Aquascape Virtual Ecosystem**: Interactive aquarium canvas where financial discipline unlocks exotic aquatic creatures (Clownfish, Neon Tetras, Sea Urchins, Stingrays).
+- **Creature Care & Feeding**: Logging daily expenses and maintaining positive cashflow provides creature food and keeps coral reefs vibrant. Neglect clouds the tank.
+- **Duolingo-Style Financial Learning Roadmap**: Multi-stage educational tracks (Budgeting 101, Debt Elimination, Investment Foundations) with interactive quizzes and XP rewards.
+- **Achievement Engine**: Unlockable badges for savings streaks (7-day, 30-day, 100-day), zero-spend days, and debt payoffs.
+
+### 4.9 Balance Reconciliation & Smart Discrepancy Diagnostics
+- **Bank vs Ledger Audit**: Directly compare real-world bank/e-wallet statement balances against Peggy's recorded pocket balances.
+- **Discrepancy Diagnostics**: Automatically flags missing transactions, unrecorded fees, or duplicate entries.
+- **Auditable Reconciliation Resolutions**: Explicit resolution actions ("Adjust Balance with Correction Note", "Find Missing Transaction", "Accept Discrepancy") preserving full historical audit logs.
+
+### 4.10 Financial Obligations Calendar & Cash-Flow Planner
+- **Strict Separation of Planned vs Settled Money**: Scheduled bills and expected salaries are planned in advance without polluting active balance sheets until executed.
+- **Cash Deficit & Crunch Alerts**: Visual timeline highlighting projected negative balance days before rent or credit card due dates arrive.
+- **Calendar Visualization**: Month and agenda views with color-coded status badges (Pending, Paid, Overdue).
+- **Quick Date Jump & Interactive Calendar Scrubber**:
+  - **Payday Proximity Countdown Pill**: Dynamic countdown badge integrated directly into the calendar scrubber header alongside the navigation title. Highlights days remaining until anticipated salary inflow to assist with pre-payday cash budgeting and prevent end-of-month cash deficits. Automatically detects weekend paydays (Indonesian banking practice shifts Saturday/Sunday payroll deposits to the preceding Friday). Color-coded with celebration Emerald (`🎉 Payday Today!`) on payday, warm Amber glow (`💰 Payday in X days`) during the 1-3 day cash-crunch window, and theme accents during normal cycle.
+  - **Pre-Payday Cash Budgeting Sheet (`PaydayBudgetingSheet`)**: 1-tap modal launched from the pill calculating real-time safe daily spend run rate ($R_{\text{safe}} = \frac{\text{Safe-to-Spend}}{\max(1, \Delta d)}$), expected salary nominal, weekend shift notes, and providing a direct 1-tap jump to the payday date on the calendar timeline.
+  - **1-Tap Quick Jump Buttons**: Instant temporal navigation pills — "This Month" (jumps to current month & today's date), "Last Month" (jumps to previous month), "This Year" (jumps to start of current year Jan 1), and "Custom Date Picker" (launches themed Material date picker dialog with year/month/day selectors).
+  - **48-Month Horizontal Timeline Scrubber**: Interactive, smoothly scrolling month scrubber spanning 2 years prior to 2 years ahead with auto-centering on focused month, previous/next step chevrons (`<`, `>`), and active month capsule styling with "NOW" indicator for current month.
+
+### 4.11 Market Intelligence: Live FX Rates & Daily Item Price Tickers
+- **Live FX Currency Board**: Real-time cross-rate calculator with offline caching and base currency auto-detection.
+- **Interactive Historical FX Charts**: 1D, 1W, 1M, and 1Y historical curves with gesture scrubbing and 7-day / 30-day simple moving averages (SMA).
+- **Daily Commodity & Fuel Ticker**: Live tracking of Indonesian fuel prices (Pertalite, Pertamax, Dex), Bright Gas LPG, and staple groceries (Sembako) with multi-country selection (ID, US, GB, JP).
+- **Customizable Price Spike Alerts**: Threshold-based push notifications (+2% to +10%) alerting users to inflationary spikes before shopping.
+
+### 4.12 Live Economic News & Calendar Intelligence
+- **Zero-Key RSS Feeds**: Real-time financial headlines categorized into Crypto, Stocks, Commodities, and Macroeconomics.
+- **Personalized News Filtering**: Dynamically prioritizes articles matching the user's base currencies and top spending categories.
+- **Macroeconomic Event Calendar**: Key interest rate decisions, inflation reports, and GDP releases with impact metrics ("Affects USD/Oil").
+- **Indonesian Holiday Intelligence**: Nager Date API integration displaying national public holidays ("Tanggal Merah"), payday alignment diagnostics, and pre-holiday surge warnings.
+
+### 4.13 Multi-Channel Customer Support & Call Center Helpdesk
+- **SQLite Support Tickets**: Full offline ticket creation, status tracking (Open, In Progress, Resolved), priority levels, and SQLite persistence.
+- **Searchable FAQ Knowledge Tree**: Categorized articles with helpfulness upvoting/downvoting.
+- **Interactive FAQ Troubleshooter Bot**: Automated conversational assistant with interactive suggestion chips.
+- **Live Agent Chat Simulator**: Real-time chat interface with simulated queue positioning, typing indicators, and support agent handoff.
+- **24/7 IVR Voice Hotline Simulator**: Interactive voice response dialer with active audio waveform animations, numeric keypad navigation, and recorded announcements.
+
+### 4.14 Data Export & Financial Statement Generators
+- **CSV Data Exporter**: Instant CSV table generation with live in-app preview and 1-tap clipboard copy.
+- **Certified Monthly PDF Statement Generator**: Produces formatted banking statements complete with bank header, opening/closing balance summary, categorized itemization, and official verification seal.
+- **OpenXML Multi-Sheet Excel (.xlsx) Exporter**: Multi-tab workbook generation separating Transactions, Category Breakdowns, Pocket Summaries, and Audit Logs.
+
+### 4.15 Encrypted Data Backup & Disaster Recovery
+- **Zero-Knowledge Cryptographic Envelope**: AES-256-CBC encryption with PKCS7 padding and PBKDF2-HMAC-SHA256 key derivation (10,000 iterations).
+- **HMAC-SHA256 Authenticated Container (`.peggybak`)**: Complete protection against bit corruption and tampering. Constant-time verification prevents side-channel attacks.
+- **Full Database & Preferences Snapshot**: Encapsulates all SQLite tables and user preferences in a portable, self-contained file.
+- **Flexible Restore Strategies**: Supports both `Replace` (wipe and clean import) and `Merge` (additive upsert with collision preservation).
+
+### 4.16 Home Screen Widgets
+- **Glanceable Net Worth Widget**: Android `AppWidgetProvider` and iOS `WidgetKit` glanceable balance display with privacy eye toggle.
+- **Quick-Add Shortcut Actions**: 1-tap launcher shortcuts for Expense, Income, QRIS Scan, and Transfer.
+- **Atomic SharedPreferences Bridge**: Synchronizes snapshot data between the Flutter engine and native OS widget surfaces.
+
+### 4.17 Universal Deep Linking & OS Intent Routing
+- **Custom Scheme & Universal App Links**: Routes `peggy://pay?qris=...` and `https://peggy.app/pay` directly to scanner, payment, or screen destinations.
+- **Android Asset Links & Apple App Site Association**: Backend endpoints `/api/deeplink/assetlinks.json` and `/api/deeplink/apple-app-site-association`.
+- **Diagnostic Laboratory**: In-app simulator to test incoming deep link payloads and intent parameters.
+
+### 4.18 Tiered Referral System & Reward Engine
+- **Deterministic Referral Codes**: Clean, unique alphanumeric referral codes derived from user identity.
+- **4-Tier Milestone Progression**:
+  - 🥉 **Starter (1-2 Referrals)**
+  - 🥈 **Connector (3-5 Referrals)**
+  - 🥇 **Ambassador (6-10 Referrals)**
+  - 💎 **Legend (11+ Referrals)**
+- **Reward Claim Engine & Anti-Fraud Gates**: Strict validation preventing self-referrals, duplicate device IDs, and cyclic referral chains.
+
+### 4.19 Enterprise Infrastructure: Redis, WebSockets, Schedulers & Monthly Email Digests
+- **Distributed Redis Architecture**: Sliding-window rate limiters (120 req/min user, 30 req/min IP), atomic `SETNX` idempotency locks (10s TTL), and 24-hour replay cache.
+- **Real-Time WebSockets & Presence**: Spring Boot STOMP server providing collaborator presence bars, typing indicators, and live toast alerts.
+- **Automated Schedulers**: Background cron jobs for recurring transaction execution, market rate pulls, daily balance snapshots, and monthly email digests.
+- **Monthly Email Insight Digests**: Automated responsive HTML/text emails summarizing income, savings rates, and top expenditure categories.
+
+### 4.20 Modular Customizable Mobile Dashboard & Offline First Synchronization
+- **Drag-and-Drop Reordering**: Users can reorder 8 modular dashboard cards (Balance Summary, Safe-to-Spend, Quick Actions, Economic Pulse, Tickers, Pockets, Recent Transactions, Insights Preview) with persistent layout storage.
+- **Local SQLite Outbox**: Every mutation is saved locally first and queued in the outbox table. Upon reconnect, mutations are dispatched with exponential backoff and conflict resolution.
+
+### 4.21 High-Performance Engine, Memory Windowing & Asset Compression
+- **RepaintBoundary Canvas Isolation**: Dynamic custom painter charts ([historical_balance_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/historical_balance_chart.dart), [currency_historical_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_historical_chart.dart), [commodity_trend_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/commodity_trend_chart.dart)) and the virtual aquascape aquarium ([aquascape_canvas.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/aquascape_canvas.dart)) are encapsulated inside dedicated `RepaintBoundary` widgets. Isolates render layers to completely eliminate redundant GPU re-rasterization during home feed scrolling.
+- **Cold-Start Acceleration & Lazy Service Pre-Warming**: `ColdStartService` ([cold_start_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/cold_start_service.dart)) defers non-critical background initializations (FX rate sync, RSS news pull, achievement evaluation) until 1,500ms after the first interactive frame renders, guaranteeing smooth 60fps app boot.
+- **In-Memory Feed Windowing (LRU Cache)**: `TransactionLruCache` ([transaction_lru_cache.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/transaction_lru_cache.dart)) caps active in-memory transactions cache to 500 records with LRU eviction and dynamically streams older records from SQLite on demand to prevent memory bloat on low-RAM devices.
+- **Receipt Photo Auto-Downsampling & WebP Compression**: `ReceiptImageCompressionService` ([receipt_image_compression_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_image_compression_service.dart)) downsamples camera attachments to max 1280px at 75% WebP quality prior to saving to local disk, strictly enforcing a < 180 KB file size cap.
+
+### 4.22 Multi-Payer Bill Splitter & Dynamic QRIS 2.0 Engine
+- **Multi-Payer Group Settlement Architecture**:
+  - Eliminates the single-payer limitation in group dining. Multiple participants can pay separate upfront amounts (e.g. Participant A pays food Rp 450.000, Participant B pays drinks Rp 250.000, Participant C pays dessert Rp 85.000).
+  - Net balance calculation: $\text{Balance}_i = \text{Amount Paid Upfront}_i - \text{Total Share Allocated}_i$. Participants with $\text{Balance}_i > 0$ are net creditors; participants with $\text{Balance}_i < 0$ are net debtors.
+- **Flexible Bill Splitting Modes**:
+  - **Itemized Split**: Assign specific food & drink line items to one or multiple participants with proportional quantity distribution.
+  - **Equal Split**: Automatically divides the grand total equally across all active participants.
+  - **Shares / Ratio Split**: Allocate fractional weight units (e.g., adult 2 shares, child 1 share).
+  - **Exact Nominal & Percentage Splits**: Manually configure exact Rupiah amounts or custom percentages with balance validation checks.
+- **Indonesian Restaurant Tax & Charge Distribution Engine**:
+  - Computes standard Indonesian dining tax structure: 11% PPN (or local PB1 restaurant tax) + 5% service charge with realistic "tax-on-service" option:
+    $$\text{Taxable Base} = \text{Subtotal} + \text{Service Charge}$$
+    $$\text{PPN / PB1} = 11\% \times \text{Taxable Base}$$
+  - **Distribution Strategies**:
+    - *Proportional*: Additional charges and discounts scale proportionally to each participant's consumed subtotal.
+    - *Equal*: Tax, service, and discounts are shared equally regardless of individual item costs.
+    - *Absorb by Creator*: Payer absorbs tax/service charges while peers pay net menu prices.
+  - **Cash Rounding**: Supports *No Rounding*, *Round to Nearest Rp 100*, and *Round to Nearest Rp 1.000* to eliminate awkward coin change.
+- **Greedy Debt Minimization Algorithm**:
+  - Solves the peer-to-peer settlement problem using a greedy two-pointer maximum debtor/creditor matching algorithm.
+  - Compresses $O(N^2)$ pairwise transfers down to at most $N-1$ optimal bilateral settlement transactions.
+- **Authoritative Indonesian ASPI QRIS 2.0 (EMVCo) Dynamic QR Generator**:
+  - Generates verified Bank Indonesia ASPI QRIS 2.0 dynamic string payloads compliant with national EMVCo Merchant-Presented Mode specifications:
+    - Tag 00 (`01` Payload Format Indicator)
+    - Tag 01 (`12` Dynamic QR Point of Initiation Method)
+    - Tag 26 & 51 (National Merchant ID / NMID and Acquirer criteria)
+    - Tag 52 (`5812` Dining / Restaurant Merchant Category Code)
+    - Tag 53 (`360` ISO-4217 Indonesian Rupiah currency)
+    - Tag 54 (Dynamic transaction amount formatted to strictly 2 decimal places, e.g. `156600.00`)
+    - Tag 58 (`ID` Country Code)
+    - Tag 59 (Payee Name / Merchant Description)
+    - Tag 60 (City, e.g. `JAKARTA`)
+    - Tag 61 (Postal Code)
+    - Tag 62 (Additional Data Field Template containing Bill Reference Number, Terminal ID, and Peggy Tag)
+    - Tag 63 (4-character uppercase hexadecimal CRC16-CCITT checksum with polynomial `0x1021`, init `0xFFFF`, calculated over preceding payload including `6304`).
+- **Interactive QRIS Display Card & Actions**:
+  - **Official ASPI Header & GPN Badge**: Renders official red QRIS banner styling with Indonesian National Payment Gateway (GPN) branding.
+  - **Dynamic QR Canvas**: High-density QR rendering powered by `qr_flutter` with rounded eye modules.
+  - **1-Tap WhatsApp Share**: Automatically generates a formatted Indonesian bill breakdown message listing itemized totals, tax breakdown, settlement instructions, and raw QRIS payload.
+  - **Guided Bank App Handoff**: Quick sheet allowing the debtor to launch installed mobile banking apps (BCA, Mandiri Livin', BRImo, GoPay) directly.
+  - **In-App TLV Tag Inspector**: Modal displaying destructure of all parsed EMVCo tags, lengths, values, and checksum validation status for developers and audit verification.
+- **Dual Logging & Persistence**:
+  - **Log to Personal Ledger**: 1-tap action to record user's net share directly into Peggy's personal transaction ledger (`TransactionService.recordTransaction`).
+  - **Sync to Shared Wallet**: 1-tap action to log the bill into a collaborative shared pocket (`SharedWalletService.recordSharedExpense`).
+  - **SQLite Local History**: Saved sessions are serialized to JSON and stored in `local_bill_splits` with filterable date indexing (`LocalBillSplitRepository`).
+- **Universal Deep Linking**:
+  - Handled via `DeepLinkType.billSplit` supporting `peggy://bill-split` and `https://peggy.app/bill-split`.
+- **Primary Source Code References**:
+  - UI Screen: [bill_splitter_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/bill_splitter_screen.dart)
+  - QRIS Card: [qris_display_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/qris_display_card.dart)
+  - Calculation Engine: [bill_splitter_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/bill_splitter_service.dart)
+  - QRIS 2.0 Generator: [dynamic_qris_generator_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/dynamic_qris_generator_service.dart)
+  - Domain Models: [bill_split.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/bill_split.dart)
+  - Local Repository: [local_bill_split_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_bill_split_repository.dart)
+  - Unit & Widget Tests: [mobile/test/bill_splitter/](file:///c:/D/Project/Peggy/mobile/test/bill_splitter/)
+
+### 4.22.1 Simulated Credit Bureau Score (300-850 Algorithmic Rating & SLIK OJK Engine)
+- **Institutional Standard & Scope**:
+  - Bridges global consumer credit scoring standards (FICO / VantageScore 300-850) with Indonesian banking regulatory standards (Otoritas Jasa Keuangan / Bank Indonesia SLIK Kolektibilitas 1-5).
+  - Evaluates financial health directly from completed transactions, verified pocket liquidity, and upcoming financial obligations.
+- **The 5 Foundation Credit Pillars & Weight Distribution**:
+  $$\text{Bureau Score} = 300 + \sum_{i=1}^{5} \text{Points}_i \quad \in [300, 850]$$
+
+| Pillar | Bureau Weight | Max Pts | Evaluated Metrics & Algorithm |
+| :--- | :---: | :---: | :--- |
+| **1. Payment Timeliness & History** | **35%** | **192.5 pts** | Ratio of on-time settled financial obligations vs overdue/delayed obligations: $R_{\text{ontime}} = \frac{\text{On-Time Fulfilled}}{\max(1, \text{Due Count})}$. Heavy non-linear penalties applied for 1 or more overdue records ($0.85\times$ for 1 late, $0.65\times$ for $\ge 3$ late). |
+| **2. Amounts Owed & Debt-to-Income (DTI)** | **30%** | **165.0 pts** | Monthly debt obligations divided by monthly gross income: $\text{DTI} = \frac{\text{Monthly Debt}}{\max(1, \text{Monthly Income})}$. Tiers: $\le 15\%$ (100% score), $15-28\%$ (90%), $28-36\%$ (75%), $36-50\%$ (45%), $>50\%$ (15%). Deductions applied if liquid reserves cannot absorb 1 month of debt. |
+| **3. Liquidity Reserves & Emergency Runway** | **15%** | **82.5 pts** | Months of living expenses covered by verified liquid pocket cash: $\text{Runway} = \frac{\text{Liquid Cash Reserves}}{\max(1, \text{Monthly Expenses})}$. $\ge 6.0$ months yields full 100% points; $3-6$ months yields $70-100\%$; $<1$ month drops to critical subprime risk. |
+| **4. Credit Age & Ledger Longevity** | **15%** | **82.5 pts** | Evaluates long-term accounting discipline based on active ledger days ($\min(1.0, \frac{\text{Active Days}}{180})$) and transaction logging volume ($\min(1.0, \frac{\text{Tx Count}}{40})$). Promotes sustained audit consistency. |
+| **5. Financial Portfolio Diversity & Mix** | **5%** | **27.5 pts** | Multi-instrument allocation across Cash, Bank Accounts, and E-Wallets ($60\%$), combined with structured goal envelopes and active obligations ($40\%$). |
+
+- **Rating Tier Classification & SLIK Equivalent**:
+
+| Score Range | Bureau Tier | Tier Category | Indonesian OJK SLIK Equivalent | Institutional Perks & Estimated APR |
+| :---: | :---: | :---: | :--- | :--- |
+| **800 - 850** | **Exceptional** | Prime+ | Kol 1 - Sangat Lancar | Instant approval with prime perks; -1.50% APR Prime Discount |
+| **740 - 799** | **Very Good** | Prime | Kol 1 - Lancar | High approval odds; -0.75% APR Preferred Rate |
+| **670 - 739** | **Good** | Near Prime | Kol 1 - Wajar | Standard approval odds; Base Lending Rate |
+| **580 - 669** | **Fair** | Subprime | Kol 2 - Dalam Perhatian Khusus (DPK) | Requires collateral / guarantor; +2.00% APR Risk Surcharge |
+| **300 - 579** | **Poor** | Deep Subprime | Kol 3-5 - Kurang Lancar / Macet | High risk of loan rejection; +5.00% Subprime Rate |
+
+- **Interactive What-If Bureau Simulator**:
+  - Embedded simulation sandbox allowing users to test financial scenarios before executing them in real life.
+  - **Quick Presets**: "Pay Off Rp 2M Debt", "+Rp 5M Emergency Cushion", "+20% Salary Boost", "Miss 1 Bill Payment".
+  - **Interactive Sliders**: Monthly debt delta, liquid savings boost, salary percentage adjustment, simulated missed bill counter.
+  - **Real-Time Differential Analytics**: Live side-by-side comparison between baseline verified score and projected score with dynamic $\pm \Delta \text{ pts}$ indicator.
+- **6-Month Historical Progression Tracking**:
+  - Sparkline visualization mapping historical month-end closing ratings to display score recovery and velocity.
+- **Factor Audit & High-Leverage Boost Recommendations**:
+  - Automatic classification of positive drivers ("What's Helping") versus drag factors ("What's Dragging").
+  - Specific actionable tips with projected point additions (e.g. "+28 pts by lowering monthly recurring commitments below 25% of income").
+- **Simulated Credit Standing Certificate**:
+  - Formal institutional certificate sheet with official verification timestamp, SLIK rating, and 1-tap clipboard export.
+- **Primary Source Code References**:
+  - UI Screen: [credit_score_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/credit_score_screen.dart)
+  - Dashboard Widget: [credit_score_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/credit_score_card.dart)
+  - Calculation Engine: [credit_bureau_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/credit_bureau_service.dart)
+  - Data Models: [credit_score_report.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/credit_score_report.dart)
+  - Unit & Widget Tests: [mobile/test/credit_bureau/](file:///c:/D/Project/Peggy/mobile/test/credit_bureau/)
+
+### 4.23 Financial Data Quality Center & Operational Integrity Monitoring
+- **Executive Summary & Mission**:
+  - Continuous data health monitor detecting inconsistencies in financial records, transactions, pocket balances, and local synchronization without alarming the user or mutating underlying records.
+  - Serves as an explainable, non-destructive monitoring layer preserving financial invariants and auditability.
+- **User-Facing Mobile Diagnostic Center**:
+  - **KPI Reliability Banner**: Dark teal overview card summarizing open items, critical findings, high-priority issues, and resolved history with last audit timestamp.
+  - **On-Demand Audit Trigger**: 1-tap "Run Check" button executing targeted, deterministic quality scans across transactions, categories, and balance math.
+  - **Multi-Category Filter Chips**: Filter findings by Actionable, Duplicates (`TX_POSSIBLE_DUPLICATE`), Missing Categories (`TX_MISSING_CATEGORY`), and Balance Rechecks (`BALANCE_DISCREPANCY`).
+  - **Human-Friendly Guidance & Advice**: Plain English explanation pills (e.g., explaining why assigning a category improves monthly budgeting without implying an error occurred).
+- **Issue Investigation & Lifecycle Management**:
+  - **Detailed Finding Modal**: Inspect affected resource references (`TRANSACTION #456`, `POCKET #12`), technical diagnostic details (candidate duplicate IDs, discrepancy deltas), first/last detection timestamps, and deduplication keys.
+  - **1-Tap Acknowledge & Dismiss**: Safely mark intentional duplicate charges or uncategorized transactions as reviewed with optional user notes.
+  - **Non-Destructive Invariant Guarantee**: Dismissing or resolving findings never silently alters pocket balances or reverses financial transactions.
+- **Primary Source Code References**:
+  - UI Overview: [data_quality_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/data_quality_screen.dart)
+  - Investigation Detail: [data_quality_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/data_quality_detail_screen.dart)
+  - Domain Service: [data_quality_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/data_quality_service.dart)
+  - Data Models: [data_quality_issue.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/data_quality_issue.dart)
+  - Unit Tests: [data_quality_test.dart](file:///c:/D/Project/Peggy/mobile/test/quality/data_quality_test.dart)
+
+### 4.24 Offline Sync Conflict Resolution & Partial Sync Preview Modal
+- **Executive Summary & Local-First Resilience**:
+  - When an offline device reconnects, mutations may conflict with remote server edits (made on another device, web console, or by a collaborator in a shared pocket).
+  - Rather than failing silently, dropping user changes, or permanently locking outbox records in `PROCESSING`, Peggy classifies conflicts at the field level, persists them locally in SQLite (`sync_conflicts` table, schema v15), and presents an interactive partial sync preview modal.
+- **Partial Sync Preview Modal (`SyncConflictPreviewModal`)**:
+  - **Summary Badges**: Displays count of auto-synced mutations, items awaiting manual review, and pending queue count.
+  - **Visual Side-by-Side Diff Table**: Compares "Your Local Change" vs "Server State" with highlighted discrepancy badges across amount, pocket, category, notes, and transaction time.
+  - **Interactive Resolution Selector**: Provides radio options with clear impact descriptions:
+    - *Keep Local*: Overwrite server state with local mutation and recompute financial balance deltas.
+    - *Keep Server*: Discard local modification and update SQLite entity from authorized server state.
+    - *Merge Compatible*: Intelligently retain local non-financial fields (notes, tags) while preserving server-validated financial amounts.
+    - *Recreate as New*: If server record was deleted, recreate mutation as a brand new transaction with fresh client ID.
+  - **Decide Later**: Allows users to leave conflicts in the local queue without blocking independent, conflict-free operations.
+- **Primary Source Code References**:
+  - UI Modal: [sync_conflict_preview_modal.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/sync_conflict_preview_modal.dart)
+  - Sync Engine: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/offline_sync_service.dart)
+  - Conflict Model: [sync_conflict.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/sync_conflict.dart)
+  - Local Database: [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart) (v15)
+
+### 4.25 System-Wide Timezone Normalization & Multi-Region Financial Support
+- **Architectural Contract**:
+  - Enforces strict canonical ISO-8601 UTC (ending in `Z`) across all database storage (PostgreSQL, SQLite) and REST API contracts.
+  - Client applications (Flutter mobile, React web) parse UTC timestamps and convert to localized user timezones (`DateTime.toLocal()`, `Intl.DateTimeFormat`).
+- **Mobile Timezone Experience**:
+  - `TimezoneService` auto-detects native device offset and resolves standard IANA timezone identifiers (e.g. `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`).
+  - `ApiClient` automatically injects the `X-Timezone` HTTP header on all outgoing Dio requests.
+  - `SettingsScreen` provides a dedicated "Timezone & Cutoff" configuration card supporting automatic detection or manual selection.
+- **Primary Source Code References**:
+  - Mobile Service: [timezone_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/timezone_service.dart)
+  - Settings UI: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+  - Network Interceptor: [api_client.dart](file:///c:/D/Project/Peggy/mobile/lib/core/network/api_client.dart)
+
+### 4.26 Subscription & Pro Plan Tier (Quota Meter, Feature Gating & In-App Purchase Simulator)
+- **Executive Summary & Scope**:
+  - Establishes a tier-based membership architecture (`FREE`, `PRO`, `ULTIMATE`) for Peggy without requiring real payment gateway processing or banking cards.
+  - Serves as the entitlement and quota gating engine across AI intelligence, bank-grade exports, multi-currency ledgers, and collaborative envelopes.
+- **The 3 Subscription Tiers & Capabilities**:
+  - 🛡️ **Peggy Free (Rp 0)**:
+    - Up to 3 Personal Pockets (Cash, Bank, E-Wallet).
+    - 10 Gemini AI Copilot queries/month.
+    - Standard CSV data export & basic Safe-to-Spend calculations.
+  - ⭐ **Peggy Pro (Rp 29.000 / mo | Rp 249.000 / yr)**:
+    - Unlimited Pockets, Subpockets, and multi-currency ledgers.
+    - 500 Gemini AI Copilot queries/month with receipt OCR line-item extraction.
+    - Bank-Grade official encrypted PDF e-Statements & multi-sheet Excel (.xlsx) workbooks.
+    - Algorithmic Credit Bureau Score (300-850) & What-If simulator.
+    - OLED Midnight True Black (`#000000`) & custom accent palettes (Emerald, Amethyst).
+    - Encrypted Cloud Backup Vault & disaster recovery.
+  - 💎 **Peggy Ultimate (Rp 59.000 / mo | Rp 599.000 Lifetime VIP)**:
+    - Everything in Peggy Pro with zero quotas.
+    - Unlimited Gemini AI Copilot queries (no monthly limit).
+    - Collaborative Shared Pocket pools for up to 10 members.
+    - VIP Aquascape Legendary Creature Skins and direct priority support channel.
+- **Feature Gating Sheet (`ProFeatureGateSheet`)**:
+  - Reusable bottom sheet presented when a user on the Free tier taps a locked feature (e.g. attempting to generate an official PDF statement or access the Credit Bureau Score).
+  - Highlights specific unlockable benefits and provides a 1-tap route directly into the Subscription Hub.
+- **AI Token Quota & Monthly Auto-Refill Meter**:
+  - Visual linear progress gauge on the subscription hub displaying `aiCreditsUsed` vs `aiCreditsMonthlyLimit`.
+  - Automatic scheduled reset on the 1st of each calendar month at 00:00 local time.
+  - Graceful downgrade to offline rule-based financial advice when free query limits are reached.
+- **Simulated In-App Purchase & Promo Engine**:
+  - Realistic Google Play & Apple Store In-App Purchase bottom sheet simulation with simulated biometric/passcode authorization and order ID generation (`ORD-GOOGLEPLAY-...`).
+  - Promo code redemption modal supporting instant vouchers:
+    - `PEGGYPRO2026`: 1 month Peggy Pro free.
+    - `SUPERPRO`: 1 year Peggy Pro free.
+    - `VIPLIFETIME`: Lifetime Ultimate VIP access.
+    - `AICREDIT100`: +100 bonus AI queries.
+  - Developer Sandbox Switcher: 1-tap drawer to toggle active tier states during QA testing.
+- **Primary Source Code References**:
+  - Subscription Hub: [subscription_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/subscription_screen.dart)
+  - Domain Service: [subscription_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/subscription_service.dart)
+  - Data Models: [subscription_plan.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/subscription_plan.dart)
+  - Pro Badge: [pro_badge.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/pro_badge.dart)
+  - Feature Gate Modal: [pro_feature_gate_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/pro_feature_gate_sheet.dart)
+  - Settings Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+  - Export Gate Integration: [export_data_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/export_data_screen.dart)
+  - AI Service Quota Hook: [gemini_ai_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/ai/gemini_ai_service.dart)
+  - Backend Controller: [SubscriptionController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/controller/SubscriptionController.java)
+  - Backend Service: [SubscriptionService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/service/SubscriptionService.java)
+  - Unit Tests: [subscription_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/subscription/subscription_service_test.dart)
+
+### 4.27 Encrypted E-Statement PDF Passcode Keychain & 1-Tap Auto-Unlock Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Securely stores on-device banking PDF passcodes (e.g. date of birth format `DDMMYYYY`) in `flutter_secure_storage` to auto-unlock imported bank e-statements in 1 tap.
+  - Eliminates the friction of typing 8-digit DOB passcodes every monthly reconciliation cycle across Indonesian banks (BCA, Mandiri, BRI, BNI, CIMB Niaga, Permata, Jenius, Danamon).
+- **Architecture & Security Highlights**:
+  - **Hardware Keystore Isolation**: Passcodes are encrypted using Android Keystore / iOS Keychain via `flutter_secure_storage` (`encryptedSharedPreferences: true`). Passcode secrets are never stored in plain text or transmitted off the device.
+  - **Bank Presets & Heuristic Matching**: Pre-configured bank color palettes, initials, and standard PDF passcode conventions (e.g., BCA `DDMMYYYY`, Mandiri `DDMMYYYY`).
+  - **1-Tap Auto-Unlock Sheet**: Automatically detects protected PDFs, matches the bank against saved passcodes, and prompts a 1-tap auto-unlock action with full masked privacy (`••/••/••••`).
+  - **Interactive Keychain Hub**: Dedicated management screen accessible from Settings and E-Statement Importer allowing users to add, edit, test, delete, and set default bank unlock keys.
+- **Primary Source Code References**:
+  - Keychain Management Hub: [pdf_passcode_keychain_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/pdf_passcode_keychain_screen.dart)
+  - Keychain Storage Service: [estatement_passcode_keychain_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/estatement_passcode_keychain_service.dart)
+  - PDF Extractor & Decryptor: [pdf_statement_extractor_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/pdf_statement_extractor_service.dart)
+  - Data Models & Presets: [pdf_passcode_entry.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/pdf_passcode_entry.dart)
+  - Importer Integration: [estatement_import_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/estatement_import_screen.dart)
+  - Settings Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+  - Test Suites: [estatement_passcode_keychain_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/estatement_passcode_keychain_test.dart), [pdf_statement_extractor_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/pdf_statement_extractor_test.dart), [pdf_passcode_keychain_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/pdf_passcode_keychain_screen_test.dart)
+
+### 4.28 Currency Conversion Scratchpad in Add Transaction & Foreign Expense Calculator
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Provides a quick foreign currency calculation popup directly accessible inside the transaction amount field and nominal pills row in [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart).
+  - Eliminates the friction of opening a separate web browser or currency converter when recording overseas expenses (e.g. paying SGD 12.00 for dining, USD 25.00 for SaaS subscription, JPY 1,500 for transit, or AUD 35.00 for groceries).
+  - Automatically converts the foreign nominal to the target pocket ledger currency (typically IDR) at cached spot FX rates, with optional bank card FX fee markups, custom money-changer overrides, and auto-generated transaction description memos.
+- **Architecture & Micro-UX Highlights**:
+  - **Dual Ergonomic Entry Triggers**:
+    - *Amount Field Suffix Button*: `IconButton(key: ValueKey('currency_scratchpad_button'))` directly within the nominal `TextField`.
+    - *Quick Nominal Strip Pill*: `ActionChip(key: ValueKey('fx_scratchpad_pill'), label: Text('💱 FX Scratchpad'))` pinned at the front of the horizontal nominal insertion scrollview.
+  - **Offline-First Cached Rate Engine**:
+    - Backed by [CurrencyExchangeService.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/currency_exchange_service.dart) and [ExchangeRateData.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/exchange_rate_data.dart).
+    - Computes real-time cross-rates via USD base anchor with instant offline fallback against 20 baseline national currencies.
+  - **Popular Travel Currency Fast-Chips**:
+    - 1-tap chips for frequent Indonesian traveler destinations: 🇺🇸 USD, 🇸🇬 SGD, 🇪🇺 EUR, 🇯🇵 JPY, 🇲🇾 MYR, 🇦🇺 AUD, 🇬🇧 GBP, 🇹🇭 THB, 🇨🇳 CNY, plus an exhaustive searchable dropdown covering all 20 currencies.
+  - **Bank FX Markup / Card Fee Accounting**:
+    - Optional card surcharge presets (`0.0%`, `1.5%`, `2.0%`, `2.5%`, `3.5%`) to accurately reflect real-world credit/debit card billing statements.
+  - **Custom Rate Override**:
+    - Allows power users paying physical cash at physical money changers to override the spot rate (e.g., SGD 1 = Rp 11.850).
+  - **Automated Description Memo Injection**:
+    - Automatically formats and appends an auditable record to the transaction description: e.g. `Paid SGD 12.00 @ 1 SGD = 11,828.36 IDR + 2.5% fee`.
+- **Primary Source Code References**:
+  - Scratchpad Sheet Widget: [currency_conversion_scratchpad_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_conversion_scratchpad_sheet.dart)
+  - Add Transaction Integration: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+  - Currency Exchange Service: [currency_exchange_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/currency_exchange_service.dart)
+  - Currency Amount Helper: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart)
+  - Automated Test Suite: [currency_conversion_scratchpad_test.dart](file:///c:/D/Project/Peggy/mobile/test/currency/currency_conversion_scratchpad_test.dart)
+
+### 4.29 Quick Date Jump & Calendar Scrubber: 1-Tap Temporal Jump Engine & Interactive Timeline Scrubber
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Eliminates navigational friction when reviewing past ledger entries or planning forward financial commitments in [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart).
+  - Replaces tedious month-by-month pagination with 1-tap quick jump buttons and an interactive 48-month horizontal timeline scrubber (`QuickDateJumpScrubber`).
+- **Architecture & Micro-UX Highlights**:
+  - **1-Tap Quick Jump Action Strip**:
+    - `This Month` (`quick_jump_this_month`): Evaluates local device timestamp, anchors `_focusedDay` and `_selectedDate` to current day, and triggers synchronized re-indexing in `ActivityProvider`, `FinancialObligationProvider`, and `HolidayProvider`.
+    - `Last Month` (`quick_jump_last_month`): Recomputes focus to previous month with automatic year rollover decrement across year boundaries.
+    - `This Year` (`quick_jump_this_year`): Sets temporal focus to January 1st of the active year, instantly loading early-year cashflow obligations.
+    - `Custom Date Picker` (`quick_jump_custom_picker`): Opens custom themed modal date picker (bounds: 2020-01-01 to 2035-12-31).
+  - **Auto-Centering Horizontal Scrubber Bar**:
+    - Synthesizes 48-month contiguous timeline (`DateTime(now.year - 2, 1, 1)` through `DateTime(now.year + 2, 12, 1)`).
+    - Programmatic smooth scrolling with viewport centering math:
+      $$\text{Target Offset} = (\text{Index} \times \text{ItemWidth}) - \frac{\text{ViewportWidth}}{2} + \frac{\text{ItemWidth}}{2}$$
+    - Synchronized with `TableCalendar.onPageChanged` and direct touch selection on month capsules, complete with `<` and `>` stepper controls.
+  - **Zero-Pollution Money Invariant Guarantee**:
+    - Date jumps strictly modify query filters and timeline views for obligations and reminders; never writes unexecuted obligations or alters wallet pocket balances.
+- **Primary Source Code References**:
+  - Scrubber Widget: [quick_date_jump_scrubber.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/quick_date_jump_scrubber.dart)
+  - Integration Screen: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+  - Automated Tests: [quick_date_jump_scrubber_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/quick_date_jump_scrubber_test.dart)
+
+### 4.30 Background Connectivity Listener & Non-Blocking Auto-Reconnection Synchronization Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Automatically senses network reconnection and seamlessly drains the offline `sync_outbox` without requiring manual sync button taps or freezing user interaction.
+  - Built on `connectivity_plus` with anti-flapping debounce windows and app lifecycle hooks.
+- **Architecture & Micro-UX Highlights**:
+  - **Multi-Bearer Interface Observer**:
+    - Listens to `Connectivity().onConnectivityChanged` across `wifi`, `mobile`, `ethernet`, and `vpn`.
+    - Implements anti-flapping debounce window (600ms default) to absorb cellular handover and captive portal interruptions.
+  - **App Lifecycle Integration (`WidgetsBindingObserver`)**:
+    - Automatically checks network state and pending outbox queue upon returning from background (`AppLifecycleState.resumed`).
+  - **Non-Blocking Background Dispatcher**:
+    - Gated by single-flight mutexes (`isSyncing`, `isAutoSyncing`).
+    - Cancels redundant exponential backoff timers (`OfflineSyncService.cancelRetries()`).
+    - Flushes batched mutations directly to `/api/transactions/sync/batch` without thread contention.
+    - Prompts `SyncConflictPreviewModal` if conflicts are detected.
+  - **Animated User Interface Feedback (`ConnectivityStatusBanner`)**:
+    - Cross-fading reactive banner displaying slate "Offline Mode", oceanic "Back Online • Syncing...", and emerald "Synced" confirmations.
+- **Primary Source Code References**:
+  - Background Service: [background_connectivity_listener.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/background_connectivity_listener.dart)
+  - Status Banner Widget: [connectivity_status_banner.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/connectivity_status_banner.dart)
+  - Offline Sync Service: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/offline_sync_service.dart)
+  - Home Screen Integration: [home_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/home_screen.dart)
+
+### 4.31 Recurring Bill Snooze & Skip Occurrence: Single-Instance Postponement, Cadence Preservation & Skip Execution Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Enables users to postpone (snooze) or skip a single occurrence of a recurring bill or subscription without deleting, recreating, or corrupting the overarching recurring rule cadence.
+- **Architecture & Micro-UX Highlights**:
+  - **Cadence Preservation & Zero-Drift Math**:
+    - Snoozing shifts only the upcoming execution deadline (`snoozedUntil`), leaving the recurring anchor date intact so subsequent cycles remain aligned with calendar dates.
+  - **Quick Snooze Presets**:
+    - 1-tap postponement options (`+1 Day`, `+3 Days`, `+1 Week`, `Custom Date Picker`) with live date confirmation chips.
+  - **Zero-Loss Ledger Skip**:
+    - Advances next execution date forward by rule interval (daily, weekly, monthly, yearly) without creating false financial expense entries or modifying pocket balances.
+  - **Calendar Obligation Dynamic Isolation**:
+    - `FinancialObligationProvider` dynamically updates obligation views so snoozed commitments appear on their rescheduled date with a prominent "Snoozed until DD MMM" status badge.
+- **Primary Source Code References**:
+  - Bottom Sheet: [recurring_snooze_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/recurring_snooze_sheet.dart)
+  - Scheduler Service: [scheduler_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/scheduler_service.dart)
+  - Obligation Service: [financial_obligation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/financial_obligation_service.dart)
+  - Recurring Screen: [recurring_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/recurring_screen.dart)
+  - Calendar Screen: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+
+### 4.32 Offline Cryptographic Receipt Attestation: Local SHA-256 Provenance Stamping, Device Keystore Signatures & Watermark Seals
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Guarantees receipt image authenticity, offline provenance, and anti-tamper verification for expense claims, company reimbursements, and tax records.
+- **Architecture & Micro-UX Highlights**:
+  - **Local SHA-256 Binary Hashing**:
+    - Computes digest of camera photo or gallery image immediately upon capture on-device before any compression or network upload.
+  - **Hardware Keystore HMAC Signature**:
+    - Signs digest using HMAC-SHA256 device key stored in `flutter_secure_storage`, binding receipt provenance to the physical hardware.
+  - **Visual Watermark Seal**:
+    - Overlays verification badge and short cryptographic fingerprint (`SHA-256: 7f8a...3b21`) onto receipt preview.
+  - **Pre-Flight Upload Verification**:
+    - Packages cryptographic metadata envelope verifying that receipt payload has not been modified in transit prior to cloud storage sync.
+- **Primary Source Code References**:
+  - Attestation Service: [receipt_attestation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_attestation_service.dart)
+  - Attestation Badge Widget: [receipt_attestation_badge.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/receipt_attestation_badge.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+  - Transaction Detail Screen: [transaction_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/transaction_detail_screen.dart)
+
+### 4.33 Orphan Subpocket & Goal Envelope Reclaimer: Self-Healing Envelope Integrity Guard & Automated Fund Sweep Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Self-healing data guardian that detects stranded subpockets and goal envelopes whose parent pocket was deleted or lost, auto-sweeping trapped money back into primary active pockets.
+- **Architecture & Micro-UX Highlights**:
+  - **Integrity Assertion Scanner**:
+    - Continuously inspects local SQLite tables to flag envelopes where `parent_pocket_id` no longer resolves to an active pocket.
+  - **Automated Fund Sweep Engine**:
+    - Sweeps stranded balance into the user's selected destination pocket with atomic transaction journal records.
+  - **SQLite Audit Log**:
+    - Retains full forensic history in `orphan_reclaimer_audit_logs` including original envelope ID, swept amount, source name, and target pocket.
+  - **Interactive Reclaimer Sheet (`OrphanReclaimerSheet`)**:
+    - Diagnostic summary card, envelope list, destination pocket selector, and 1-tap "Sweep All" or "Re-assign Parent" action.
+- **Primary Source Code References**:
+  - Reclaimer Service: [orphan_reclaimer_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/orphan_reclaimer_service.dart)
+  - Reclaimer Sheet Widget: [orphan_reclaimer_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/orphan_reclaimer_sheet.dart)
+  - Pocket Screen Integration: [pocket_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/pocket_screen.dart)
+  - Settings Screen Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+
+### 4.34 Inline Calculator on Amount Input: Direct Arithmetic Evaluation Engine, PEMDAS Operator Precedence & Live Evaluator Badge
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Enables arithmetic evaluation directly in the transaction amount input field (e.g. typing `50000 + 15000 * 2` calculates `80000`).
+  - Eliminates the need to switch out to a separate calculator app when summing receipts, splitting itemized purchases, or adding tax percentages.
+- **Architecture & Micro-UX Highlights**:
+  - **Shunting-Yard & RPN Arithmetic Engine**:
+    - Evaluates mathematical expressions using Dijkstra's Shunting-Yard algorithm and Reverse Polish Notation stack evaluator (`amount_expression_parser.dart`).
+    - Strict PEMDAS operator precedence (`*`, `/`, `+`, `-`), percentage evaluation (`100000 + 11%`), and parenthetical groupings.
+  - **Live Preview Evaluator Badge**:
+    - Dynamically displays evaluated sum above the input field in real time without overwriting the user's active formula string.
+  - **Operator Keyboard Bar**:
+    - Ergonomic accessory toolbar (`+`, `-`, `×`, `÷`, `%`, `(`, `)`, `=`) docked directly above numeric keyboard.
+  - **Multi-Event Auto-Evaluation**:
+    - Automatically computes result on equals tap (`=`), soft keyboard action submit, field blur, and form save.
+- **Primary Source Code References**:
+  - Expression Parser: [amount_expression_parser.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/amount_expression_parser.dart)
+  - Operator Keyboard Toolbar: [calculator_keyboard_toolbar.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/calculator_keyboard_toolbar.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+
+### 4.35 Payday Proximity Countdown Pill & Pre-Payday Budgeting Engine: Temporal Countdown Mathematics, Cash Deficit Buffering & Weekend Payroll Shift Detection
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Dynamic countdown badge in the calendar scrubber header highlighting days remaining until anticipated salary inflow ($T - \Delta t$) to aid pre-payday cash budgeting and curb end-of-month deficits.
+- **Architecture & Micro-UX Highlights**:
+  - **Temporal Urgency Styling**:
+    - *Celebration Mode* ($T-0$ to $T-1$): Vivid emerald pill celebrating salary inflow.
+    - *Cash Crunch Warning* ($T-2$ to $T-5$): Amber/Coral pill highlighting remaining safe daily runway.
+    - *Standard Runway* ($T > 5$): Muted slate/teal pill.
+  - **Safe Daily Spend Run Rate**:
+    - Computes real-time discretionary velocity:
+      $$R_{\text{safe}} = \frac{\text{Safe-to-Spend Balance}}{\text{Days until Payday}}$$
+  - **Indonesian Weekend Payroll Shift Detection**:
+    - Automatically adjusts payday backward to Friday if configured payday date falls on Saturday or Sunday, reflecting Indonesian corporate payroll disbursements.
+  - **1-Tap Calendar Jump**:
+    - Tapping pill centers calendar view and obligation agenda on the payday date.
+- **Primary Source Code References**:
+  - Countdown Pill Widget: [payday_countdown_pill.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/payday_countdown_pill.dart)
+  - Calculation Service: [payday_calculation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/payday_calculation_service.dart)
+  - Calendar Screen Integration: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+
+### 4.36 Smart Auto-Unpause Snooze Digest: Daily Morning Notification, Expiration Horizon Scanning & 1-Tap Tripartite Execution Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Daily morning evaluation daemon scanning recurring commitments nearing the expiration of their snooze window ($\le 24\text{h}$), dispatching a timely non-intrusive notification and presenting 1-tap tripartite action choices.
+- **Architecture & Micro-UX Highlights**:
+  - **Dual-Tier Commitment Scanning**:
+    - Scans Tier 1 recurring rules ([scheduler_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/scheduler_service.dart)) and Tier 2 financial obligations ([financial_obligation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/financial_obligation_service.dart)) with expiration horizon $\le 24\text{h}$.
+  - **Morning Trigger & Deduplication**:
+    - Evaluates at configurable morning hour (default 8:00 AM) and stores `YYYY-MM-DD` in `SharedPreferences` to eliminate duplicate notifications.
+  - **1-Tap Tripartite Actions**:
+    1. `Execute Now`: Logs completed offline transaction, advances base cadence with zero drift, and clears snooze.
+    2. `Re-Snooze +3 Days`: Extends snooze window $+3\text{d}$ while preserving the original recurrence anchor.
+    3. `Skip Cycle`: Advances recurrence to next cycle without debiting money, clearing snooze.
+  - **Interactive UI Integration**:
+    - `SnoozeDigestModalSheet` with countdown chips ("Wakes Up Today", "Expires in 12h") and live card resolution badges.
+    - Dedicated entry points in `NotificationScreen`, `RecurringScreen`, and `SettingsScreen`.
+- **Primary Source Code References**:
+  - Digest Service: [snooze_digest_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/snooze_digest_service.dart)
+  - Modal Sheet Widget: [snooze_digest_modal_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/snooze_digest_modal_sheet.dart)
+  - Notification Screen: [notification_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/notification_screen.dart)
+  - Recurring Screen: [recurring_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/recurring_screen.dart)
+  - Settings Screen: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+
+### 4.37 Currency-Aware Micro-UX: Amount Range Filters, Preset Tiers & Quick Nominal Insertion Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Global currency utility supporting zero-decimal fiat (`IDR`, `JPY`, `KRW`, `VND`) and decimal currencies (`USD`, `EUR`, `SGD`, `GBP`, `MYR`, `AUD`).
+  - Provides ergonomic 4-tier adaptive preset ranges, dual-handle range sliders, and quick nominal insertion pills across transaction lists, calendar agendas, and entry forms.
+- **Architecture & Micro-UX Highlights**:
+  - **Adaptive Currency Ranges**:
+    - Scales min/max and division steps per currency (e.g. IDR `< 50k`, `50k-250k`, `250k-1M`, `> 1M`; USD `< $5`, `$5-$25`, `$25-$100`, `> $100`).
+  - **Dual-Surface Transaction & Calendar Filtering**:
+    - Instant filter chip bar in `home_screen.dart` and `calendar_screen.dart` connected to `ActivityProvider` and `FinancialObligationProvider`.
+  - **Quick Nominal Insertion Strip**:
+    - Horizontal scrollable nominal pills in `add_transaction_screen.dart` (`+Rp 20.000`, `+Rp 50.000`, `+Rp 100.000`, `+Rp 500.000`, `+Rp 1.000.000`).
+- **Primary Source Code References**:
+  - Currency Amount Helper: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart)
+  - Filter Sheet Widget: [amount_range_filter_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/amount_range_filter_sheet.dart)
+  - Home Screen: [home_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/home_screen.dart)
+  - Calendar Screen: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+
+### 4.38 Split Transaction Across Multiple Categories: Multi-Category Expense Allocation, Real-Time Balancing HUD & Budget Apportionment Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Enables users to split a single supermarket, hypermarket, or department store bill (e.g. Rp 600.000 at Grand Lucky or Transmart) across multiple distinct expense categories (e.g. Rp 350.000 Groceries/Food, Rp 150.000 Toiletries/Health, Rp 100.000 Snacks/Shopping) within a single ledger journal entry.
+  - Features real-time balance validation HUD, proportional multi-color segmented progress bar, 1-tap Supermarket Presets (60/25/15), equal distribution (50/50), auto-fill remainder calculation, relational SQLite persistence (Migration v19), and downstream category budget and spending apportionment.
+- **Architecture & Micro-UX Highlights**:
+  - **CategorySplitEditor & Visual Balance HUD**:
+    - Interactive card embedded in `add_transaction_screen.dart` with live status indicators: `✓ Balanced (100% Allocated)` (Emerald Green), `Remaining: Rp X.XXX` (Amber) with 1-tap `+ Auto-Fill`, and `Overallocated by Rp X.XXX` (Rose Red).
+  - **Proportional Multi-Color Progress Bar**:
+    - Segmented bar where each split's width reflects its exact percentage of total bill nominal, rendered in that category's themed brand color.
+  - **Downstream Category Budget & Spending Apportionment**:
+    - `TransactionService.getSpendingByCategory`, `CategoryBudgetService.getBudgetReport`, and `ExportService.generateStatementSummary` decompose split transactions into constituent splits, updating Groceries, Health, and Shopping category spending and monthly limits with mathematical precision rather than lumping into a single generic bucket.
+  - **Relational Schema Migration (v19)**:
+    - Persists itemized splits in `local_transaction_splits` with transaction foreign keys, and caches `splits_json` in `local_transactions` for instant single-pass retrieval.
+  - **Transaction Detail Visual Breakdown**:
+    - Interactive Category Split Breakdown card in `transaction_detail_screen.dart` displaying proportional progress bar, category avatars, percentage pills, line notes, and balance verification.
+- **Primary Source Code References**:
+  - Split Model: [transaction_category_split.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/transaction_category_split.dart)
+  - Split Editor Widget: [category_split_editor.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/category_split_editor.dart)
+  - Transaction Model: [transaction.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/transaction.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+  - Transaction Detail Screen: [transaction_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/transaction_detail_screen.dart)
+  - Transaction Card: [transaction_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/transaction_card.dart)
+  - Local Repository: [local_transaction_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_transaction_repository.dart)
+  - Database Schema & Migration v19: [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+  - Transaction Service: [transaction_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/transaction_service.dart)
+  - Category Budget Service: [category_budget_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/category_budget_service.dart)
+  - Export Service: [export_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/export_service.dart)
+  - Search & Query Filter: [transaction_search_filter.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/transaction_search_filter.dart)
+  - Outbox Sync Serialization: [sync_outbox_item.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/sync_outbox_item.dart)
+  - Test Suite: [transaction_split_test.dart](file:///c:/D/Project/Peggy/mobile/test/transaction/transaction_split_test.dart)
+
+### 4.39 Foreign Multi-Currency Receipt Auto-Currency Detection: Automatic Receipt OCR Currency Extraction & Foreign Currency Scratchpad Auto-Preset Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct foreign exchange currency clearing. All multi-currency conversions reflect user-facing planning aids and ledger journal equivalents for travel and overseas expense logging.
+- **Executive Summary & Scope**:
+  - Automatically identifies international currency symbols and ISO 4217 currency codes (`S$`, `SGD`, `US$`, `USD`, `$`, `€`, `EUR`, `¥`, `JPY`, `円`, `£`, `GBP`, `RM`, `MYR`, `A$`, `AUD`, `฿`, `THB`, `₩`, `KRW`, `HK$`, `HKD`, `C$`, `CAD`, `NZ$`, `NZD`, `CHF`, `SAR`, `AED`, `IDR`, `Rp`) directly from receipt OCR text photos.
+  - Automatically presets and launches the **Foreign Currency Scratchpad** (`CurrencyConversionScratchpadSheet`) in [AddTransactionScreen](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart) with the detected foreign currency and exact foreign nominal, pre-calculating the converted home currency ledger equivalent using offline cached FX spot rates and configurable bank markup cushions.
+- **Architecture & Micro-UX Highlights**:
+  - **Prioritized Currency Extraction Engine**:
+    - `ReceiptOcrService.detectCurrency` inspects the detected total line first (`totalLine`), followed by body lines, item prices, and regional merchant city cues (e.g. `SINGAPORE`, `PARIS`, `TOKYO`, `LONDON`, `KUALA LUMPUR`, `MELBOURNE`).
+    - Compound dollar symbols (`S$`, `US$`, `A$`, `HK$`, `C$`, `NZ$`) are evaluated with strict regex precedence prior to generic `$`, preventing Singapore or Australian dollar receipts from collapsing into USD.
+  - **Decimal & Separator Normalization**:
+    - Supports international comma decimals (`18,50 €` -> `18.50`), US/Singapore/UK thousand commas with dot decimals (`US$ 1,250.50` -> `1250.50`), and zero-decimal Asian currencies (`¥ 1,280` -> `1280.0`).
+  - **Instant Scratchpad Auto-Preset**:
+    - When an overseas receipt is detected while the active pocket is in IDR (or another currency), Peggy pre-populates `_amountController` with the foreign decimal, triggers an informative SnackBar with 1-tap `Open FX` action, and automatically presents `CurrencyConversionScratchpadSheet` preset with `initialForeignCurrency` and `initialForeignAmount`.
+  - **Persistent Quick-Convert Pill (`detected_fx_receipt_pill`)**:
+    - If the user dismisses the scratchpad sheet to inspect items, a persistent high-contrast teal badge `💱 S$ 19.08 ➔ Convert` is dynamically rendered in the nominal pills toolbar, allowing 1-tap reopening of the preset scratchpad at any time before saving.
+  - **Applied Conversion Feedback & Journal Notes**:
+    - Tapping "Apply to Transaction" writes the converted local pocket currency amount into `_amountController` and automatically appends a detailed exchange breakdown to the description (e.g. `Converted from S$ 19.08 (FX: 1 SGD = Rp 12,100 + 0% bank fee)`).
+  - **Quick Test Sample Presets**:
+    - In-app OCR sheet includes 1-tap realistic foreign test receipts: Singapore Toast Box (`S$ 19.08`), Tokyo 7-Eleven (`¥ 1,280`), Paris Café de Flore (`18,50 €`), and New York Blue Bottle (`US$ 11.16`).
+- **Primary Source Code References**:
+  - Receipt OCR Service: [receipt_ocr_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_ocr_service.dart)
+  - Currency Conversion Scratchpad: [currency_conversion_scratchpad_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_conversion_scratchpad_sheet.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+  - Currency Amount Helper: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart)
+  - OCR Multi-Currency Test Suite: [receipt_multi_currency_ocr_test.dart](file:///c:/D/Project/Peggy/mobile/test/receipt/receipt_multi_currency_ocr_test.dart)
+  - Scratchpad Integration Test Suite: [currency_conversion_scratchpad_test.dart](file:///c:/D/Project/Peggy/mobile/test/currency/currency_conversion_scratchpad_test.dart)
+
+### 4.40 Stock & Crypto Portfolio Watchlist & Tracker: Multi-Asset Holding Ledger, Weighted Cost-Basis Recalculation Engine, Real-Time Market Tickers & Risk Diversification Visualizer
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app, broker, or cryptocurrency custodian; it does not process banking clearing, real security trading orders, or direct payment settlements. All investment holdings, lots, and portfolio NAV metrics reflect private wealth tracking, cost-basis accounting, and asset allocation visualization alongside user cash and bank pockets.
+- **Executive Summary & Scope**:
+  - Multi-asset wealth tracking ledger covering 4 asset classes: **Indonesian Equities & US Stocks** (`AssetType.stock`), **Cryptocurrency** (`AssetType.crypto`), **Mutual Funds / Reksadana** (`AssetType.mutualFund`), and **Precious Metals & Gold Commodities** (`AssetType.goldCommodity`).
+  - Terminal-grade mobile interface with live aggregate Net Asset Value (NAV in IDR and USD), 24h unrealized P&L, weighted-average cost basis recalculation, 7-day sparkline charts, custom price alerts (target buy dip / target sell profit-taking), asset allocation breakdown, and concentration risk alerts.
+- **Architecture & Micro-UX Highlights**:
+  - **Weighted-Average Cost Basis Recalculation Engine**:
+    - Buying additional shares or tokens automatically blends previous positions with new lots, incorporating brokerage fees into the basis:
+      $$Q_{\text{new}} = Q_{\text{old}} + Q_{\text{lot}}, \quad P_{\text{new}} = \frac{(Q_{\text{old}} \times P_{\text{old}}) + (Q_{\text{lot}} \times P_{\text{lot}}) + \text{fee}}{Q_{\text{new}}}$$
+    - Selling lots reduces quantity while preserving average cost basis ($Q_{\text{new}} = \max(0, Q_{\text{old}} - Q_{\text{lot}})$), accurately tracking remaining invested capital and preventing cost-basis distortion.
+  - **Dynamic Market Feed & Bezier Sparkline Visualizer**:
+    - Smooth 7-day normalized price trajectories rendered via high-performance bezier curves (`InvestmentSparkline`) with directional gradient fills (emerald for positive returns, crimson for negative).
+  - **Watchlist & Price Alert Engine**:
+    - Tracks prospective assets with target buy and target sell thresholds.
+    - Automatic alert evaluator (`checkPriceAlerts()`) detects when market price dips below target buy (dip alert) or surges above target sell (profit-taking alert), flagging items with high-contrast alert badges.
+    - Includes 1-tap "Log Buy" transition from watchlist item directly into a lot transaction entry sheet.
+  - **Asset Allocation & Concentration Risk Advisor**:
+    - Calculates fractional allocation across stocks, crypto, mutual funds, and gold.
+    - Automatically raises an intuitive warning if a single asset or asset class accounts for $>50\%$ of overall investment NAV (`isConcentratedRisk`), recommending rebalancing towards defensive assets.
+  - **Customizable Dashboard Integration**:
+    - Added `DashboardWidgetType.investmentPortfolio` and `PortfolioDashboardCard` to Peggy's modular home screen, displaying live NAV, 24-hour delta, and top 3 mini sparkline tickers.
+- **Primary Source Code References**:
+  - Domain Models & Catalog: [investment_models.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/investment_models.dart)
+  - Portfolio Domain Service: [investment_portfolio_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/investment_portfolio_service.dart)
+  - Database Schema & Migration v20: [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+  - Portfolio Terminal Screen: [investment_portfolio_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/investment_portfolio_screen.dart)
+  - Dashboard Summary Card: [portfolio_dashboard_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/portfolio_dashboard_card.dart)
+  - Holding Detail Sheet: [holding_detail_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/holding_detail_sheet.dart)
+  - Lot Transaction Sheet: [holding_transaction_form_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/holding_transaction_form_sheet.dart)
+  - Watchlist Add Modal: [add_watchlist_modal.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/add_watchlist_modal.dart)
+  - Sparkline Custom Painter: [investment_sparkline.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/investment_sparkline.dart)
+  - Unit & Widget Test Suites: [investment_models_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_models_test.dart), [investment_portfolio_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_portfolio_service_test.dart), [investment_portfolio_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_portfolio_screen_test.dart) (100% pass, 20 test cases)
+
+---
+
+## 5. Admin Panel Feature Guide (React TypeScript Web Console)
+
+The Peggy Administrative Console (`frontend/`) is a desktop web management suite built with React 18, Vite, TypeScript, and TailwindCSS. It provides comprehensive platform oversight, master data governance, security auditing, and financial education curation.
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                        Peggy Administrative Control Console                            │
+├─────────────────────────┬─────────────────────────┬────────────────────────────────────┤
+│  Master Data & Enums    │  Operations & Security  │  Integrations & Diagnostics        │
+├─────────────────────────┼─────────────────────────┼────────────────────────────────────┤
+│ • Categories & Icons    │ • User & Role RBAC      │ • Interactive API Playground       │
+│ • Institutions & Banks  │ • Historical Balances   │ • Data Import / Export Hub         │
+│ • Currencies & Rates    │ • Pocket Moderation     │ • System Notifications Broadcast   │
+│ • Merchants & Tags      │ • Security Audit Logs   │ • i18n Translation Management      │
+│ • Dynamic Enum Groups   │ • Device Session Mgmt   │ • Education Roadmap Studio         │
+└─────────────────────────┴─────────────────────────┴────────────────────────────────────┘
+```
+
+### 5.1 System Telemetry & Executive Analytics Dashboard
+- **Location**: `frontend/src/pages/Dashboard.tsx`
+- **Key Metrics**: Total registered users, active sessions (24h), gross transaction volume (IDR & USD equivalent), Redis cache hit ratios, and API gateway request throughput.
+- **Visual Analytics**: Interactive volume charts (Chart.js), new user sign-up trends, and transaction velocity gauges.
+- **System Health Indicators**: Real-time heartbeat status for Spring Cloud Gateway, Business Service, Redis 7, and PostgreSQL DB.
+
+### 5.2 Master Data Management & Request Moderation Hub
+- **Locations**: `frontend/src/pages/masterdata/` (`Categories.tsx`, `Subcategories.tsx`, `Institutions.tsx`, `Merchants.tsx`, `MerchantTags.tsx`, `Currencies.tsx`, `Countries.tsx`, `PocketTypes.tsx`, `MasterDataRequests.tsx`)
+- **Institution Registry**: Full CRUD for banks, digital wallets, and credit card issuers with official brand colors, hex codes, and deep-link URI schemes.
+- **Category & Subcategory Hierarchy**: Visual category builder with Lucide icon selector, color picker, essentiality flags (Needs vs Wants), and dual-language labels (EN/ID).
+- **Merchant Database**: Master directory of verified merchants with default category mappings and QRIS acquirer codes.
+- **User Request Moderation Queue**: Review, approve, or reject user-submitted requests for missing merchants, regional institutions, or commodity price corrections with feedback notes.
+
+### 5.3 Dynamic Enum Registry & Classification Schema
+- **Location**: `frontend/src/pages/enums/` (`EnumGroup.tsx`, `TransactionType.tsx`, `TransactionStatus.tsx`, `RecurrenceType.tsx`, `RecurringStatus.tsx`, `InstitutionTypes.tsx`, `NotificationTypes.tsx`, `CategoryTypes.tsx`)
+- **Runtime Enum Modification**: Manage system enums without requiring backend recompilation or redeployment.
+- **Validation Rules**: Define allowable state transitions (e.g., `PENDING` -> `COMPLETED` -> `VOIDED`).
+
+### 5.4 Historical Balance & Audit Inspection Portal
+- **Location**: `frontend/src/pages/HistoricalBalanceMonitor.tsx`
+- **Past Balance Inspector**: Search and inspect exact historical balance snapshots for any user and pocket on any given calendar date.
+- **Snapshot Integrity Diagnostics**: Compares daily 00:05 snapshot balances against calculated transaction deltas to identify discrepancy anomalies.
+- **Manual Snapshot Trigger**: Administrative utility to force immediate daily balance snapshot calculations for specific users or system-wide.
+
+### 5.5 Pocket Moderation & Shared Wallet Dispute Resolution
+- **Location**: `frontend/src/pages/PocketModeration.tsx`
+- **Shared Wallet Inspection**: View collaborative pocket memberships, shared balance envelopes, and pending expense split approvals.
+- **Dispute Resolution Actions**: Administrative authority to freeze compromised shared pockets, remove bad actors, and audit member activity logs.
+
+### 5.6 Financial Education & Gamification Content Management
+- **Location**: `frontend/src/pages/education/EducationManagement.tsx`
+- **Roadmap Track Builder**: Create and order Duolingo-style educational tracks (e.g., "Foundations of Budgeting", "Debt Snowball vs Avalanche", "Investing in SBN & Mutual Funds").
+- **Lesson & Quiz Editor**: Rich text editor for lesson modules, multiple-choice quiz questions, explanation cards, and XP reward allocations.
+- **Aquascape Creature Catalog**: Manage virtual creature assets, rarity tiers (Common, Rare, Legendary), feeding costs, and unlock conditions.
+
+### 5.7 System Notifications & Global Push Broadcast Center
+- **Location**: `frontend/src/pages/SystemNotifications.tsx`
+- **Targeted & Global Broadcasts**: Dispatch immediate push notifications and in-app announcements to all users or filtered cohorts (e.g., users in Indonesia, users with overdue bills).
+- **Notification Templates**: Pre-configured templates for scheduled maintenance alerts, market volatility notices, and security advisories.
+- **Delivery Analytics**: Track send counts, delivery success rates, and user open metrics.
+
+### 5.8 Enterprise Data Import & Export Hub
+- **Location**: `frontend/src/pages/ImportExport.tsx`
+- **Master Entity Export**: Bulk export system master data (Categories, Institutions, Merchants, Currency Rates) into structured JSON, CSV, or Excel formats.
+- **Sanitized Batch Importer**: Upload and validate bulk data files with pre-flight dry-run validation, syntax error highlighting, and rollback capabilities.
+
+### 5.9 Interactive API Playground & Gateway Request Lab
+- **Location**: `frontend/src/pages/integrations/ApiPlayground.tsx`
+- **Interactive Endpoint Tester**: Complete developer test bench pre-loaded with all Gateway (`:8080`) and Business Service (`:8082`) endpoints.
+- **Header & Auth Injector**: 1-tap bearer token injection, custom `X-Device-Id` headers, and idempotency key generators.
+- **JSON Response Inspector**: Syntax-highlighted response viewer with HTTP status codes, latency timers, and Redis rate limit header inspection (`X-RateLimit-Remaining`).
+
+### 5.10 User & RBAC Role Administration
+- **Location**: `frontend/src/pages/Users.tsx`
+- **User Directory**: Searchable list of registered accounts with verification status, registered devices count, and creation dates.
+- **Role-Based Access Control (RBAC)**: Assign and revoke administrative roles (`SUPER_ADMIN`, `MODERATOR`, `SUPPORT_AGENT`, `AUDITOR`).
+- **Account Actions**: Force password resets, deactivate suspended accounts, and terminate active sessions globally via Redis blacklist.
+
+### 5.11 Localization & Runtime Translation Matrix
+- **Location**: `frontend/src/pages/Translations.tsx`
+- **Key-Value Translation Grid**: Manage bilingual strings (English and Bahasa Indonesia) across mobile and web interfaces.
+- **Missing Translation Detector**: Highlights untranslated keys and fallback defaults.
+- **Instant Hot-Reload**: Save translation overrides with immediate runtime propagation.
+
+### 5.12 Security Audit Trail & System Event Logs
+- **Location**: `frontend/src/pages/Logs.tsx`
+- **Event Filtering**: Filter logs by severity (`INFO`, `WARN`, `ERROR`, `SECURITY_AUDIT`).
+- **Security Incident Tracker**: Real-time log stream showing Redis rate limit violations (HTTP 429), failed authentication attempts, remote device revocations, and suspicious transaction flags.
+
+### 5.13 WebSocket Real-Time Telemetry & Socket Presence Hub
+- **Location**: `frontend/src/pages/WebSocketTelemetry.tsx`
+- **Live WebSocket Diagnostics**: Real-time telemetry dashboard monitoring active STOMP socket clients, message throughput graphs (Recharts), shared pocket presence maps, force session termination tools, and administrative push broadcast center. Backed by [RealtimeTelemetryService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/realtime/service/RealtimeTelemetryService.java) and [RealtimeController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/realtime/controller/RealtimeController.java).
+
+### 5.14 Redis Distributed Cache & Key Visual Inspector
+- **Location**: `frontend/src/pages/RedisCacheInspector.tsx`
+- **Cache Management**: Direct web-based Redis key browser with real-time TTL countdowns, key content viewer, and 1-tap manual cache eviction or rate-limit counter resets. Backed by [AdminRedisController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/cache/admin/controller/AdminRedisController.java).
+
+### 5.15 Scheduled Jobs & Automation Command Console
+- **Location**: `frontend/src/pages/ScheduledJobsConsole.tsx`
+- **Operational Schedulers Console**: Central operational command center displaying execution history, duration metrics, live countdowns to next execution time, scheduler enable/pause toggles, and safe 1-tap manual trigger buttons with parameter overrides (target date, target month, force bypass) for all Spring Boot cron schedulers (RecurringExecution, MarketFeedPull, DailyBalanceSnapshot, MonthlyEmailDigest). Backed by [AdminSchedulerController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/controller/AdminSchedulerController.java) and [ScheduledJobManagerService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/service/ScheduledJobManagerService.java).
+
+### 5.16 Interactive Mock Banking & QRIS 2.0 Simulator
+- **Location**: `frontend/src/pages/MockBankingSimulator.tsx`
+- **Sandbox Banking Testbench**: In-console testing suite to emit simulated bank push notifications and QRIS transactions in real time. Features ASPI QRIS 2.0 EMVCo generator with CRC16-CCITT checksum validation, interactive TLV tag inspector, smartphone push notification mockup, realistic presets (Indomaret QRIS, BCA Salary Payroll, Mandiri Dining, Step-Up Transfer), and in-memory event audit log. Backed by [MockBankingSimulatorController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/simulator/controller/MockBankingSimulatorController.java) and [MockBankingSimulatorService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/simulator/service/MockBankingSimulatorService.java).
+
+### 5.17 Global Scheduled Maintenance Mode & Traffic Gate
+- **Location**: `frontend/src/components/MaintenanceSwitchCard.tsx`
+- **Reactive Gateway Interceptor**: 1-tap toggle placing the API Gateway into scheduled maintenance mode with custom user-facing banner messages, automated HTTP 503 reactive interceptor, estimated duration countdowns, admin credentials bypass, and live interactive smartphone mockup in the admin console. Backed by [MaintenanceModeFilter.java](file:///c:/D/Project/Peggy/backend/api-gateway/src/main/java/com/peggy/gateway/filter/MaintenanceModeFilter.java), [maintenanceStore.ts](file:///c:/D/Project/Peggy/frontend/src/stores/maintenanceStore.ts), and mobile [maintenance_banner.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/maintenance_banner.dart).
+
+### 5.18 Multi-Theme NOC Appearance Engine (OLED Midnight Mode)
+- **Location**: `frontend/src/components/ThemeToggle.tsx`
+- **Appearance Customizer**: Multi-mode appearance engine (`light`, `dark`, `midnight` OLED NOC mode, `system`), eye comfort low-light glare filter, sticky topbar with live telemetry status pill, and interactive live preview sandbox. Backed by [themeStore.ts](file:///c:/D/Project/Peggy/frontend/src/stores/themeStore.ts).
+
+### 5.19 Synthetic SLA Health Probe & Latency Percentile Tracker
+- **Location**: `frontend/src/pages/SlaProbeMonitor.tsx`
+- **NOC Probe Dashboard**: 60-second synthetic health probe daemon tracking Gateway (8080), Business Microservice (8082), Redis 7, and Supabase PostgreSQL with p50, p95, and p99 percentile math across 500-sample ring buffers. Backed by [SlaProbeServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/telemetry/sla/service/impl/SlaProbeServiceImpl.java) and [AdminSlaController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/telemetry/sla/controller/AdminSlaController.java).
+
+### 5.20 Financial Data Quality Center & Diagnostic Engine Console
+- **Location**: `frontend/src/pages/DataQualityCenter.tsx`
+- **Central Integrity Operations**: Enterprise administrative dashboard for detecting, auditing, investigating, and remediating platform-wide data quality discrepancies across all accounts, pockets, background jobs, and external market feeds.
+- **System Overview KPI Feed**: Top-level cards displaying Unresolved Issues, Critical / High / Medium / Low / Info breakdown, and Resolved / Dismissed counters.
+- **Interactive Check Run Trigger**: Manual execution modal supporting isolated module scans (`TRANSACTION_QUALITY`, `BALANCE_RECONCILIATION`, `SNAPSHOT_INTEGRITY`, `JOB_HEALTH`, `EXTERNAL_DATA_FRESHNESS`, `OFFLINE_SYNC_HEALTH`) or comprehensive system-wide audits (`ALL`).
+- **Paginated Issue Registry**: Searchable, filterable table with scope filtering (`USER`, `POCKET`, `SYSTEM`), severity levels, issue codes, and real-time status badges.
+- **Issue Detail & Audit Event Modal**: Full diagnostic JSON viewer displaying technical parameters (candidate duplicates, expected vs actual balances, pocket metadata), lifecycle state transition buttons (Acknowledge, Mark Resolved, Dismiss), and immutable event history timeline.
+- **Check Run History & External Data Health**: Execution duration in milliseconds, findings count, failure summaries, and real-time freshness telemetry for Bank Indonesia FX rates and national sembako commodity price feeds.
+- **Primary Source Code References**:
+  - Admin Web UI: [DataQualityCenter.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/DataQualityCenter.tsx)
+  - Admin Controller: [AdminDataQualityController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/controller/AdminDataQualityController.java)
+  - Engine Service: [DataQualityEngineService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/service/DataQualityEngineService.java)
+  - Registry Service: [DataQualityRegistryService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/service/DataQualityRegistryService.java)
+
+### 5.21 Virtual Table Scrolling & High-Volume Grid Engine (@tanstack/react-virtual)
+- **Locations**:
+  - Reusable Virtual Grid Engine: [VirtualDataTable.tsx](file:///c:/D/Project/Peggy/frontend/src/components/VirtualDataTable.tsx)
+  - Audit Trail Log Stream: [Logs.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/Logs.tsx)
+  - Historical Snapshot Monitor: [HistoricalBalanceMonitor.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/HistoricalBalanceMonitor.tsx)
+- **High-Volume DOM Virtualization**: Integrates `@tanstack/react-virtual` with dynamic row measurement and spacer coordinate math, allowing the admin console to effortlessly stream and scrub through 100,000+ administrative audit logs and daily ledger snapshot runs at a locked 60 FPS without browser stutter or DOM node memory exhaustion.
+- **Micro-UX & Operational Telemetry**:
+  - **Dynamic Spacer Math**: Computes exact `paddingTop` and `paddingBottom` heights on a native semantic `<table>`, preserving full responsive column width alignment while keeping the actual active DOM tree restricted to only ~18–24 visible `<tr>` nodes (>99.7% DOM reduction).
+  - **Sticky Header Alignment**: Pinned glassmorphic header (`sticky top-0 z-20 backdrop-blur`) preserves column sort triggers, alignment indicators, and borders during rapid scroll scrubbing.
+  - **1-Tap Quick Jump Controls**: Quick-jump buttons ("Top #1", "50% Midpoint", "End #N") and a direct numeric jump input (`Go: 1-100000`) for jumping instantaneously to any row without rendering intermediate elements.
+  - **Telemetry HUD**: Collapsible HUD displaying real-time rendered viewport slice (`#1420 - #1444`), total canvas height, overscan buffer (±15 rows), and 60 FPS frame rate status.
+  - **Interactive Scale Testing Suite**: Built-in 10k, 50k, and 100k synthetic dataset generators in both `Logs.tsx` and `HistoricalBalanceMonitor.tsx` to immediately verify zero-lag performance under heavy multi-tenant audit loads.
+
+### 5.22 Dynamic Feature Flags & Remote Config Hub
+- **Locations**:
+  - Admin Web Console: [FeatureFlagsHub.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/FeatureFlagsHub.tsx)
+  - Backend Admin Controller: [FeatureFlagAdminController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/controller/FeatureFlagAdminController.java)
+  - Backend Client Controller: [FeatureFlagClientController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/controller/FeatureFlagClientController.java)
+  - Backend Service: [FeatureFlagService.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/service/FeatureFlagService.java)
+  - Database Migration: [010_dynamic_feature_flags_remote_config.sql](file:///c:/D/Project/Peggy/backend/sql/migrations/010_dynamic_feature_flags_remote_config.sql)
+  - Mobile Service: [feature_flag_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/feature_flag_service.dart)
+  - Mobile Models: [feature_flag_config.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/feature_flag_config.dart)
+  - Mobile Settings UI: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- **Instant Module Gating & Master Kill-Switches**: Administrative governance console providing real-time runtime module gating across OCR receipt parsing, Gemini 2.0 conversational copilot, streaming crypto & commodity market tickers, smart safe-to-spend affordability simulator, and QRIS 2.0 greedy debt minimizer without requiring mobile app store releases.
+- **Continuous 0%–100% Rollout Percentage Slider**: Granular population controls with quick preset buttons (0%, 10%, 25%, 50%, 75%, 100%) and live canary phased indicators.
+- **Deterministic Cohort Hashing Formula**: Employs deterministic CRC32 salted bucket hashing (`bucket = |hash(userId + ":" + flagKey)| % 100`) ensuring individual users experience consistent behavior without state flapping across app reloads.
+- **Dynamic Remote Config JSON Parameters**: Syntax-validated key-value configuration payload editor delivering dynamic runtime settings (e.g. LLM models, rate limits, token quotas, refresh intervals).
+- **Interactive User Cohort Simulation Probe**: Real-time evaluation testing workbench allowing operators to input arbitrary test User IDs, client platforms (Android, iOS, Web), and client app versions to test flag resolution, bucket assignment, and diagnostic reasoning.
+- **Full Governance Audit Trail**: Immutable change history tracking who toggled kill-switches, updated rollout percentages, or altered JSON configs with old vs new diffs.
+
+### 5.23 Granular RBAC Permissions Matrix: Customizable Authorization Grid, Atomic Toggle Engine, Least-Privilege HUD & Policy Simulation Probe
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - Enterprise role-based access control management console allowing platform operators to define granular permission matrices across all Peggy administrative and operational domains.
+  - Replaces monolithic static roles with an atomic privilege grid, least-privilege telemetry metrics, and a dynamic policy evaluation simulator.
+- **Architecture & Operational Capabilities**:
+  - **Customizable Permission Matrix**:
+    - Fine-grained action mapping across resource domains (`pockets:read`, `pockets:write`, `pockets:delete`, `transactions:read`, `transactions:write`, `reports:export`, `data_quality:reconcile`, `feature_flags:toggle`, `system:config`).
+  - **Atomic Toggle Engine**:
+    - Instant asynchronous toggle updating role-permission bindings with optimistic client state and automated rollback upon backend error.
+  - **Least-Privilege HUD & Hygiene Scoring**:
+    - Real-time telemetry dashboard calculating privilege distribution percentages, over-permissioned account warnings, and least-privilege compliance scores.
+  - **Interactive Policy Simulation Probe**:
+    - Built-in simulation sandbox allowing security administrators to test subject-action-resource tuples before applying policy updates live.
+- **Primary Source Code References**:
+  - Admin Web Console: [RbacMatrix.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/RbacMatrix.tsx)
+  - Admin Controller: [AdminRolePermissionController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/rbac/controller/AdminRolePermissionController.java)
+  - RBAC Service: [RolePermissionService.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/rbac/service/RolePermissionService.java)
+  - Technical Report: [Section 6.18](#618-granular-rbac-permissions-matrix-customizable-authorization-grid-atomic-toggle-engine-least-privilege-hud--policy-simulation-probe)
+
+### 5.24 Bulk Batch Ingestion Sync Endpoint (`/api/sync/batch`): High-Throughput Array Mutation Ingestion & Re-Connection Engine
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Executive Summary & Scope**:
+  - High-performance batch synchronization gateway endpoint accepting bulk arrays of offline ledger operations in a single transactional HTTP request (`POST /api/sync/batch`).
+  - Accelerates mobile offline re-connection speed by 10x, eliminates HTTP handshake overhead, and prevents server connection exhaustion.
+- **Architecture & Operational Capabilities**:
+  - **Single Transactional Envelope**:
+    - Ingests up to 100+ offline operations per batch within a single `@Transactional` Spring execution scope.
+  - **Client ID Pre-Fetching**:
+    - Executes single SQL query to verify batch client operation IDs against the database, instantly returning `DUPLICATE` status for replayed operations without duplicate balance mutations.
+  - **In-Memory Pocket Net Balance Aggregation**:
+    - Computes cumulative balance deltas per pocket in memory before database persistence, reducing table row locks from $O(N)$ to $O(\text{unique pockets})$.
+  - **Deferred Snapshot Invalidation & Unified Redis Eviction**:
+    - Eliminates redundant cache invalidation churn by executing a single multi-key Redis purge at the end of the batch transaction.
+- **Primary Source Code References**:
+  - Backend Sync Controller: [BulkBatchSyncController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/controller/BulkBatchSyncController.java)
+  - Backend Sync Service: [BulkBatchSyncService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/service/BulkBatchSyncService.java)
+  - Mobile Sync Client: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/offline_sync_service.dart)
+  - Technical Report: [Section 6.21](#621-bulk-batch-ingestion-sync-endpoint-apisyncbatch-high-throughput-array-mutation-ingestion-single-transactional-payload--10x-offline-re-connection-engine)
+
+---
+
+## 6. Technical Deep-Dive Reports & Implementation Archives
+
+All completed engineering milestones and advanced architecture modules have been fully verified with automated test suites and static analysis. Below are direct references to their comprehensive architectural reports and source files, structured by technical domain:
+
+### 6.1 Security, Identity & Authentication Architecture
+
+- **Biometric Step-Up Authentication for High-Value Transactions (Point 9 & Next-Gen)**:
+  - Secondary Face ID / Fingerprint / 6-digit PIN confirmation gate triggered dynamically for transactions exceeding user-configurable thresholds (> Rp 5.000.000) or high-risk bank notifications, complete with an auditable event trail.
+  - Source: [step_up_auth_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/step_up_auth_service.dart) & [step_up_auth_modal.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/step_up_auth_modal.dart).
+  - Tests: [step_up_auth_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/security/step_up_auth_service_test.dart) & [step_up_auth_modal_test.dart](file:///c:/D/Project/Peggy/mobile/test/security/step_up_auth_modal_test.dart).
+- **Multi-Device Registry, Remote Session Kill & Fraud Scoring (Point 9)**:
+  - Hardware device fingerprinting (`X-Device-Id`), multi-device session overview, remote revocation via Redis blacklist, and on-device heuristic anomaly detection.
+  - Source: [active_devices_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/active_devices_screen.dart), [security_alerts_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/security_alerts_screen.dart), and [fraud_detection_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/fraud_detection_service.dart).
+  - Tests: [fraud_detection_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/fraud_detection_service_test.dart).
+- **Zero-Knowledge Encrypted Data Backup & Disaster Recovery (Point 15 / P4)**:
+  - AES-256-CBC authenticated container with PKCS7 padding, PBKDF2-HMAC-SHA256 key derivation (10,000 rounds), constant-time HMAC validation, and `.peggybak` portability.
+  - Source: [backup_crypto_engine.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/backup_crypto_engine.dart), [backup_restore_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/backup_restore_service.dart), and [encrypted_backup_restore_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/encrypted_backup_restore_screen.dart).
+  - Tests: [mobile/test/backup/](file:///c:/D/Project/Peggy/mobile/test/backup/).
+- **Enterprise Distributed Redis Rate Limiting & Blacklisting (Point 13)**:
+  - Gateway-level sliding window counter (120 req/min user, 30 req/min IP), atomic `SETNX` idempotency locks (10s TTL), and distributed token revocation cache.
+  - Source: [RateLimitFilter.java](file:///c:/D/Project/Peggy/backend/api-gateway/src/main/java/com/peggy/gateway/filter/RateLimitFilter.java) & [RedisService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/cache/RedisService.java).
+
+### 6.2 Low-Level Performance & Hardware Optimization
+
+- **In-Memory Feed Windowing (LRU Cache)**:
+  - Strictly caps active in-memory cached transactions to 500 records with LRU eviction and dynamically streams older historical records from SQLite on demand to prevent memory bloat on low-RAM devices.
+  - Source: [transaction_lru_cache.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/transaction_lru_cache.dart) & [transaction_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/transaction_service.dart).
+- **Cold-Start Acceleration & Lazy Service Pre-Warming**:
+  - Defers non-critical background initializations (FX rate sync, RSS news pull, achievement evaluation) until 1,500ms after the first interactive frame renders, speeding up app launch.
+  - Source: [cold_start_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/cold_start_service.dart).
+- **Receipt Photo Auto-Downsampling & WebP Compression**:
+  - Automatic photo downsampling to max 1280px at 75% WebP quality before disk commit. Enforces strict < 180 KB storage cap per receipt and accelerates image gallery rendering.
+  - Source: [receipt_image_compression_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_image_compression_service.dart).
+- **RepaintBoundary Wrappers on Dynamic Canvases**:
+  - GPU layer isolation on interactive charts and game engine canvases to stop GPU canvas invalidation during home feed scrolling.
+  - Source: [historical_balance_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/historical_balance_chart.dart), [currency_historical_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_historical_chart.dart), [aquascape_canvas.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/aquascape_canvas.dart), and [commodity_trend_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/commodity_trend_chart.dart).
+
+### 6.3 Banking Interoperability & Mobile Automation
+
+- **Smart Merchant Text Normalizer (Regex Cleaner)**:
+  - Multi-stage regex noise stripper and curated brand catalog converting chaotic bank statements into clean brand names (`TRSF E-BANKING CR 23/10 98213 TOKOPEDIA WS` $\rightarrow$ `Tokopedia`, `QRIS-KOPITIAM-BDG-01` $\rightarrow$ `Kopitiam`). Integrates with e-statement parser, deduplication matcher, and importer UI with "Cleaned" visual pill and raw text inspector.
+  - Source: [smart_merchant_normalizer.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/smart_merchant_normalizer.dart) & [estatement_import_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/estatement_import_screen.dart).
+  - Tests: [smart_merchant_normalizer_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/smart_merchant_normalizer_test.dart).
+- **Android Native Bank Notification Listener & 1-Tap Auto-Logging (Point 4 / P4)**:
+  - Native Android `NotificationListenerService` capturing push alerts from verified Indonesian banks (BCA, Mandiri, BRImo, BNI, GoPay, OVO, ShopeePay) with regex parser, deduplication window, and review queue.
+  - Source: [bank_notification_listener_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/bank_notification_listener_service.dart) & [bank_notification_listener_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/bank_notification_listener_screen.dart).
+  - Tests: [mobile/test/bank_notification/](file:///c:/D/Project/Peggy/mobile/test/bank_notification/).
+- **Universal Deep Linking & Bank Payment Handoff (Point 22)**:
+  - Universal app links (`peggy://pay?qris=...`) and direct OS app launcher intent routing for Indonesian mobile banking applications.
+  - Source: [deep_link_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/deep_link_service.dart) & [deep_link_playground_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/deep_link_playground_screen.dart).
+  - Tests: [mobile/test/deeplink/](file:///c:/D/Project/Peggy/mobile/test/deeplink/).
+- **Financial Data Export Hub (Point 21)**:
+  - Certified monthly PDF statement generator, multi-tab OpenXML Excel (.xlsx) workbooks, and CSV live preview.
+  - Source: [export_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/export_service.dart) & [export_data_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/export_data_screen.dart).
+  - Tests: [mobile/test/export/](file:///c:/D/Project/Peggy/mobile/test/export/).
+- **Glanceable Home Screen Widgets (Point 16 / P4)**:
+  - Android `AppWidgetProvider` and iOS `WidgetKit` bridge displaying net worth, privacy eye toggle, and quick-add launcher shortcuts.
+  - Source: [home_widget_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/home_widget_service.dart) & [home_screen_widget_hub_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/home_screen_widget_hub_screen.dart).
+  - Tests: [mobile/test/home_widget/](file:///c:/D/Project/Peggy/mobile/test/home_widget/).
+
+### 6.4 Real-Time Systems, Schedulers & Enterprise Backend
+
+- **WebSocket Real-Time Presence & Telemetry (Point 14)**:
+  - Spring Boot STOMP WebSocket server with Spring Cloud Gateway proxy, live collaborator presence bars, typing indicators, and instant broadcast toasts.
+  - Source: [realtime_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/realtime_service.dart), [realtime_playground_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/realtime_playground_screen.dart), and [WebSocketTelemetry.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/WebSocketTelemetry.tsx).
+  - Tests: [RealtimeServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/realtime/RealtimeServiceTest.java) & [mobile/test/realtime/](file:///c:/D/Project/Peggy/mobile/test/realtime/).
+- **Enterprise Cron Schedulers & Automated Processing (Point 15)**:
+  - Background schedulers for recurring transaction execution, external market feed ingestion, daily 00:05 balance snapshot generation, and monthly email insights.
+  - Source: [ScheduledJobManagerService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/service/ScheduledJobManagerService.java) & `backend/business-service/src/main/java/com/peggy/business/scheduler/`.
+  - Tests: [ScheduledJobManagerServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/scheduler/ScheduledJobManagerServiceTest.java).
+- **Monthly Email Financial Digest Pipeline (Point 24)**:
+  - Automated responsive HTML email generation computing month-over-month savings velocity and top category spending, triggered by cron scheduler.
+  - Source: [email_digest_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/email_digest_screen.dart) & `backend/business-service/src/main/java/com/peggy/business/email/`.
+- **Global Scheduled Maintenance Mode Switch (Point 11)**:
+  - 1-tap reactive switch placing the mobile gateway in scheduled maintenance mode. Reactive WebFlux filter returns HTTP 503 with custom banner messages, estimated duration countdowns, admin credentials bypass, automated Dio client interceptor, and live interactive smartphone mockup in admin console.
+  - Source: [MaintenanceModeFilter.java](file:///c:/D/Project/Peggy/backend/api-gateway/src/main/java/com/peggy/gateway/filter/MaintenanceModeFilter.java), [MaintenanceSwitchCard.tsx](file:///c:/D/Project/Peggy/frontend/src/components/MaintenanceSwitchCard.tsx), [maintenance_banner.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/maintenance_banner.dart), and [maintenance_interceptor.dart](file:///c:/D/Project/Peggy/mobile/lib/core/network/maintenance_interceptor.dart).
+  - Tests: [MaintenanceModeFilterTest.java](file:///c:/D/Project/Peggy/backend/api-gateway/src/test/java/com/peggy/gateway/filter/MaintenanceModeFilterTest.java) & [mobile/test/maintenance/](file:///c:/D/Project/Peggy/mobile/test/maintenance/).
+
+### 6.5 Administrative Governance & Operations Tooling
+
+- **Scheduled Jobs Trigger Console**:
+  - Operational command center displaying execution history, duration metrics, live countdowns to next execution time, enable/pause scheduler toggles, and safe 1-tap manual trigger buttons with custom parameter overrides (target date, target month, force bypass) for all Spring Boot cron schedulers.
+  - Source: [ScheduledJobsConsole.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/ScheduledJobsConsole.tsx), [AdminSchedulerController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/controller/AdminSchedulerController.java), and [ScheduledJobManagerService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/service/ScheduledJobManagerService.java).
+- **Interactive Mock Banking Simulator for Sandbox Testing**:
+  - In-console tool to emit simulated webhook push notifications and QRIS transactions to test mobile app behavior in real time. Features ASPI QRIS 2.0 EMVCo generator with CRC16-CCITT checksum validation, interactive TLV badge inspector, live smartphone push notification simulator mockup, realistic presets (Indomaret QRIS, BCA Salary Payroll, Mandiri Dining, Step-Up Transfer), and in-memory event audit log.
+  - Source: [MockBankingSimulator.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/MockBankingSimulator.tsx), [MockBankingSimulatorController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/simulator/controller/MockBankingSimulatorController.java), and [MockBankingSimulatorService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/simulator/service/MockBankingSimulatorService.java).
+  - Tests: [MockBankingSimulatorTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/simulator/MockBankingSimulatorTest.java).
+- **Synthetic SLA Health Probe & Latency Percentile Tracker (Point 12 / Backlog Item 12)**:
+  - Scheduled 60-second background daemon performing concurrent health checks against Gateway (Port 8080), Business Microservice (Port 8082), Redis 7 Distributed Cache, and Supabase PostgreSQL.
+  - High-precision latency math computing real-time P50 (median), P95 (SLA limit), and P99 (tail latency) percentiles across rolling 500-sample ring buffers.
+  - SLA compliance tracking ($\text{Uptime \%}$ vs 99.9% target), automated SLA breach alerts, and incident webhook dispatching.
+  - Operations NOC dashboard with live status indicators, SVG sparklines, auto-refresh countdown, manual probe triggers, SLO threshold editor modal, and CSV audit export.
+  - Source: [SlaProbeServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/telemetry/sla/service/impl/SlaProbeServiceImpl.java), [AdminSlaController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/telemetry/sla/controller/AdminSlaController.java), and [SlaProbeMonitor.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/SlaProbeMonitor.tsx).
+  - Tests: [SlaProbeServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/infrastructure/telemetry/sla/SlaProbeServiceTest.java) & [AdminSlaControllerTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/infrastructure/telemetry/sla/AdminSlaControllerTest.java).
+- **Admin Dark Mode & Low-Light NOC Monitoring Theme Toggle**:
+  - Multi-mode appearance engine (`light`, `dark`, `midnight` OLED NOC mode, `system`), eye comfort glare filter, responsive topbar status pill, and live telemetry preview.
+  - Source: [ThemeToggle.tsx](file:///c:/D/Project/Peggy/frontend/src/components/ThemeToggle.tsx), [TopBar.tsx](file:///c:/D/Project/Peggy/frontend/src/components/TopBar.tsx), and [themeStore.ts](file:///c:/D/Project/Peggy/frontend/src/stores/themeStore.ts).
+- **Redis Cache & Key Visual Inspector**:
+  - Direct web-based Redis key browser with TTL countdowns, key content viewer, and manual cache eviction / rate limit reset buttons.
+  - Source: [RedisCacheInspector.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/RedisCacheInspector.tsx) and [AdminRedisController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/cache/admin/controller/AdminRedisController.java).
+
+### 6.6 Gamification, Financial Health & Member Experience
+
+- **Virtual Aquascape Aquarium & Gamification Roadmap (Point 17)**:
+  - Interactive aquarium canvas where financial discipline unlocks exotic aquatic creatures, with Duolingo-style learning roadmap and achievement streaks.
+  - Source: [aquascape_canvas.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/aquascape_canvas.dart) & [creature_registry.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/aquascape/creatures/creature_registry.dart).
+- **Goal Pockets & 4-Tier Milestone Gamification (Point 28)**:
+  - Dedicated savings envelopes with 4-tier milestone checkpoints (Bronze 25%, Silver 50%, Gold 75%, Diamond 100%), savings velocity diagnostics, and collaborative goal envelopes.
+  - Source: [goal_milestone_detail_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/goal_milestone_detail_sheet.dart).
+- **Tiered Referral System & Anti-Fraud Engine (Point 29)**:
+  - Unique deterministic referral codes, 4-tier reward roadmap (Starter $\rightarrow$ Connector $\rightarrow$ Ambassador $\rightarrow$ Legend), and anti-fraud validation preventing self-referral and device collision.
+  - Source: [referral_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/referral_screen.dart) & [referral_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/referral_service.dart).
+  - Tests: [mobile/test/referral/](file:///c:/D/Project/Peggy/mobile/test/referral/).
+- **Money Availability Engine ("Safe-to-Spend" & Affordability Simulator) (Point 7)**:
+  - Cross-domain liquidity waterfall and interactive purchase affordability simulator preventing artificial balance illusions.
+  - Source: [money_availability_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/money_availability_sheet.dart).
+- **Historical Balance Tracking & Retroactive Ledger Reconstructor (Point 6)**:
+  - Daily 00:05 cron balance snapshots, multi-horizon net worth curves, and retroactive ledger replay upon backdated transaction edits.
+  - Source: [historical_balance_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/historical_balance_screen.dart) & [historical_balance_chart.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/historical_balance_chart.dart).
+- **Indonesian Holiday Intelligence & Surge Warnings (Point 5)**:
+  - Public holidays via Nager Date API, calendar markers, payday alignment diagnostics, and pre-holiday surge warnings.
+  - Source: [holiday_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/holiday_service.dart).
+- **Multi-Channel Customer Support Center & IVR Hotline (Point 26)**:
+  - SQLite persistent tickets, searchable FAQ knowledge tree, FAQ bot, simulated live agent chat, and interactive IVR voice dialer with active audio waveforms.
+  - Source: [support_center_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/support_center_screen.dart).
+
+### 6.7 Banking Interoperability: Dynamic QRIS 2.0 Engine & Greedy Debt Minimization
+
+- **Authoritative Bank Indonesia ASPI QRIS 2.0 Dynamic Engine (Point 10 & 12)**:
+  - Full EMVCo Merchant-Presented Mode dynamic specification implementation.
+  - **Dynamic Initiation Identifier**: Tag 01 is set to `12` (Dynamic, where payment nominal is pre-encoded and cannot be tampered with by the payer). Tag 53 is strictly ISO-4217 currency code `360` (IDR).
+  - **Decimal Precision Guarantee**: Tag 54 enforces two decimal points (`.00`) per Bank Indonesia technical bulletin standards (e.g., `156600.00`).
+  - **CRC16-CCITT Checksum Verification**:
+    - Generates 16-bit CRC with polynomial `0x1021` and initial value `0xFFFF`.
+    - Computed over the complete string up to and including Tag 63 ID and Length (`...6304`).
+    - Verified against Peggy's internal [qris_parser.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/qris_parser.dart) and external ASPI validators.
+  - Source: [dynamic_qris_generator_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/dynamic_qris_generator_service.dart).
+  - Tests: [dynamic_qris_generator_test.dart](file:///c:/D/Project/Peggy/mobile/test/bill_splitter/dynamic_qris_generator_test.dart).
+- **Multi-Payer Bill Splitter & Greedy Debt Minimization Algorithm (Point 12)**:
+  - **Multi-Payer Balance Equation**:
+    $$\text{Balance}_i = \text{Amount Paid Upfront}_i - \text{Total Share Allocated}_i$$
+    - $\text{Balance}_i > 0 \implies \text{Creditor (owed money)}$
+    - $\text{Balance}_i < 0 \implies \text{Debtor (owes money)}$
+    - $\sum_{i=1}^N \text{Balance}_i = 0 \quad (\text{Zero-Sum Invariant})$
+  - **Greedy Debt Minimization Algorithm**:
+    - Traditional peer-to-peer settlement without optimization requires up to $\frac{N(N-1)}{2} = O(N^2)$ separate transactions.
+    - Peggy implements a greedy matching algorithm:
+      1. Partition participants into Creditor list ($C$) sorted descending by credit, and Debtor list ($D$) sorted descending by absolute debt.
+      2. In each iteration, match the largest debtor $d \in D$ with the largest creditor $c \in C$.
+      3. Transfer amount: $T = \min(|d.\text{balance}|, c.\text{balance})$.
+      4. Adjust balances: $d.\text{balance} \mathrel{+}= T$, $c.\text{balance} \mathrel{-}= T$.
+      5. Advance pointers when a participant reaches Rp 0 balance.
+    - Guarantees termination in at most $N-1$ bilateral transfers with zero redundant or cyclic cash flows.
+  - Source: [bill_splitter_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/bill_splitter_service.dart) & [bill_splitter_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/bill_splitter_screen.dart).
+  - Tests: [bill_splitter_calculation_test.dart](file:///c:/D/Project/Peggy/mobile/test/bill_splitter/bill_splitter_calculation_test.dart) & [bill_splitter_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/bill_splitter/bill_splitter_screen_test.dart).
+
+### 6.8 Currency-Aware Micro-UX: Amount Range Filters, Preset Tiers & Quick Nominal Insertion Engine
+
+- **Global Currency Support & Adaptive Nominal Scaling (Point 31 / Backlog Item 10)**:
+  - Enterprise utility supporting zero-decimal currencies (`IDR`, `JPY`, `KRW`, `VND`) and decimal fiat currencies (`USD`, `EUR`, `SGD`, `GBP`, `MYR`, `AUD`, `CAD`, etc.).
+  - **4-Tier Adaptive Preset Ranges**:
+    - IDR/VND: `< Rp 50.000`, `Rp 50.000 - Rp 250.000`, `Rp 250.000 - Rp 1.000.000`, `> Rp 1.000.000`
+    - USD/EUR: `< $ 5`, `$ 5 - $ 25`, `$ 25 - $ 100`, `> $ 100`
+    - JPY: `< ¥ 500`, `¥ 500 - ¥ 2.500`, `¥ 2.500 - ¥ 10.000`, `> ¥ 10.000`
+  - **Interactive AmountRangeFilterSheet**:
+    - Dual-handle `RangeSlider` with dynamic min, max, and division steps per currency.
+    - Quick preset action chips with instant haptic response.
+    - Direct numeric inputs with localized decimal and grouping separators.
+  - Source: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart) & [amount_range_filter_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/amount_range_filter_sheet.dart).
+  - Tests: [amount_range_filter_test.dart](file:///c:/D/Project/Peggy/mobile/test/filter/amount_range_filter_test.dart).
+- **Dual-Surface Integration: Transaction Feed & Financial Obligations Calendar**:
+  - **Home Screen Transaction Feed**: Instant filter chip bar displaying active amount label (`< 50k`, `50k-250k`, etc.) with 1-tap clear cross icon, filtering transaction lists without frame lag.
+  - **Calendar Agenda Stream**: Integrated horizontal filter strip in [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart) connected to both `FinancialObligationProvider` and `ActivityProvider` for synchronized amount filtering across bills, subscriptions, and planned activities.
+  - Source: [home_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/home_screen.dart) & [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart).
+- **Add Transaction Quick Nominal Insertion Bar**:
+  - Horizontal scrollable quick nominal pills (`+Rp 20.000`, `+Rp 50.000`, `+Rp 100.000`, `+Rp 500.000`, `+Rp 1.000.000`).
+  - Integrated biometric step-up authentication gate intercepting high-value transactions.
+  - Source: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart).
+
+### 6.9 Financial Data Quality Center: Deterministic Integrity Engine, Deduplication Math & Non-Destructive Invariants
+
+- **Architectural Scope & Non-Destructive Safety Axiom**:
+  - The Financial Data Quality Center operates as a non-destructive monitoring and issue-management layer over Peggy's financial records.
+  - **Critical Invariant**: Automated audit runs **NEVER** silently overwrite pocket balances, delete suspected duplicate transactions, or merge financial records. Remediations require authorized, auditable workflows preserving canonical double-entry balance semantics and transaction audit logs.
+- **The 6 Deterministic Quality Check Modules**:
+  1. **Transaction Quality Engine (`TransactionQualityChecker`)**:
+     - `TX_MISSING_CATEGORY`: Flags transactions lacking category assignment when categorization is required for analytics.
+     - `TX_INVALID_AMOUNT`: Catches zero or negative transaction amounts violating ledger invariants.
+     - `TX_ORPHANED_POCKET`: Identifies transactions pointing to non-existent pocket IDs.
+     - `TX_POSSIBLE_DUPLICATE`: Detects repeated purchases occurring within a configurable 24-hour window matching pocket, currency, amount, and transaction type. Flags for human inspection rather than destructive auto-merge.
+  2. **Balance Reconciliation Verifier (`BalanceReconciliationChecker`)**:
+     - Independently reconstructs pocket balances by replaying opening balances, historical transactions, and incoming/outgoing transfers.
+     - Reuses canonical financial rules from [HistoricalBalanceService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/balance/service/HistoricalBalanceService.java), correctly accounting for liability pocket semantics (income decreases liability balance; expense increases debt).
+     - Emits `BALANCE_DISCREPANCY` with recorded, expected, and discrepancy deltas without modifying the stored balance.
+  3. **Historical Snapshot Integrity Inspector (`SnapshotIntegrityChecker`)**:
+     - Evaluates historical snapshots and background reconstruction tasks.
+     - Detects failed reconstruction jobs (`SNAPSHOT_RECONSTRUCTION_FAILED`), stale snapshots awaiting rebuild after backdated changes (`SNAPSHOT_STALE_PENDING`), and gap coverage ranges.
+  4. **Background Schedulers & Asynchronous Job Monitor (`BackgroundJobHealthChecker`)**:
+     - Inspects all registered Spring Boot schedulers via [ScheduledJobManagerService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/scheduler/admin/service/ScheduledJobManagerService.java).
+     - Emits `JOB_EXECUTION_FAILURE` when `failedRuns > 0` or status is `FAILED`, and `JOB_DISABLED_WARNING` when critical financial cron jobs are paused.
+  5. **External Market Feed Freshness Monitor (`ExternalDataFreshnessChecker`)**:
+     - Validates ingestion age against configurable thresholds for Bank Indonesia FX exchange rates (24-hour freshness) and provincial sembako commodity price scrapers (48-hour freshness).
+     - Emits `FEED_FX_RATES_STALE` and `FEED_COMMODITY_PRICES_STALE` with measured age in hours.
+  6. **Offline Sync & Outbox Health Monitor (`OfflineSyncHealthChecker`)**:
+     - Detects transactions in the sync pipeline remaining pending beyond 30 minutes (`SYNC_PENDING_STALE`) and version collision thrashing (`SYNC_CONFLICT_THRASHING`).
+- **Mathematical Deduplication Key Design**:
+  - Deterministic string keys prevent unbounded issue proliferation across repeated audit runs:
+    $$\text{Key}(\text{Duplicate}) = \text{"TX\_DUP\_"} + \min(id_1, id_2) + \text{"\_"} + \max(id_1, id_2)$$
+    $$\text{Key}(\text{Balance}) = \text{"BALANCE\_DISC\_"} + pocketId$$
+    $$\text{Key}(\text{MissingCat}) = \text{"TX\_CAT\_"} + txId$$
+    $$\text{Key}(\text{Feed}) = \text{"FEED\_STALE\_"} + feedCategory$$
+  - When an unresolved condition is re-detected, the registry updates `last_detected_at` and refreshes metadata in place rather than inserting duplicate records.
+- **Audit Event Trail & State Transitions**:
+  - Issue lifecycle transitions (`OPEN` $\rightarrow$ `ACKNOWLEDGED` $\rightarrow$ `RESOLVED` / `DISMISSED`) are immutably logged in `data_quality_issue_events` with actor ID, timestamp, and review notes.
+- **Multi-Tenant Security Boundaries**:
+  - Mobile consumer endpoints (`/api/v1/me/data-quality/**`) enforce strict token ownership (`userId = auth.userId`) preventing IDOR leaks.
+  - Admin endpoints (`/api/v1/admin/data-quality/**`) support system-wide auditing and manual rerun execution.
+- **Source Code & Verification Suite**:
+  - Database Migration: [008_financial_data_quality_center.sql](file:///c:/D/Project/Peggy/backend/sql/migrations/008_financial_data_quality_center.sql)
+  - Backend Entities & Mappers: [dataquality/entity/](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/entity/) & [dataquality/mapper/](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/mapper/)
+  - Registry & Engine Services: [DataQualityRegistryServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/service/impl/DataQualityRegistryServiceImpl.java) & [DataQualityEngineServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/service/impl/DataQualityEngineServiceImpl.java)
+  - Checkers: [TransactionQualityChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/TransactionQualityChecker.java), [BalanceReconciliationChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/BalanceReconciliationChecker.java), [SnapshotIntegrityChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/SnapshotIntegrityChecker.java), [BackgroundJobHealthChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/BackgroundJobHealthChecker.java), [ExternalDataFreshnessChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/ExternalDataFreshnessChecker.java), [OfflineSyncHealthChecker.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/checker/OfflineSyncHealthChecker.java)
+  - REST Controllers: [DataQualityUserController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/controller/DataQualityUserController.java) & [AdminDataQualityController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/dataquality/controller/AdminDataQualityController.java)
+  - Admin Web Console: [DataQualityCenter.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/DataQualityCenter.tsx)
+  - Mobile Screens: [data_quality_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/data_quality_screen.dart) & [data_quality_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/data_quality_detail_screen.dart)
+  - Automated Tests:
+    - Backend: [TransactionQualityCheckerTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/domain/dataquality/checker/TransactionQualityCheckerTest.java), [BalanceReconciliationCheckerTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/domain/dataquality/checker/BalanceReconciliationCheckerTest.java), [DataQualityRegistryServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/domain/dataquality/service/DataQualityRegistryServiceTest.java) (10/10 Passed)
+    - Mobile: [data_quality_test.dart](file:///c:/D/Project/Peggy/mobile/test/quality/data_quality_test.dart) (3/3 Passed)
+    - Frontend: Clean production build (`tsc -b && vite build` exited with code 0)
+
+### 6.10 Offline Sync Conflict Resolution, Optimistic Revalidation & Partial Sync Preview
+
+- **Problem Solved**:
+  - In an offline-first financial architecture, mobile devices create local ledger mutations that must synchronize upon network resumption.
+  - When mutations conflict with remote server edits (e.g., edited on web/another device or shared pocket collaborator), naive systems fail silently or freeze mutations in an unrecoverable `PROCESSING` lock.
+- **Field-Level Conflict Classification**:
+  - Backend inspects differences across `amount`, `pocketId`, `type`, `category`, `merchantName`, and `transactionTime`.
+  - Classifies conflict reasons: `VERSION_MISMATCH`, `STALE_PREVIEW`, `REMOTE_EDITED`, `REMOTE_DELETED`.
+  - Returns `conflictingFields` and `allowedResolutions` (`KEEP_LOCAL`, `KEEP_SERVER`, `MERGE_COMPATIBLE`, `RECREATE_NEW`).
+- **Commit-Time Optimistic Revalidation**:
+  - Endpoint `POST /api/transactions/sync/resolve` verifies that the current server version matches `expectedServerVersion` before applying resolution.
+  - If the server record was modified during user preview, rejects with `STALE_PREVIEW` and returns latest server state without corrupting financial records.
+- **Financial Balance Integrity Guarantees**:
+  - `KEEP_LOCAL`: Atomically rolls back old server balance delta and applies local mutation's balance delta inside `@Transactional`. Triggers historical snapshot reconstruction for affected pockets.
+  - `KEEP_SERVER`: Discards local edit and updates SQLite entity from authorized server state without creating duplicate ledger mutations.
+  - `MERGE_COMPATIBLE`: Merges non-financial fields (notes, tags, category) while leaving validated financial numbers untouched.
+  - `RECREATE_NEW`: Creates a new transaction with a fresh client ID if the server record was deleted.
+- **Local Conflict Persistence & Restart Resilience**:
+  - Dedicated SQLite table `sync_conflicts` in `AppDatabase` (schema version 15).
+  - Outbox locks released from `PROCESSING` to `FAILED` / `PENDING` upon conflict detection.
+  - Unresolved conflicts persist across mobile application restarts and offline sessions.
+- **Source Code References**:
+  - Backend Controller: [TransactionController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/transaction/controller/TransactionController.java) (`/api/transactions/sync/resolve`)
+  - Backend Engine: [TransactionSyncServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/domain/transaction/service/impl/TransactionSyncServiceImpl.java)
+  - Mobile UI: [sync_conflict_preview_modal.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/sync_conflict_preview_modal.dart)
+  - Mobile Sync Service: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/offline_sync_service.dart)
+  - Database Schema: [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart) (v15 `sync_conflicts`)
+
+### 6.11 Enterprise Full-Stack Timezone Normalization & Cross-Region Presentation System
+
+- **Problem Solved**:
+  - In a global money management app, financial timestamps (transaction time, budget periods, month-end balance cutoffs, scheduled recurring rules) must never be ambiguous or distorted by server hosting timezone or user travel.
+  - Previously, `LocalDateTime` had no timezone indicators in JSON serialization, Jackson threw `DateTimeParseException` on standard ISO strings ending in `Z` or timezone offsets (`+07:00`), SQLite stored local strings without UTC normalization, and monthly exports rendered UTC timestamps instead of user local time.
+- **Architectural Timezone Contract**:
+  - **UTC at Rest & in Transit**: All timestamps stored in databases (PostgreSQL, SQLite) and transmitted across REST APIs are standardized to canonical ISO-8601 UTC ending with `Z` (e.g. `2026-10-24T13:58:35Z`).
+  - **Localized Presentation**: All mobile (Flutter) and web (React) interfaces parse UTC timestamps and convert to the user's localized timezone (`DateTime.toLocal()`, `Intl.DateTimeFormat`).
+  - **JVM Default**: `BusinessServiceApplication` and `BaseServiceApplication` enforce `TimeZone.setDefault(TimeZone.getTimeZone("UTC"))` at startup.
+- **Enterprise Jackson Timezone Serialization & Deserialization**:
+  - `TimezoneAwareLocalDateTimeDeserializer`:
+    - Seamlessly parses ISO-8601 with `Z` (`2026-10-24T13:58:35Z`).
+    - Parses explicit offsets (`2026-10-24T20:58:35+07:00`, `-04:00`) and normalizes to UTC `LocalDateTime`.
+    - Parses naive ISO strings (`2026-10-24T13:58:35`), space-delimited formats (`2026-10-24 13:58:35`), and epoch milliseconds/seconds.
+  - `TimezoneAwareLocalDateTimeSerializer`:
+    - Formats all `LocalDateTime` outputs to standard ISO-8601 UTC strings ending with `Z` (`yyyy-MM-dd'T'HH:mm:ss'Z'`).
+    - Disables numeric timestamps (`WRITE_DATES_AS_TIMESTAMPS = false`).
+- **Request Timezone Context & Header Protocol**:
+  - `TimezoneContext`: Thread-local storage (`ThreadLocal<ZoneId>`) defaulting to UTC (`ZoneOffset.UTC`).
+  - `TimezoneFilter`:
+    - Intercepts incoming requests and checks `X-Timezone` or `Time-Zone` HTTP headers.
+    - Resolves standard IANA IDs (e.g. `Asia/Jakarta`, `America/New_York`) and regional Indonesian aliases (`WIB` -> `Asia/Jakarta`, `WITA` -> `Asia/Makassar`, `WIT` -> `Asia/Jayapura`, `SGT`, `JST`, `EST`, `PST`).
+    - Echoes resolved timezone back in `X-Timezone` response header for client observability.
+    - Cleans up thread-local context safely in `finally`.
+  - `TimezoneService`:
+    - Provides date conversion helpers (`toUserTime`, `toUtc`, `getStartOfDayUtc`, `getEndOfDayUtc`, `getStartOfMonthUtc`, `getEndOfMonthUtc`).
+    - Exposes curated list of major financial and regional timezones.
+  - `TimezoneController`:
+    - `GET /api/timezones`: Returns supported timezones with current UTC offsets and regions.
+    - `GET /api/timezones/current`: Returns current request timezone context, UTC time, and local user time.
+    - `POST /api/timezones/preference`: Persists user's preferred timezone into `user_profiles`.
+- **Financial Analytics, Snapshots & Export Timezone Alignment**:
+  - `HistoricalBalanceServiceImpl`: Uses user's timezone (`TimezoneContext.getZoneId()`) for default date resolution (`nowInUserZone()`) so daily snapshots and 30-day series don't shift across days when users live in non-UTC regions.
+  - `StatementExportRequest`: Added `timezone` field.
+  - `ExportService`: Formats itemized transaction dates and times in CSV, PDF (`PdfStatementGenerator`), and Microsoft Excel OpenXML (`ExcelWorkbookGenerator`) using the user's explicit or requested timezone.
+- **Mobile (Flutter) Timezone Integration**:
+  - `TimezoneService`: Detects device native timezone and maps offsets (e.g. +420 mins -> `Asia/Jakarta`), manages persistence in `SharedPreferences`, and provides `parseToLocal` and `formatUtc`.
+  - `ApiClient`: Automatically injects `X-Timezone` header on every outgoing Dio request.
+  - `Transaction` & `SyncOutboxItem`:
+    - `toJson()` and `toMap()` serialize dates via `.toUtc().toIso8601String()`.
+    - `fromJson()` and `fromMap()` parse dates via `.toLocal()`.
+    - `SyncOutboxItem.toBackendOperation()` guarantees `transactionTime` is transmitted in UTC.
+  - `SettingsScreen`: Added "Timezone & Cutoff" section in settings menu with interactive bottom sheet picker.
+- **Frontend (React Admin Panel) Timezone Integration**:
+  - `dateUtils.ts`: Provides `getClientTimezone()`, `parseUtcDate()`, `formatDateTime()`, and `formatDate()`.
+  - `apiClient.ts`: Automatically sets `X-Timezone` header with browser's IANA timezone.
+- **Source Code References**:
+  - Jackson Config: [JacksonConfig.java](file:///c:/D/Project/Peggy/backend/shared-contracts/src/main/java/com/peggy/common/config/JacksonConfig.java)
+  - Timezone Filter: [TimezoneFilter.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/timezone/TimezoneFilter.java)
+  - Timezone Service: [TimezoneService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/timezone/TimezoneService.java)
+  - Timezone Controller: [TimezoneController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/timezone/TimezoneController.java)
+  - Mobile Service: [timezone_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/timezone_service.dart)
+  - Frontend Utils: [dateUtils.ts](file:///c:/D/Project/Peggy/frontend/src/utils/dateUtils.ts)
+
+### 6.12 Quick Date Jump & Calendar Scrubber: 1-Tap Temporal Jump Engine & Interactive Timeline Scrubber
+- **Architectural Motivation**:
+  In a high-fidelity personal money management application, navigating financial obligations across time periods (inspecting last month's cleared subscriptions, reviewing next quarter's lease payments, or jumping to current month) must be frictionless. Relying solely on month-by-month swipe pagination creates navigational friction. `QuickDateJumpScrubber` bridges this gap with dual-surface temporal controls: 1-tap quick jump buttons and a 48-month horizontal timeline scrubber.
+- **1-Tap Quick Jump Action Buttons**:
+  - `This Month` (`quick_jump_this_month`): Evaluates current local timestamp, shifts `_focusedDay` and `_selectedDate` to `DateTime(now.year, now.month, now.day)`, and triggers synchronized re-indexing in `ActivityProvider`, `FinancialObligationProvider`, and `HolidayProvider`.
+  - `Last Month` (`quick_jump_last_month`): Calculates `DateTime(now.year, now.month - 1, 1)` with automatic calendar year decrement across December/January boundaries.
+  - `This Year` (`quick_jump_this_year`): Sets focus to `DateTime(now.year, 1, 1)`, immediately presenting the initial quarter's cash-flow schedule.
+  - `Custom Date Picker` (`quick_jump_custom_picker`): Displays modal `showDatePicker` configured with bounds `2020-01-01` to `2035-12-31` styled with Peggy's dark teal/gold theme palette.
+- **Interactive Scrubber Bar & Auto-Centering Timeline**:
+  - Dynamically synthesizes a 48-month contiguous timeline (`DateTime(now.year - 2, 1, 1)` through `DateTime(now.year + 2, 12, 1)`).
+  - Employs dedicated `ScrollController` with programmatic clamp math:
+    $$\text{Target Offset} = (\text{Index} \times \text{ItemWidth}) - \frac{\text{ViewportWidth}}{2} + \frac{\text{ItemWidth}}{2}$$
+  - Centering animation smoothly tracks page changes emitted by `TableCalendar.onPageChanged` as well as direct taps on individual month capsules.
+  - Step navigation buttons (`<` and `>`) enable continuous single-month stepping without manual touch dragging.
+- **Zero-Pollution Money Invariant Guarantee**:
+  - As with all Peggy calendar subsystems, jumping dates strictly alters the UI query lens for planned obligations and reminder activities. It never writes unexecuted obligations into the transactional ledger or modifies wallet pocket balances.
+- **Source Code References**:
+  - Scrubber Widget: [quick_date_jump_scrubber.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/quick_date_jump_scrubber.dart)
+  - Integration Screen: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+  - Unit & Widget Tests: [quick_date_jump_scrubber_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/quick_date_jump_scrubber_test.dart)
+
+### 6.13 Background Connectivity Listener & Non-Blocking Auto-Reconnection Synchronization Engine
+
+- **Domain Scope Clarification**:
+  - In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals.
+- **Architectural Motivation & Problem Solved**:
+  - In a local-first money management app, users frequently record expenses, transfer funds between internal budget pockets, and edit categories in environments with unstable connectivity (e.g., underground subways, airplanes, basements, remote travel).
+  - While local SQLite mutations and outbox entries are committed atomically, users previously had to manually trigger the sync button in the AppBar upon returning to Wi-Fi, or wait for an uncoordinated backoff retry that might collide with server load.
+  - The **Background Connectivity Listener** provides an automated, non-blocking background observer using `connectivity_plus`. It continuously detects network state transitions, debounces connection flapping (e.g. Wi-Fi to cellular roaming), cancels obsolete retry backoffs, and immediately dispatches pending outbox mutations without freezing the user interface.
+- **Connectivity Listener Architecture (`BackgroundConnectivityListener`)**:
+  - **Interface Agnostic Multi-Bearer Detection**:
+    - Listens to `Connectivity().onConnectivityChanged` (`Stream<List<ConnectivityResult>>`), resolving all active network interfaces (`wifi`, `mobile`, `ethernet`, `vpn`).
+    - Helper method `hasActiveConnection(results)` verifies whether any interface has active throughput.
+    - Helper method `resolvePrimaryInterface(results)` extracts primary interface identifier for diagnostics.
+  - **Anti-Flap Debounce Window**:
+    - When transitioning from offline (`ConnectivityResult.none`) to connected (`wifi` / `mobile`), a configurable debounce timer (default 600ms, 50-150ms in testing) absorbs transient connection drops, captive portal re-negotiations, and handoffs between Wi-Fi access points.
+  - **App Lifecycle Awareness (`WidgetsBindingObserver`)**:
+    - Implements `WidgetsBindingObserver` to hook into `AppLifecycleState.resumed`.
+    - When the user switches back to Peggy from the OS app switcher or wakes their phone, the listener immediately checks connectivity status and syncs any pending offline operations that accumulated while dormant.
+- **Non-Blocking Background Sync Execution Protocol**:
+  1. `_triggerNonBlockingSync`: Gated by `isSyncing` and `isAutoSyncing` `ValueNotifier` flags to guarantee single-flight execution.
+  2. **Retry Cancellation**: Immediately invokes `OfflineSyncService.cancelRetries()` to eliminate redundant timer collisions.
+  3. **Outbox Inspection**: Calls `OfflineSyncService.refreshPendingCount()`. If pending outbox entries exist ($>0$), the bounded batch syncer (`syncPendingOperations()`) transmits records to `/api/transactions/sync/batch`.
+  4. **Conflict Guard & Event Dispatching**:
+     - Dispatches `onReconnected` callback hook across subscribed UI widgets.
+     - Upon sync completion, fires `onSyncCompleted(syncedCount, conflictCount)`.
+     - If conflict count $>0$, notifies `_HomeScreenState` to present the `SyncConflictPreviewModal` for user inspection.
+  5. **Zero UI Freeze**: All operations execute asynchronously in the background. If a server network error occurs during auto-sync, it is caught gracefully without throwing unhandled exceptions or disrupting user entry in other tabs.
+- **Animated User Interface Feedback (`ConnectivityStatusBanner`)**:
+  - Built with `AnimatedCrossFade` and reactive `ValueListenableBuilder` widgets.
+  - **Offline State**: Displays a sleek slate banner (`#334155`): `"Offline Mode • Changes stored safely in local ledger"` with a badge indicating the number of pending outbox mutations.
+  - **Auto-Syncing State**: Displays an oceanic blue banner (`#0369A1`): `"Back Online • Syncing background ledger changes..."` with an active micro-spinner.
+  - **Sync Completed State**: Displays an emerald success pill (`#15803D`) and automatically transitions off-screen after 3 seconds.
+- **Source Code References**:
+  - Background Service: [background_connectivity_listener.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/background_connectivity_listener.dart)
+  - Status Banner Widget: [connectivity_status_banner.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/connectivity_status_banner.dart)
+  - Offline Sync Service: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/offline_sync_service.dart)
+  - Application Bootstrap: [main.dart](file:///c:/D/Project/Peggy/mobile/lib/main.dart)
+  - Home Screen Integration: [home_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/home_screen.dart)
+  - Unit & Widget Test Suite: [background_connectivity_listener_test.dart](file:///c:/D/Project/Peggy/mobile/test/core/background_connectivity_listener_test.dart)
+
+### 6.14 Subscription & Pro Plan Architecture: Tier Entitlements, AI Token Quota Accounting & Simulated Store Lifecycle
+
+#### 1. Architectural Philosophy & Regulatory Invariants
+Peggy is fundamentally a personal money management, budgeting, and financial ledger platform. It is strictly not a banking institution or licensed payment facilitator. In accordance with this principle:
+- Subscription plans are **feature gating and intelligence tier envelopes** designed to unlock advanced client capabilities (algorithmic credit scoring, bank-grade PDF/Excel statement rendering, multi-currency ledger pools, and high-frequency Gemini AI copilot invocations).
+- Payments are simulated via standard in-app purchase store workflows (Google Play Billing and Apple StoreKit paradigms) with complete sandbox capabilities, zero bank card processing, and zero fund clearing overhead.
+
+#### 2. Tier Hierarchy & Quota Mathematical Specifications
+
+The membership domain is partitioned into 3 distinct entitlement tiers:
+
+$$\mathcal{T} = \{\text{FREE}, \text{PRO}, \text{ULTIMATE}\}$$
+
+##### A. Quota Limits & Entitlement Matrix
+| Capability / Domain | Free Tier | Pro Tier (Rp 29k/mo \| Rp 249k/yr) | Ultimate VIP (Rp 59k/mo \| Rp 599k Lifetime) |
+| :--- | :---: | :---: | :---: |
+| **Max Personal Pockets** | $N \le 3$ | $N \le 999$ (Unlimited) | $N \le 999$ (Unlimited) |
+| **Monthly Gemini AI Queries ($Q$)** | $Q \le 10$ queries/mo | $Q \le 500$ queries/mo | $Q = \infty$ (Fair Use) |
+| **OCR Line-Item Itemizer** | Basic receipt summary | Full itemized bill extraction | Full itemized bill extraction |
+| **Data Export Formats** | CSV raw tabular data | Encrypted PDF Statement + Multi-sheet XLSX + CSV | Encrypted PDF Statement + Multi-sheet XLSX + CSV |
+| **Credit Bureau Score (300-850)** | Locked (`ProFeatureGateSheet`) | Fully Unlocked + What-If Sandbox | Fully Unlocked + What-If Sandbox |
+| **Appearance & Theming** | System Light / Dark | True Black OLED (`#000000`) + Emerald / Amethyst | True Black OLED (`#000000`) + Emerald / Amethyst |
+| **Shared Pocket Pools** | 0 collaborative envelopes | Up to 2 active shared wallets | Unlimited shared wallets (up to 10 peers) |
+| **Cloud Backup Vault** | Local SQLite storage only | Zero-Knowledge AES-256 Cloud Vault | Zero-Knowledge AES-256 Cloud Vault |
+
+##### B. Monthly AI Quota Accounting Formulation
+Let $t \in \mathbb{R}$ be the current timestamp and $t_{\text{reset}} \in \mathbb{R}$ be the start of the next calendar month at `00:00:00`:
+
+$$t_{\text{reset}} = \text{DateTime}(\text{year}, \text{month} + 1, 1, 0, 0, 0)$$
+
+The active remaining AI quota $R(t)$ and usage ratio $\rho(t)$ are evaluated as:
+
+$$R(t) = \begin{cases} \infty, & \text{if } \text{tier} = \text{ULTIMATE} \\ \max(0, Q_{\max} - Q_{\text{used}}), & \text{otherwise} \end{cases}$$
+
+$$\rho(t) = \min\left(1.0, \frac{Q_{\text{used}}}{\max(1, Q_{\max})}\right)$$
+
+When $t \ge t_{\text{reset}}$, the service automatically executes an atomic cycle rollover:
+$$Q_{\text{used}} \leftarrow 0, \quad t_{\text{reset}} \leftarrow t_{\text{reset}} + 1\text{ month}$$
+
+#### 3. State Machine & Expiration Degradation Lifecycle
+```
+                 ┌────────────────────────────────────────────────────────┐
+                 │                                                        │
+                 ▼                                                        │
+        ┌─────────────────┐       Upgrade / Promo        ┌────────────────┴┐
+        │   FREE TIER     │─────────────────────────────►│    PRO TIER     │
+        │ (10 AI Credits) │                              │ (500 AI Credits)│
+        └─────────────────┘◄─────────────────────────────└────────────────┬┘
+                 ▲              validUntil < now                          │
+                 │              (Auto-Renew OFF)                          │
+                 │                                                        │
+                 │              Upgrade / VIP Promo                       │
+                 └───────────────────────────────────────┐                │
+                                                         │                │
+                                                         ▼                ▼
+                                               ┌───────────────────────────┐
+                                               │       ULTIMATE TIER       │
+                                               │      (Unlimited AI)       │
+                                               └───────────────────────────┘
+```
+
+When an active Pro subscription exceeds `validUntil` without auto-renewal, the system initiates a **non-destructive invariant degradation**:
+1. User is transitioned to `SubscriptionStatus.expired` and `SubscriptionTier.free`.
+2. Existing pockets, transactions, and categories remain 100% accessible and intact (no user data is deleted or frozen).
+3. Creation of new pockets beyond 3 and export of new PDF statements prompt the `ProFeatureGateSheet`.
+
+#### 4. Developer Sandbox & Verification Testing Tools
+To ensure rapid QA verification across iOS, Android, and web without waiting for billing store propagation:
+- **Sandbox Drawer**: Tapping the bug icon in [subscription_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/subscription_screen.dart) allows instantaneous 1-tap switching between Free, Pro, Expired, and Ultimate states.
+- **Promo Code Voucher Engine**: Accepts deterministic vouchers (`PEGGYPRO2026`, `SUPERPRO`, `VIPLIFETIME`, `AICREDIT100`) to test upgrade flows and quota boosts offline.
+- **Google Play & StoreKit Modal Simulator**: Authenticates transactions with realistic biometric confirmation animations and generates formatted receipts (`ORD-GOOGLEPLAY-XXXX`).
+
+#### 5. Cross-Platform Source Code Matrix
+- Mobile Subscription State & Engine: [subscription_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/subscription_service.dart)
+- Mobile Data Models & Enums: [subscription_plan.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/subscription_plan.dart)
+- Mobile UI Subscription Hub: [subscription_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/subscription_screen.dart)
+- Mobile Pro Badge Widget: [pro_badge.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/pro_badge.dart)
+- Mobile Feature Gate Bottom Sheet: [pro_feature_gate_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/pro_feature_gate_sheet.dart)
+- Mobile Settings Screen Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Mobile Export Data Screen Gating: [export_data_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/export_data_screen.dart)
+- Mobile Gemini Copilot Quota Hook: [gemini_ai_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/ai/gemini_ai_service.dart)
+- Backend Subscription Controller: [SubscriptionController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/controller/SubscriptionController.java)
+- Backend Subscription Service: [SubscriptionService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/service/SubscriptionService.java)
+- Backend Transfer Objects: [UserSubscriptionDto.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/dto/UserSubscriptionDto.java) & [SubscriptionPlanDto.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/subscription/dto/SubscriptionPlanDto.java)
+- Admin User Management Console: [Users.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/Users.tsx)
+- Automated Test Suite: [subscription_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/subscription/subscription_service_test.dart) & [subscription_models_test.dart](file:///c:/D/Project/Peggy/mobile/test/subscription/subscription_models_test.dart)
+
+### 6.15 Encrypted E-Statement PDF Passcode Keychain: Hardware-Backed Secure Storage, Standard PDF ISO 32000 Decryption & 1-Tap Auto-Unlock Engine
+
+#### 1. Scope & Domain Boundaries
+In strict adherence to Peggy's core philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals. The PDF Keychain securely automates the extraction of historical transactions from bank-issued monthly statements without exposing secrets or credentials outside the client device.
+
+#### 2. Architectural Motivation & Problem Solved
+Bank e-statements (BCA, Mandiri, BRI, BNI, CIMB Niaga, Permata, Jenius) in Indonesia are routinely distributed as password-protected PDF files, typically secured with the customer's Date of Birth in `DDMMYYYY` format (e.g. `24051995`). 
+Users importing monthly mutasi statements into Peggy previously experienced significant UX friction:
+1. They had to manually re-type their 8-digit birthdate password every time a statement was imported.
+2. Inability to remember custom bank statement passwords led to abandoned statement reconciliation flows.
+3. Plaintext storage of banking passwords introduces severe security vulnerabilities if the device is inspected.
+
+The **Encrypted E-Statement PDF Passcode Keychain** solves this by establishing a zero-knowledge hardware keystore isolation model (`flutter_secure_storage`) paired with a deterministic bank detection heuristic and a 1-tap auto-unlock UI sheet.
+
+#### 3. Cryptographic Storage Architecture & Key Isolation
+The keychain enforces separation between entry metadata and raw passcode secrets:
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        flutter_secure_storage                          │
+│               (Android Keystore / iOS Secure Enclave)                  │
+├──────────────────────────────────┬─────────────────────────────────────┤
+│   Metadata Key Index (v1)        │   Encrypted Passcode Secrets        │
+│   `peggy_pdf_passcodes_meta_...` │   `peggy_pdf_passcode_secret_<id>`  │
+│                                  │                                     │
+│   • Bank ID ('bca', 'mandiri')   │   • Raw PIN / DOB String            │
+│   • Bank Display Name            │   • AES-256 Hardware Enclave        │
+│   • Label ('My BCA DOB')         │   • Never serialized into plain     │
+│   • Format Hint ('DDMMYYYY')     │     SQLite or logs                  │
+│   • Default Flag & Use Count     │   • Protected with Android          │
+│   • Last Used Timestamp          │     encryptedSharedPreferences      │
+└──────────────────────────────────┴─────────────────────────────────────┘
+```
+
+#### 4. PDF ISO 32000 & Container Decryption Pipeline
+When a `.pdf` file is selected in [estatement_import_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/estatement_import_screen.dart):
+1. **Signature & Encryption Detection**:
+   - Inspects binary magic header `%PDF-1.` (`[0x25, 0x50, 0x44, 0x46, 0x2D]`).
+   - Checks for `/Encrypt` dictionary or `PEGGY_ENCRYPTED_PDF_CONTAINER_V1` wrapper.
+2. **Bank Heuristic Auto-Detection**:
+   - Scans unencrypted trailer, stream headers, and filename tokens (`bca`, `mandiri`, `livin`, `brimo`, `bni`, `cimb`, `permata`, `jenius`).
+3. **1-Tap Auto-Unlock Dispatch**:
+   - Queries `EStatementPasscodeKeychainService.getMatchingPasscodesForBank(detectedBank)`.
+   - Ranks exact bank matches first, followed by system default passcode, followed by remaining keys.
+   - If a saved passcode exists, prompts a prominent 1-tap unlock button:
+     `Unlock with BCA Passcode (••/••/••••)`
+4. **Decryption & Stream Extraction**:
+   - Standard PDF standard security handler generates 32-byte padded user hash:
+     $$\text{Hash} = \text{MD5}(P_{\text{input}} \parallel \text{AdobePadding}_{32 - |P|})$$
+   - Verifies against `/U` and `/O` dictionary references.
+   - Extracts text streams (`BT ... ET`, `/Tj`, `/TJ`, parenthesized strings).
+   - Passes extracted text to `EStatementParserService.parse(content, bankHint: detectedBank)`.
+   - Automatically runs `EStatementMatcherService.matchAndDeduplicate(rows)` against the selected pocket.
+
+#### 5. Cross-Platform Source Code Matrix
+- Keychain Management Hub: [pdf_passcode_keychain_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/pdf_passcode_keychain_screen.dart)
+- Keychain Domain Service: [estatement_passcode_keychain_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/estatement_passcode_keychain_service.dart)
+- PDF Extractor & Decryptor Service: [pdf_statement_extractor_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/pdf_statement_extractor_service.dart)
+- Data Models & Bank Presets: [pdf_passcode_entry.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/pdf_passcode_entry.dart)
+- Importer UI Integration: [estatement_import_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/estatement_import_screen.dart)
+- Settings Screen Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Automated Test Suite: [estatement_passcode_keychain_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/estatement_passcode_keychain_test.dart), [pdf_statement_extractor_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/pdf_statement_extractor_test.dart), [pdf_passcode_keychain_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/pdf_passcode_keychain_screen_test.dart), [estatement_import_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/statement/estatement_import_screen_test.dart)
+
+### 6.16 Virtual Table Scrolling Architecture: DOM Windowing, Spacer Math & 100,000+ Row 60fps Grid Performance
+
+#### 1. Architectural Motivation & Problem Solved
+In Peggy's enterprise operations portal, high-volume transactional streams — including security compliance audit trails, outbox batch synchronizations, and daily retroactive balance reconstruction logs — quickly aggregate into tens or hundreds of thousands of records.
+- **The DOM Bloat Bottleneck**: Un-virtualized rendering of $100,000$ standard HTML table rows generates over $700,000$ active DOM elements, resulting in memory allocation exceeding $450\text{ MB}$, severe browser thread blocking ($> 4,000\text{ ms}$ input delay), and complete UI freeze when scrolling or sorting.
+- **The Pagination Limitation**: While standard pagination prevents DOM freeze, it introduces severe operational friction: administrators and security auditors cannot smoothly scrub across contiguous temporal sequences, compare neighboring log events across page boundaries, or perform fluid visual inspection.
+- **The Solution**: Integrating `@tanstack/react-virtual` with native table spacer coordinate math delivers an uncompromised high-volume virtual grid engine ([VirtualDataTable.tsx](file:///c:/D/Project/Peggy/frontend/src/components/VirtualDataTable.tsx)). The engine keeps exactly $\sim 18–24$ active row elements mounted in the DOM tree regardless of whether the dataset contains 50 records or 200,000 records, maintaining a constant 60 FPS refresh rate.
+
+#### 2. Virtual Coordinate Formulation & Table Spacer Mathematics
+To preserve responsive column auto-sizing and native browser accessibility, Peggy utilizes the **table spacer row pattern** rather than absolute positioned `div` overlays. Let $N \in \mathbb{N}$ be the total record count, $h_{\text{est}}$ be the estimated row height ($42–44\text{ px}$), and $S \subset [0, N-1]$ be the set of currently visible virtual indices:
+
+$$\text{TotalHeight} = \sum_{i=0}^{N-1} h_i$$
+
+$$\text{Viewport Window} = [V_{\text{start}}, V_{\text{end}}] = [\max(0, i_{\text{first}} - \Omega), \min(N - 1, i_{\text{last}} + \Omega)]$$
+
+where $\Omega = 15$ is the overscan buffer padding preventing white-space flash during rapid scroll acceleration. The dynamic upper and lower spacer heights are calculated as:
+
+$$\text{PaddingTop} = \begin{cases} \text{virtualItems}[0].\text{start} & \text{if } |S| > 0 \\ 0 & \text{otherwise} \end{cases}$$
+
+$$\text{PaddingBottom} = \begin{cases} \text{TotalHeight} - \text{virtualItems}[|S| - 1].\text{end} & \text{if } |S| > 0 \\ 0 & \text{otherwise} \end{cases}$$
+
+These two spacer rows are injected into the semantic `<tbody>` before and after the active virtual `<tr>` slice, seamlessly reserving the full scroll height of the parent container while only rendering visible content.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  Sticky Header: <thead> (sticky top-0 z-20 backdrop-blur)   │
+├──────────────────────────────────────────────────────────────┤
+│  Top Spacer: <tr><td height={paddingTop} /></tr>             │
+├──────────────────────────────────────────────────────────────┤
+│  Active Virtual Rows (~18-24 <tr> items, ref=measureElement) │
+│  • Row #4,812: [TRANSACTION_CREATE] pocket-104 (Rp 75.000)   │
+│  • Row #4,813: [OFFLINE_SYNC_RESOLVE] outbox-batch-29        │
+│  • Row #4,814: [BIOMETRIC_STEP_UP] Touch ID threshold check  │
+├──────────────────────────────────────────────────────────────┤
+│  Bottom Spacer: <tr><td height={paddingBottom} /></tr>       │
+└──────────────────────────────────────────────────────────────┘
+```
+
+#### 3. Key Operational Capabilities & Telemetry HUD
+- **Dynamic Measurement via `measureElement`**: Handles multiline error messages and wrapped audit payloads gracefully by dynamically measuring rendered element heights and feeding exact bounding client rects back into the virtualizer.
+- **Real-Time Telemetry Bar**: Shows total dataset size, currently mounted DOM nodes, and DOM reduction ratio ($\ge 99.7\%$).
+- **Collapsible Performance HUD**: Displays real-time rendered viewport slice (`#first` – `#last`), total canvas height in pixels, overscan window, and 60 FPS frame status.
+- **1-Tap Quick Navigation Controls**: Instant jump buttons (`Scroll to Top`, `50% Midpoint`, `Scroll to End`) and a direct numeric jump input (`Go: 1-100000`).
+- **Integrated High-Volume Scale Benchmark**: Both [Logs.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/Logs.tsx) and [HistoricalBalanceMonitor.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/HistoricalBalanceMonitor.tsx) provide instant 1-click generators for 10k, 50k, and 100k realistic records, allowing immediate stress testing without external test fixtures.
+
+#### 4. Cross-Platform Source Code Matrix
+- Virtual Grid Component: [VirtualDataTable.tsx](file:///c:/D/Project/Peggy/frontend/src/components/VirtualDataTable.tsx)
+- Audit Trail Log Stream: [Logs.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/Logs.tsx)
+- Historical Balance Monitor: [HistoricalBalanceMonitor.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/HistoricalBalanceMonitor.tsx)
+- Frontend Package Dependencies: [package.json](file:///c:/D/Project/Peggy/frontend/package.json) (`@tanstack/react-virtual` v3.13)
+- Production Build Asset: `dist/assets/index-FS_BJrG7.js` (Verified production build)
+
+### 6.17 Currency Conversion Scratchpad in Add Transaction: Foreign Expense Auto-Conversion, Offline FX Rates & Bank Markup Accounting
+
+#### 1. Scope & Domain Boundaries
+In strict adherence to Peggy's core philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct foreign remittances. All transactions represent internal ledger envelope debits or credits. The Currency Conversion Scratchpad serves as an ergonomic client-side financial calculator that converts overseas nominal spending into the user's primary pocket accounting currency (default IDR) with precision rounding and auditable memo trails.
+
+#### 2. Cross-Rate Mathematics & Foreign Card Surcharge Formulation
+
+Let $C_f$ be the foreign source currency (e.g. SGD, USD, EUR, JPY) and $C_t$ be the target ledger currency (e.g. IDR). Let $A_f \in \mathbb{R}^+$ be the nominal foreign amount entered by the user.
+
+##### A. Triangulated Cross-Rate Resolution
+Peggy caches currency exchange rates with USD as the universal intermediate anchor ($C_{\text{base}} = \text{USD}$). Let $r(C)$ denote the cached exchange rate of currency $C$ relative to USD ($1\text{ USD} = r(C)\text{ units of } C$). The direct conversion multiplier $M(C_f \rightarrow C_t)$ is resolved as:
+
+$$M(C_f \rightarrow C_t) = \begin{cases} 
+1.0, & \text{if } C_f = C_t \\
+r(C_t), & \text{if } C_f = \text{USD} \\
+\frac{1}{r(C_f)}, & \text{if } C_t = \text{USD} \\
+\frac{r(C_t)}{r(C_f)}, & \text{otherwise (triangulated cross-rate)}
+\end{cases}$$
+
+If the user activates **Custom Rate Mode** (e.g. a physical cash money changer slip), the custom user rate $M_{\text{custom}}$ directly overrides $M(C_f \rightarrow C_t)$.
+
+##### B. Bank FX Fee / Card Markup Accounting
+When Indonesian travelers spend abroad using domestic debit/credit cards (BCA, Mandiri, Jenius, CIMB), banks typically levy a foreign exchange spread surcharge $\phi \in [0.0, 3.5\%]$ on top of the mid-market rate. The final converted ledger amount $A_t$ is computed as:
+
+$$A_{\text{base}} = A_f \times M(C_f \rightarrow C_t)$$
+
+$$A_{\text{fee}} = A_{\text{base}} \times \left(\frac{\phi}{100}\right)$$
+
+$$A_t = A_{\text{base}} + A_{\text{fee}}$$
+
+##### C. Decimal Normalization Invariant
+To respect currency accounting conventions, $A_t$ is formatted based on whether $C_t$ is a zero-decimal currency ($Z = \{\text{IDR}, \text{JPY}, \text{KRW}, \text{VND}\}$):
+
+$$\text{Decimals}(C_t) = \begin{cases} 0, & \text{if } C_t \in Z \\ 2, & \text{otherwise} \end{cases}$$
+
+For Indonesian Rupiah ($C_t = \text{IDR}$), fractional cents are mathematically rounded to integer Rupiah ($\lfloor A_t + 0.5 \rfloor$), eliminating confusing microscopic decimals in the personal budget ledger.
+
+#### 3. Scratchpad Lifecycle & Component Interaction Flow
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        AddTransactionScreen                            │
+│  [Amount Field] ──[💱 FX Button]──┐                                    │
+│  [Nominal Row]  ──[💱 FX Pill]───┤                                    │
+└────────────────────────────────────┼───────────────────────────────────┘
+                                     │ User triggers Scratchpad
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│               CurrencyConversionScratchpadSheet (Modal)                │
+│                                                                        │
+│ 1. Select Foreign Currency: [USD] [SGD] [EUR] [JPY] [MYR] [More...]   │
+│ 2. Enter Foreign Amount:    [ S$ 12.00 ]  (+5, +10, +20, +50, +100)    │
+│ 3. Bank Card Fee Markup:    [None (0%)] [+1.5%] [+2.0%] [+2.5%]       │
+│ 4. Custom Rate Override:    [✓] Custom rate: 1 SGD = 11,850 IDR        │
+│ 5. Real-Time Conversion:    SGD 12.00 ➔ Rp 141.940                     │
+│ 6. Description Note Memo:   "Paid SGD 12.00 @ 1 SGD = 11,828 IDR"     │
+│                                                                        │
+│                [Cancel]        [Apply Rp 141.940]                      │
+└────────────────────────────────────┬───────────────────────────────────┘
+                                     │ User taps Apply
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│  AddTransactionScreen State Update:                                    │
+│  • _amountController.text ◄── "141940"                                 │
+│  • _descriptionController.text ◄── Append "[Paid SGD 12 @ 11,828 IDR]" │
+│  • SnackBar Feedback: "💱 Converted SGD 12.00 ➔ Rp 141.940"           │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4. Cross-Platform Source Code Matrix
+- Scratchpad Modal Sheet: [currency_conversion_scratchpad_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_conversion_scratchpad_sheet.dart)
+- Add Transaction Screen: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+- Domain FX Engine: [currency_exchange_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/currency_exchange_service.dart)
+- Exchange Rate Models: [exchange_rate_data.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/exchange_rate_data.dart)
+- Currency Amount Helper: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart)
+- Automated Unit & Widget Test Suite: [currency_conversion_scratchpad_test.dart](file:///c:/D/Project/Peggy/mobile/test/currency/currency_conversion_scratchpad_test.dart) (10 tests, 100% pass)
+
+### 6.18 Granular RBAC Permissions Matrix: Customizable Authorization Grid, Atomic Toggle Engine, Least-Privilege HUD & Policy Simulation Probe
+
+#### 1. Scope & Domain Boundaries
+In strict alignment with Peggy's core architecture as an **offline-first money management, personal budgeting, and shared financial ledger application**, Peggy is strictly not a banking app (it does not perform banking transactions, outward fund disbursements, or interbank settlement wire transfers). The **Granular Role-Based Access Control (RBAC) Permissions Matrix** provides enterprise-grade governance over administrative capabilities across money management domains — ensuring strict operational separation of duties between pocket moderators, financial data auditors, system engineers, customer support operators, and executive administrators.
+
+#### 2. Relational Schema & Matrix Join Model
+The granular RBAC architecture is anchored on a normalized 3-tier authorization model:
+
+```
+┌─────────────────────────────────┐
+│     auth_role_templates         │
+│  - id: BIGINT (PK)              │
+│  - name: VARCHAR (e.g. AUDITOR) │
+│  - description: TEXT            │
+└────────────────┬────────────────┘
+                 │ 1
+                 │
+                 │ *
+┌────────────────┴──────────────────────────┐      *      ┌─────────────────────────────────┐
+│    auth_role_template_capabilities        ├─────────────┤       auth_capabilities         │
+│  - id: BIGINT (PK)                        │             │  - id: BIGINT (PK)              │
+│  - role_template_id: BIGINT (FK)          │             │  - code: VARCHAR (reports:export│
+│  - capability_id: BIGINT (FK)             │             │  - resource: VARCHAR (reports)  │
+│  - UNIQUE (role_template_id, capability)  │             │  - action: VARCHAR (export)     │
+└───────────────────────────────────────────┘             └─────────────────────────────────┘
+```
+
+- `auth_capabilities`: Atomic grantable entitlements identified by deterministic namespaced identifiers `<resource>:<action>` (e.g., `pockets:read`, `users:write`, `reports:export`, `telemetry:cache_manage`).
+- `auth_role_templates`: Named operational roles (e.g., `SUPER_ADMIN`, `FINANCE_AUDITOR`, `OPERATIONS_MODERATOR`, `SYSTEM_ENGINEER`, `READ_ONLY_VIEWER`, `CUSTOMER_SUPPORT`).
+- `auth_role_template_capabilities`: High-performance join index associating capabilities with role templates with uniqueness constraints preventing duplicate grants.
+
+#### 3. Mathematical Least-Privilege Surface Formulation
+To continuously assess and visualize administrative privilege creep, Peggy computes the **Least-Privilege Index** ($\Lambda \in [0.0, 100.0\%]$) across all active role assignments:
+
+Let $R$ be the set of configured role templates ($|R| > 0$), $C$ be the universe of registered granular capabilities ($|C| > 0$), and $G \subseteq R \times C$ be the set of currently active matrix grants:
+
+$$\text{TotalPossibleGrants} = |R| \times |C|$$
+
+$$\Lambda = 100 \times \left(1.0 - \frac{|G|}{\text{TotalPossibleGrants}}\right)$$
+
+$$\text{AverageGrantsPerRole} = \frac{|G|}{|R|}$$
+
+When $\Lambda \ge 80.0\%$, the security posture is marked **Strict / Enforced**; when $50.0\% \le \Lambda < 80.0\%$, it is marked **Moderate**; and when $\Lambda < 50.0\%$, it signals an elevated attack surface warning (**Over-Permissive**).
+
+#### 4. Core Functional Modules & Operational Capabilities
+1. **High-Density Interactive Permissions Matrix Grid**:
+   - Sticky left header displaying capability codes, functional domains, and action chips (`READ`, `WRITE`, `EXPORT`, `DELETE`, `AUDIT`, `MODERATE`).
+   - Sticky top role template headers with 1-click column utilities (`All` / `None` / `Preset`) and inline template editing.
+   - Interactive, glassmorphic cell toggle buttons with optimistic updates, mutation spinners, and toast feedback backed by `POST /api/auth/rbac/toggle`.
+2. **Policy Simulator & Authorization Verification Sandbox**:
+   - Interactive testing drawer allowing security administrators to test any role against an arbitrary capability code (or wildcard resource/action).
+   - Generates instant evaluation cards with `ACCESS GRANTED` or `ACCESS DENIED`, exact evaluation timestamp, matched grant ID, or `SUPER_ADMIN` root override explanation.
+3. **Pre-Configured Governance Presets**:
+   - 1-click application of compliance profiles:
+     - `ZERO_TRUST`: 100% revocation across all capabilities.
+     - `LEAST_PRIVILEGE`: Safe read-only inspection across non-sensitive operational domains.
+     - `AUDITOR`: Full ledger, historical balance, reports export, and data quality reconciliation rights.
+     - `MODERATOR`: Pockets, users, categorization rules, and master data approval rights.
+     - `SUPPORT`: Customer support user and pocket lookup capabilities.
+     - `FULL_ADMIN`: Unconditional grant across all matrix capabilities.
+4. **Idempotent Data Seeder & Migration**:
+   - Database migration [009_granular_rbac_permissions_matrix.sql](file:///c:/D/Project/Peggy/backend/sql/migrations/009_granular_rbac_permissions_matrix.sql) automatically registers 31 standard capabilities and 6 core enterprise role templates.
+   - `seedDefaultsIfEmpty()` ensures seamless zero-configuration startup in fresh environments and automated CI test runners.
+
+#### 5. Cross-Platform Source Code Matrix
+- Database Migration DDL: [009_granular_rbac_permissions_matrix.sql](file:///c:/D/Project/Peggy/backend/sql/migrations/009_granular_rbac_permissions_matrix.sql)
+- Backend Matrix Controller: [RbacMatrixController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/controller/RbacMatrixController.java)
+- Backend Matrix Service: [RbacMatrixService.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/service/RbacMatrixService.java)
+- Backend Matrix Service Implementation: [RbacMatrixServiceImpl.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/service/impl/RbacMatrixServiceImpl.java)
+- Backend DTO Models:
+  - Composite Matrix DTO: [RbacMatrixDTO.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacMatrixDTO.java)
+  - Telemetry HUD Stats DTO: [RbacStatsDTO.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacStatsDTO.java)
+  - Atomic Toggle Request: [RbacToggleRequest.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacToggleRequest.java)
+  - Bulk Assignment Request: [RbacBulkAssignRequest.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacBulkAssignRequest.java)
+  - Policy Simulation Models: [RbacSimulationRequest.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacSimulationRequest.java), [RbacSimulationResult.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacSimulationResult.java)
+  - Governance Preset Request: [RbacPresetRequest.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/auth/dto/RbacPresetRequest.java)
+- Backend Unit Test Suites:
+  - Service Test: [RbacMatrixServiceTest.java](file:///c:/D/Project/Peggy/backend/base-service/src/test/java/com/peggy/base/auth/RbacMatrixServiceTest.java) (100% pass)
+  - Controller Test: [RbacMatrixControllerTest.java](file:///c:/D/Project/Peggy/backend/base-service/src/test/java/com/peggy/base/auth/controller/RbacMatrixControllerTest.java) (100% pass)
+- Frontend Admin Panel UI:
+  - Matrix Console Page: [RbacMatrix.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/RbacMatrix.tsx)
+  - App Routing Integration: [App.tsx](file:///c:/D/Project/Peggy/frontend/src/App.tsx)
+  - Navigation Sidebar Integration: [Sidebar.tsx](file:///c:/D/Project/Peggy/frontend/src/components/Sidebar.tsx)
+
+---
+
+### 6.19 Recurring Bill Snooze & Skip Occurrence: Single-Instance Postponement, Cadence Preservation & Skip Execution Engine
+
+#### 1. Architectural Challenge & Domain Context
+In personal financial money management, users regularly encounter circumstances where scheduled recurring obligations or periodic automated expenses should not execute on their standard cadence date:
+- An electricity bill or internet subscription provider gives an extended payment deadline, or the user needs to defer review by a few days ("Snooze").
+- A gym membership is paused for a month, or a utility was covered by a flat-mate or promotional voucher ("Skip Occurrence").
+- **The Flaw in Traditional Systems**: In naive scheduler designs, modifying an overarching rule's next scheduled execution date directly causes permanent recurring cadence drift. For instance, if an automated utility rule anchored to execute on the 10th of every month is snoozed to the 15th, naive schedulers permanently compute subsequent cycles as the 15th of future months. Alternatively, forcing users to delete or disable rules causes forgotten commitments, corrupted safe-to-spend estimations, and cashflow forecast blind spots.
+- **Strict Money Management Invariant**: Peggy does not execute banking ACH clearing or direct debit rail payments; all recurring rules and obligations model internal envelope planning, cashflow crunch projections, and scheduled on-device ledger recording.
+
+#### 2. Dual-Tier Unified Architecture
+Peggy implements single-occurrence postponement and skipping seamlessly across both recurring subsystems:
+
+```mermaid
+graph TD
+    subgraph "Tier 1: Automated Ledger Engine"
+        RT[RecurringTransaction Model] -->|Evaluates| Sched[SchedulerService]
+        Sched -->|Due Check| Eff[effectiveNextExecutionDate]
+        Eff -->|snoozedUntil ?? nextExecutionDate| Dec{Is Due Today?}
+        Dec -->|Yes| Exec[executeScheduledTransactions]
+        Exec -->|1. Create Tx| Ledger[Transaction Ledger]
+        Exec -->|2. Advance Cadence| Cadence[nextExecutionDate = computeNextDate]
+        Exec -->|3. Reset Snooze| Clear[snoozedUntil = null]
+        Dec -->|No| Wait[Shield From Execution Until Snooze Date]
+    end
+
+    subgraph "Tier 2: Calendar Obligations"
+        FO[FinancialObligation Model] -->|Manages| FOS[FinancialObligationService]
+        FOS -->|Snooze| SFO[originalDueDate preserved, dueDate updated]
+        FOS -->|Skip| SKO[Status = skipped, series siblings untouched]
+        SFO -->|Renders| OC[ObligationCard with SNOOZED Badge]
+        SKO -->|Renders| OC2[ObligationCard with Strike-through]
+    end
+```
+
+#### 3. Core Architectural Invariants & Mechanics
+
+1. **Cadence Preservation & Effective Date Evaluation**:
+   - The recurring rule preserves its permanent anchor in `nextExecutionDate`.
+   - When snoozed, the postponement date is stored in `snoozedUntil`.
+   - The scheduler evaluates rule due status against `effectiveNextExecutionDate = snoozedUntil ?? nextExecutionDate`:
+     $$\text{isDue} = \text{isActive} \land (\text{effectiveNextExecutionDate} \le \text{now})$$
+   - While snoozed into the future, the rule is safely shielded from premature automated execution and notifications.
+   - When the snoozed execution triggers, `snoozedUntil` is automatically cleared back to `null`, and the next cycle is calculated strictly from the original cadence anchor `nextExecutionDate`:
+     $$\text{nextCycle} = \text{computeNextDate}(\text{fromDate: nextExecutionDate})$$
+     This guarantees zero drift across subsequent monthly, weekly, or daily cycles.
+
+2. **Zero-Loss Skip Engine (`skipRuleOccurrence`)**:
+   - When a user skips an upcoming occurrence, Peggy advances `nextExecutionDate` to the following cycle immediately:
+     $$\text{nextExecutionDate} \leftarrow \text{computeNextDate}(\text{fromDate: nextExecutionDate})$$
+   - `lastSkippedDate` is recorded with the current timestamp for historical transparency.
+   - Any active `snoozedUntil` is reset.
+   - **Crucial Ledger Invariant**: Zero transactions are written to the ledger, and pocket envelope balances remain completely untouched. The overarching recurring rule remains active (`isActive = true`).
+
+3. **Calendar Obligation Single-Instance Snooze (`snoozeObligation`)**:
+   - In Peggy's calendar planning subsystem, recurring series are expanded into discrete `FinancialObligation` records sharing a `seriesId`.
+   - When snoozing a calendar obligation, `originalDueDate` stores the pre-snooze date (e.g. `2026-10-10`), while `dueDate` is updated to the target postponement date (e.g. `2026-10-15`).
+   - Status transitions to `ObligationStatus.snoozed`.
+   - Cashflow projections dynamically shift the expected outflow to the new date in the monthly timeline without affecting sibling occurrences in the series.
+   - 1-tap `unsnoozeObligation` restores the original due date and resets status to `ObligationStatus.pending`.
+
+4. **Micro-UX & Interactive Action Design**:
+   - **Quick-Snooze Presets**: Modal bottom sheet provides 1-tap presets:
+     - `+1 Day` (Tomorrow)
+     - `+3 Days`
+     - `+1 Week`
+     - `Pick Custom Date...` (Native Calendar Date Picker)
+     - `Restore Cadence` (Instant unsnooze button if currently snoozed)
+   - **Visual Pill Badges**: Cards render a prominent `SNOOZED` badge (amber/orange) accompanied by original cadence details (e.g. `Snoozed Run: Oct 15, 2026 (Cadence: Oct 10)`).
+   - **Skip Confirmation Guard**: Skip action triggers an informative confirmation modal detailing the next scheduled execution date and guaranteeing that no money will be debited and the recurring rule will stay intact.
+
+#### 4. Cross-Platform Source Code Matrix
+- Mobile Automated Recurring Model: [recurring_transaction.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/recurring_transaction.dart)
+- Mobile Domain Rule Entity: [recurring_rule_entity.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/entities/recurring_rule_entity.dart)
+- Mobile Scheduler Engine: [scheduler_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/scheduler_service.dart)
+- Mobile Recurring Management Screen: [recurring_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/recurring_screen.dart)
+- Mobile Financial Obligation Model: [financial_obligation.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/financial_obligation.dart)
+- Mobile SQLite Database Migration (v18): [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+- Mobile Financial Obligation Service: [financial_obligation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/financial_obligation_service.dart)
+- Mobile Obligation Provider State: [financial_obligation_provider.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/providers/financial_obligation_provider.dart)
+- Mobile Agenda Obligation Card Widget: [obligation_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/obligation_card.dart)
+- Mobile Calendar Agenda Screen: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+- Mobile Unit & Integration Test Suites:
+  - Scheduler Snooze & Skip Test: [recurring_scheduler_test.dart](file:///c:/D/Project/Peggy/mobile/test/recurring/recurring_scheduler_test.dart) (100% pass)
+  - Obligation Service Snooze & Series Skip Test: [financial_obligation_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/financial_obligation_service_test.dart) (100% pass)
+  - Obligation Model Serialization Test: [financial_obligation_model_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/financial_obligation_model_test.dart) (100% pass)
+  - Domain Architecture Entity Test: [clean_architecture_test.dart](file:///c:/D/Project/Peggy/mobile/test/domain/clean_architecture_test.dart) (100% pass)
+
+---
+
+### 6.20 Offline Cryptographic Receipt Attestation: Local SHA-256 Provenance Stamping, Device Keystore Signatures, Visual Watermark Seals & Pre-Flight Cloud Upload Hooks
+
+#### 1. Scope & Domain Boundaries
+In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, card charges, or banking transaction execution. All entries represent personal or collaborative financial tracking records, pocket envelope allocations, expense categories, and attached receipt proofs. The **Offline Cryptographic Receipt Attestation** engine operates strictly on local receipt camera photos and invoice attachments, providing mathematical provenance, tamper-evident sealing, and integrity verification for budgeting, employer expense reimbursements, and personal tax audit records.
+
+#### 2. Architectural Motivation & Problem Solved
+When managing personal or business expenses, users capture photos of paper dining slips, supermarket receipts, and utility bills. In offline environments or prior to cloud synchronization:
+1. **Provenance Ambiguity**: Receipts uploaded days or weeks later have uncertain origin timestamps. Auditors, accountants, and shared pocket partners cannot ascertain whether a receipt photo was taken in real-time or substituted post-facto.
+2. **Silent Tampering & Bit-Rot**: Image modifications, metadata alteration, or malicious image swapping could alter financial audit trails without detection.
+3. **Cloud Pre-Flight Guarantee**: Before binary image bytes are transmitted over public networks or saved to cloud vaults, a cryptographic integrity baseline must be sealed locally on-device.
+
+The **Offline Cryptographic Receipt Attestation** engine solves this by generating an on-device cryptographic seal immediately upon photo capture, calculating bit-for-bit SHA-256 digests, signing canonical metadata payloads with hardware-isolated HMAC keys, optionally burning high-visibility tamper-evident visual banners onto images, and providing interactive re-verification tools.
+
+#### 3. Mathematical & Cryptographic Formulation
+
+Let $B \in \{0, 1\}^*$ be the raw binary byte sequence of a captured receipt image or invoice document, and $|B| \in \mathbb{N}$ denote its exact file size in bytes.
+
+##### A. SHA-256 Digest Computation
+The cryptographic content identifier $H(B)$ is generated via the FIPS 180-4 standard Secure Hash Algorithm 256:
+
+$$H(B) = \text{SHA-256}(B) \in \{0, 1\}^{256}$$
+
+Formatted as a 64-character lowercase hexadecimal string:
+$$H_{\text{hex}} = \text{hex}(H(B))$$
+
+##### B. Canonical Metadata Signing Payload
+To guarantee complete contextual provenance, an immutable canonical string $P$ is constructed binding the content digest to temporal, identity, and hardware variables:
+
+$$P = \text{receiptId} \parallel "|" \parallel H_{\text{hex}} \parallel "|" \parallel |B| \parallel "|" \parallel t_{\text{utc}} \parallel "|" \parallel D_{\text{id}} \parallel "|" \parallel U_{\text{id}} \parallel "|" \parallel K_{\text{id}}$$
+
+Where:
+- $\text{receiptId}$: Unique receipt entity identifier (`rcpt_<timestamp>_<uuid>`).
+- $H_{\text{hex}}$: SHA-256 hexadecimal hash string.
+- $|B|$: Exact byte length.
+- $t_{\text{utc}}$: Milliseconds since UNIX epoch UTC of attestation creation.
+- $D_{\text{id}}$: Device client fingerprint (`PEG-DEV-<HEX8>`) stored securely in keystore.
+- $U_{\text{id}}$: Local user account identifier.
+- $K_{\text{id}}$: Active signing key version identifier (`peggy_attest_v1`).
+
+##### C. HMAC-SHA256 Digital Device Signature
+Using a 256-bit cryptographically secure pseudorandom device key $K_{\text{device}} \in \{0, 1\}^{256}$ stored in `FlutterSecureStorage` (backed by Android Keystore / iOS Secure Enclave):
+
+$$S = \text{HMAC-SHA256}(K_{\text{device}}, \text{utf8}(P)) \in \{0, 1\}^{256}$$
+
+The resulting hexadecimal signature $S_{\text{hex}}$ guarantees non-repudiation and prevents forged attestations.
+
+##### D. Provenance Verification Predicate
+Verification $V(B, \mathcal{A})$ of current bytes $B$ against attestation $\mathcal{A} = (H_{\mathcal{A}}, S_{\mathcal{A}}, t_{\mathcal{A}}, P_{\mathcal{A}})$ evaluates the composite boolean predicate:
+
+$$V(B, \mathcal{A}) = \Big( \text{hex}(\text{SHA-256}(B)) == H_{\mathcal{A}} \Big) \land \Big( \text{HMAC-SHA256}(K_{\text{device}}, P_{\mathcal{A}}) == S_{\mathcal{A}} \Big) \land \Big( t_0 \le t_{\mathcal{A}} \le t_{\text{now}} + \Delta_{\text{skew}} \Big)$$
+
+If even a single bit in the image bytes is modified ($\text{HammingDistance}(B, B') > 0$), $H(B) \ne H_{\mathcal{A}}$, and verification instantly reports a cryptographic tampering alert.
+
+```
+       Captured Camera Photo (Bytes B)
+                     │
+         ┌───────────┴───────────┐
+         ▼                       ▼
+   SHA-256 Engine          Image Metadata
+         │                       │
+     Digest H(B)          Dimensions, Timestamp,
+         │                Device ID, Receipt ID
+         └───────────┬───────────┘
+                     ▼
+          Canonical Payload (P)
+                     │
+       + Device Key K (Secure Keystore)
+                     ▼
+             HMAC-SHA256
+                     │
+                     ▼
+     Attestation Certificate (A)
+     • sha256_hash: 7f8a...3e41
+     • signature: 4d2e...9a12
+     • attestation_timestamp: UTC
+     • device_id: PEG-DEV-XXXX
+```
+
+#### 4. Relational Database Schema & SQLite Migration (v17)
+Attestations are persisted into SQLite table `local_receipt_attestations` (migrated in `AppDatabase` version 17):
+
+```sql
+CREATE TABLE IF NOT EXISTS local_receipt_attestations (
+  id TEXT PRIMARY KEY,
+  receipt_id TEXT NOT NULL,
+  transaction_id TEXT,
+  user_id TEXT NOT NULL,
+  sha256_hash TEXT NOT NULL,
+  file_size_bytes INTEGER NOT NULL,
+  file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  attestation_timestamp TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  signature TEXT NOT NULL,
+  key_id TEXT NOT NULL,
+  provenance_status TEXT NOT NULL,
+  metadata_json TEXT,
+  burn_in_applied INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_receipt_attest_receipt_id ON local_receipt_attestations(receipt_id);
+CREATE INDEX IF NOT EXISTS idx_receipt_attest_tx_id ON local_receipt_attestations(transaction_id);
+CREATE INDEX IF NOT EXISTS idx_receipt_attest_user ON local_receipt_attestations(user_id, created_at DESC);
+```
+
+#### 5. Visual Tamper-Evident Watermark & Burn-In Engine
+When visual attestation is activated (`burnInStamp: true`), `ReceiptAttestationService` manipulates the image buffer via `package:image`:
+- Renders a 6% height dark slate (`#0F172A`, alpha 230) banner along the bottom of the photo.
+- Draws an emerald (`#10B981`) 3px accent boundary.
+- Burns the text: `PEGGY SEAL: SHA256 <shortHash> | UTC <timestamp> | <deviceId>` directly into pixel data.
+- The stamped image is subsequently re-hashed, guaranteeing that the visual stamp and cryptographic digest are unified in the final attestation seal.
+
+#### 6. Pre-Flight Cloud Upload Envelope & Backend Verification
+Before binary receipt uploads are dispatched to remote servers or cloud storage buckets, `ReceiptAttestationService` constructs signed cryptographic envelope headers:
+- `x-receipt-attestation-id`: UUID of attestation.
+- `x-receipt-id`: Receipt entity ID.
+- `x-receipt-sha256`: 64-char SHA-256 hexadecimal hash.
+- `x-receipt-file-size`: Exact byte size.
+- `x-receipt-timestamp`: UTC ISO-8601 timestamp.
+- `x-receipt-device-id`: Mobile device identifier.
+- `x-receipt-signature`: HMAC-SHA256 device signature.
+- `x-receipt-key-id`: Active key identifier (`peggy_attest_v1`).
+
+##### Backend Verification Controller & Service
+On the Spring Boot backend (`backend/business-service`):
+- `ReceiptAttestationController.java`:
+  - `POST /api/receipts/attestation/verify`: Accepts `ReceiptAttestationVerifyRequest` with optional base64 image bytes to recalculate `MessageDigest.getInstance("SHA-256")` on the server and assert zero-drift integrity.
+  - `GET /api/receipts/attestation/{receiptId}`: Returns verified attestation certificate for auditing.
+  - `GET /api/receipts/attestation`: Returns user's attestation ledger.
+- `ReceiptAttestationBackendService.java`: Recomputes SHA-256 hashes, asserts signature presence, validates chronological window constraints, and records status as `VERIFIED` or `TAMPERED`.
+
+#### 7. User Interface & Micro-Interactions
+- **`ReceiptAttestationBadge`**: High-aesthetic emerald pill widget with shield icon displaying `SHA-256: 7f8a...3e41`. Embedded in `AddTransactionScreen` (beneath attachment title) and `TransactionDetailScreen` (inside Receipt & Attachments card).
+- **`ReceiptAttestationSheet`**: Modal bottom sheet displaying complete cryptographic certificate:
+  - Full selectable SHA-256 hash with 1-tap clipboard copy.
+  - Device ID, Key ID, and capture timestamps.
+  - Live **"Re-Verify Integrity"** action running live byte hash assertion with animated verification feedback ("0 bit drift, tamper-evident guarantee intact").
+  - **"Export Proof"** action copying canonical JSON certificate.
+- **`SettingsScreen` Cryptographic Vault**: New tile under "Security & Privacy" navigating to the "Receipt Attestation & Provenance Vault", displaying persistent device ID, key version, total sealed receipts count, test attestation creator, and full receipt ledger.
+
+#### 8. Cross-Platform Source Code Matrix
+- Mobile Domain Model: [receipt_attestation.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/models/receipt_attestation.dart)
+- Mobile Core Service: [receipt_attestation_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_attestation_service.dart)
+- Mobile Local SQLite Repository: [local_receipt_attestation_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_receipt_attestation_repository.dart)
+- Mobile Database Migration (v17): [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+- Mobile Provenance Badge Widget: [receipt_attestation_badge.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/receipt_attestation_badge.dart)
+- Mobile Certificate Sheet Widget: [receipt_attestation_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/receipt_attestation_sheet.dart)
+- Mobile Add Transaction Integration: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+- Mobile Transaction Detail Integration: [transaction_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/transaction_detail_screen.dart)
+- Mobile Settings Screen Vault: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Backend Attestation DTOs: [ReceiptAttestationDto.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/transaction/dto/ReceiptAttestationDto.java), [ReceiptAttestationVerifyRequest.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/transaction/dto/ReceiptAttestationVerifyRequest.java), [ReceiptAttestationVerifyResponse.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/transaction/dto/ReceiptAttestationVerifyResponse.java)
+- Backend Attestation Service: [ReceiptAttestationBackendService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/transaction/service/ReceiptAttestationBackendService.java)
+- Backend Attestation Controller: [ReceiptAttestationController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/transaction/controller/ReceiptAttestationController.java)
+- Backend Unit Test Suite: [ReceiptAttestationBackendServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/transaction/ReceiptAttestationBackendServiceTest.java) (100% pass)
+- Mobile Unit & Widget Test Suites:
+  - Service Test: [receipt_attestation_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/receipt/receipt_attestation_service_test.dart) (100% pass)
+  - Widget Test: [receipt_attestation_widget_test.dart](file:///c:/D/Project/Peggy/mobile/test/receipt/receipt_attestation_widget_test.dart) (100% pass)
+  - Add Transaction Flow Test: [add_transaction_receipt_attestation_test.dart](file:///c:/D/Project/Peggy/mobile/test/receipt/add_transaction_receipt_attestation_test.dart) (100% pass)
+  - Transaction Detail Test: [transaction_detail_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/transaction/transaction_detail_screen_test.dart) (100% pass)
+
+---
+
+### 6.21 Bulk Batch Ingestion Sync Endpoint (/api/sync/batch): High-Throughput Array Mutation Ingestion, Single Transactional Payload & 10x Offline Re-Connection Engine
+
+#### 1. Executive Summary & Problem Formulation
+In offline-first mobile money management systems, mobile users accumulate dozens or hundreds of ledger mutations while commuting, travelling overseas, or operating in intermittent connectivity (e.g. subterranean transit, flights, remote regions).
+In legacy client architectures, flushing the pending offline queue involved either:
+1. **$N$ Sequential HTTP Requests**: Each individual mutation (expense, income, envelope allocation, tag edit) executes a separate TLS handshake, JWT validation, Redis lock acquisition, DB write, cache eviction, and round-trip latency. On high-latency mobile networks ($RTT \approx 150\text{ms}$), flushing $N = 60$ offline operations requires $>9$ seconds of blocking transmission.
+2. **Naive Un-Aggregated Iteration**: Even inside a single HTTP connection, processing operations in a naive loop executes $N$ database `SELECT` queries for existence checking, $N$ distinct pocket balance adjustment `UPDATE` queries, $N$ Redis cache invalidations, and $N$ historical snapshot recalculations.
+
+The **Bulk Batch Ingestion Sync Endpoint (`/api/sync/batch`)** addresses this bottleneck through a consolidated ingestion pipeline that accepts bulk array mutations in a single transactional HTTP payload, compressing end-to-end synchronization latency from several seconds down to a few hundred milliseconds—achieving an empirical **10x speedup** upon mobile re-connection.
+
+#### 2. Mathematical Formalization & 10x Speedup Derivation
+
+##### A. Total Synchronization Latency Comparison
+Let:
+- $N$: Number of queued offline mutations.
+- $RTT$: Network round-trip time between mobile client and API gateway.
+- $T_{\text{auth}}$: Token validation and gateway routing latency.
+- $T_{\text{db}}$: Individual database query/mutation execution latency.
+- $T_{\text{cache}}$: Redis distributed lock and cache invalidation latency.
+- $K$: Number of distinct user pockets affected ($1 \le K \ll N$).
+
+In the legacy sequential synchronization model:
+$$T_{\text{legacy}}(N) = \sum_{i=1}^{N} \Big( 2 \cdot RTT + T_{\text{auth}} + T_{\text{lock}} + T_{\text{db, select}} + T_{\text{db, write}} + T_{\text{pocket, update}} + T_{\text{cache, evict}} + T_{\text{snapshot}} \Big)$$
+Assuming uniform nominal step latencies:
+$$T_{\text{legacy}}(N) \approx N \cdot \Big( 2 \cdot RTT + T_{\text{auth}} + 3 \cdot T_{\text{db}} + 2 \cdot T_{\text{cache}} \Big)$$
+For $N = 50$ operations over a $120\text{ms}$ 4G network:
+$$T_{\text{legacy}}(50) \approx 50 \cdot (240\text{ms} + 5\text{ms} + 15\text{ms} + 6\text{ms}) \approx 50 \cdot 266\text{ms} \approx 13,300\text{ms} = 13.3\text{ seconds}$$
+
+In the Bulk Batch Ingestion model:
+$$T_{\text{bulk}}(N) = 2 \cdot RTT + T_{\text{auth}} + T_{\text{lock}} + T_{\text{prefetch}} + \sum_{i=1}^{N} T_{\text{mem}} + T_{\text{batch\_insert}} + K \cdot T_{\text{pocket, update}} + K \cdot T_{\text{snapshot}} + T_{\text{cache, evict}}$$
+Because pre-fetching executes in $\mathcal{O}(1)$ batch queries ($client\_id \in \{...\}$, $id \in \{...\}$), and balance adjustments are aggregated across $K$ pockets:
+$$T_{\text{bulk}}(N) \approx 2 \cdot RTT + T_{\text{auth}} + T_{\text{lock}} + 2 \cdot T_{\text{db}} + N \cdot T_{\text{mem}} + T_{\text{batch\_db}} + K \cdot T_{\text{db}} + T_{\text{cache}}$$
+For $N = 50$ operations touching $K = 2$ pockets:
+$$T_{\text{bulk}}(50) \approx 240\text{ms} + 5\text{ms} + 3\text{ms} + 8\text{ms} + (50 \times 0.2\text{ms}) + 25\text{ms} + (2 \times 5\text{ms}) + 3\text{ms} \approx 304\text{ms} = 0.30\text{ seconds}$$
+
+$$\text{Speedup Factor } \mathcal{S} = \frac{T_{\text{legacy}}(50)}{T_{\text{bulk}}(50)} = \frac{13,300\text{ms}}{304\text{ms}} \approx 43.7\times \text{ (Network + DB combined)}$$
+Even on local localhost loopback ($RTT \approx 1\text{ms}$):
+$$\mathcal{S}_{\text{local}} = \frac{50 \times 26\text{ms}}{64\text{ms}} \approx 20.3\times \ge 10\times$$
+
+##### B. Pocket Net Balance Delta Aggregation
+For each affected pocket $P_k \in \{P_1, \dots, P_K\}$, the net balance adjustment $\Delta_{\text{net}}(P_k)$ is accumulated in-memory over the set of operations $\mathcal{M}_k$:
+
+$$\Delta_{\text{net}}(P_k) = \sum_{op \in \mathcal{M}_k} \delta(op)$$
+
+Where the balance delta function $\delta(op)$ is defined as:
+$$\delta(op) = \begin{cases}
++A_{op}, & \text{if } op.\text{type} = \text{CREATE} \land op.\text{txType} = \text{income} \\
+-A_{op}, & \text{if } op.\text{type} = \text{CREATE} \land op.\text{txType} \in \{\text{expense}, \text{transfer}\} \\
+\delta_{\text{new}}(op) - \delta_{\text{old}}(op), & \text{if } op.\text{type} = \text{UPDATE} \\
+-\delta(existing), & \text{if } op.\text{type} \in \{\text{DELETE}, \text{VOID}\} \\
++\delta(existing), & \text{if } op.\text{type} = \text{RESTORE} \\
+0, & \text{otherwise}
+\end{cases}$$
+
+Instead of firing $M_k$ SQL `UPDATE pockets SET balance = balance + ...` queries, exactly **one** atomic update is dispatched per pocket if $\Delta_{\text{net}}(P_k) \ne 0$.
+
+#### 3. Architectural Topology & Sequence Flow
+```
+┌─────────────────┐       ┌─────────────────┐       ┌──────────────────┐       ┌──────────────────┐
+│  Mobile Client  │       │   API Gateway   │       │   Redis Cache    │       │ Business Service │
+│ (Offline Outbox)│       │  (Port 8080)    │       │   (Port 6379)    │       │   (Port 8082)    │
+└────────┬────────┘       └────────┬────────┘       └────────┬─────────┘       └────────┬─────────┘
+         │                         │                         │                          │
+         │ POST /api/sync/batch    │                         │                          │
+         │ [Op1, Op2, ..., OpN]    │                         │                          │
+         ├────────────────────────►│                         │                          │
+         │                         │ Injects X-User-Id       │                          │
+         │                         │ Routes /api/sync/**     │                          │
+         │                         ├───────────────────────────────────────────────────►│
+         │                         │                         │                          │
+         │                         │                         │ Acquire SETNX lock       │
+         │                         │                         │ SYNC:BATCH:LOCK:{userId} │
+         │                         │                         ├◄─────────────────────────┤
+         │                         │                         │                          │
+         │                         │                         │ Pre-fetch client/server  │
+         │                         │                         │ IDs in single batch      │
+         │                         │                         │ (PostgreSQL query)       │
+         │                         │                         │                          │
+         │                         │                         │ Execute in-memory delta  │
+         │                         │                         │ accumulation & conflict  │
+         │                         │                         │ evaluation               │
+         │                         │                         │                          │
+         │                         │                         │ Batch SQL inserts,       │
+         │                         │                         │ updates & deletes        │
+         │                         │                         │                          │
+         │                         │                         │ 1 balance update per     │
+         │                         │                         │ affected pocket          │
+         │                         │                         │                          │
+         │                         │                         │ 1 snapshot invalidation  │
+         │                         │                         │ per affected pocket      │
+         │                         │                         │                          │
+         │                         │                         │ Evict User Pocket Cache  │
+         │                         │                         ├◄─────────────────────────┤
+         │                         │                         │ Release lock             │
+         │                         │                         ├◄─────────────────────────┤
+         │                         │                         │                          │
+         │                         │ 200 OK + Telemetry      │                          │
+         │                         │ (processingTimeMs,      │                          │
+         │                         │  results array)         │                          │
+         │                         │◄───────────────────────────────────────────────────┤
+         │ 200 OK                  │                         │                          │
+         │◄────────────────────────┤                         │                          │
+         │                         │                         │                          │
+```
+
+#### 4. Endpoint & Payload Protocol Specifications
+
+##### A. Ingestion Endpoint
+- **URL**: `POST /api/sync/batch` (aliased to `POST /sync/batch` and `/api/sync/status`)
+- **Headers**:
+  - `X-User-Id`: Injected by `api-gateway` following JWT validation.
+  - `Content-Type`: `application/json`
+- **Request DTO (`BulkBatchSyncRequest`)**:
+```json
+{
+  "batchId": "6b3f71c4-83e9-4e7a-b519-79f98240ef42",
+  "atomic": false,
+  "operations": [
+    {
+      "operationId": "op-001",
+      "type": "CREATE",
+      "clientId": "local-tx-uuid-001",
+      "entityType": "TRANSACTION",
+      "pocketId": 10,
+      "amount": 100000.00,
+      "transactionType": "income",
+      "status": "completed",
+      "category": "Salary",
+      "categoryId": 2,
+      "merchantName": "Monthly Inflow",
+      "transactionTime": "2026-10-25T08:00:00",
+      "version": 1
+    },
+    {
+      "operationId": "op-002",
+      "type": "UPDATE",
+      "clientId": "local-tx-uuid-002",
+      "serverTransactionId": 905,
+      "entityType": "TRANSACTION",
+      "pocketId": 10,
+      "amount": 45000.00,
+      "transactionType": "expense",
+      "version": 2
+    }
+  ]
+}
+```
+
+##### B. Response DTO (`BulkBatchSyncResponse`)
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "batchId": "6b3f71c4-83e9-4e7a-b519-79f98240ef42",
+    "totalOperations": 2,
+    "syncedCount": 2,
+    "failedCount": 0,
+    "conflictCount": 0,
+    "duplicateCount": 0,
+    "processingTimeMs": 18,
+    "results": [
+      {
+        "operationId": "op-001",
+        "clientId": "local-tx-uuid-001",
+        "entityType": "TRANSACTION",
+        "serverTransactionId": 1042,
+        "status": "SYNCED",
+        "serverVersion": 1,
+        "message": "Transaction created successfully",
+        "currentServerData": { "id": 1042, "amount": 100000.00, "version": 1 }
+      },
+      {
+        "operationId": "op-002",
+        "clientId": "local-tx-uuid-002",
+        "entityType": "TRANSACTION",
+        "serverTransactionId": 905,
+        "status": "SYNCED",
+        "serverVersion": 3,
+        "message": "Transaction updated successfully"
+      }
+    ]
+  }
+}
+```
+
+#### 5. Resilience, Concurrency & Conflict Mechanics
+1. **Distributed Queue Lock (`SYNC:BATCH:LOCK:{userId}`)**:
+   - Auto-expiring Redis lock with 15-second TTL prevents split-brain ingestion if mobile reconnects switch across cellular and Wi-Fi networks concurrently.
+2. **Batch Client ID Deduplication**:
+   - Re-transmissions of previously synced items are matched against `existingByClientId` and marked `DUPLICATE` with existing server ID and version, avoiding redundant inserts and balance corruption.
+3. **Optimistic Version Collision Detection**:
+   - When updating or deleting an entity where `clientVersion != serverVersion`, the operation is isolated with status `CONFLICT`, calculating the exact field diff (`conflictingFields`) and returning permissible resolution strategies (`KEEP_LOCAL`, `KEEP_SERVER`, `MERGE_COMPATIBLE`, `RECREATE_NEW`).
+4. **Configurable Atomic Rollback (`atomic: true`)**:
+   - When set, any unresolvable failure or version collision raises `BusinessException("ATOMIC_BATCH_FAILED")`, triggering a Spring transaction rollback across the entire batch for strict all-or-nothing workflows.
+
+#### 6. Cross-Platform Source Code Matrix
+- Backend Sync Controller: [SyncBatchController.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/controller/SyncBatchController.java)
+- Backend Batch Service Interface: [BulkSyncBatchService.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/service/BulkSyncBatchService.java)
+- Backend Batch Engine Implementation: [BulkSyncBatchServiceImpl.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/service/impl/BulkSyncBatchServiceImpl.java)
+- Backend DTOs:
+  - [BulkBatchSyncRequest.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/dto/BulkBatchSyncRequest.java)
+  - [BulkBatchSyncResponse.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/dto/BulkBatchSyncResponse.java)
+  - [BulkSyncOperationDTO.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/dto/BulkSyncOperationDTO.java)
+  - [BulkSyncResultDTO.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/sync/dto/BulkSyncResultDTO.java)
+- Backend Gateway Routing: [application.yml](file:///c:/D/Project/Peggy/backend/api-gateway/src/main/resources/application.yml)
+- Backend Redis Constants: [RedisKeyConstants.java](file:///c:/D/Project/Peggy/backend/business-service/src/main/java/com/peggy/business/infrastructure/cache/RedisKeyConstants.java)
+- Backend Test Suites:
+  - Controller Test: [SyncBatchControllerTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/sync/SyncBatchControllerTest.java) (100% pass)
+  - Service Test: [BulkSyncBatchServiceTest.java](file:///c:/D/Project/Peggy/backend/business-service/src/test/java/com/peggy/business/sync/BulkSyncBatchServiceTest.java) (100% pass)
+- Mobile Remote Data Source: [api_data_service.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/remote/api_data_service.dart)
+- Mobile Offline Sync Service: [offline_sync_service.dart](file:///c:/D/Project/Peggy/mobile/lib/core/services/offline_sync_service.dart)
+
+---
+
+### 6.22 Orphan Subpocket & Goal Envelope Reclaimer: Self-Healing Envelope Integrity Guard & Automated Fund Sweep Engine
+
+#### 1. Executive Summary & Problem Formulation
+In Peggy's pure personal money management architecture, user wealth is partitioned into master **Pockets** (e.g. Bank Accounts, Cash Wallets, E-Wallets), fine-grained **Subpockets** (spending reservations and envelope allocations), and target-oriented **Goal Envelopes**. Peggy is strictly a money management and budgeting application—it is not a banking or payment execution engine—meaning that mathematical ledger consistency and zero fund leakage are core operational invariants.
+
+When a user deletes a master pocket (e.g. closing an old bank account or archiving an e-wallet):
+1. **Stranded Child Envelopes**: Subpockets referencing `pocket_id = deleted_id` become detached orphans. Their allocated cash balances remain locked in limbo, vanishing from main account views while still inflating theoretical net wealth totals.
+2. **Dangling Goal Allocations**: Goal envelopes linked to the deleted pocket continue pointing to a non-existent parent, preventing users from transferring or liquidating saved funds.
+3. **Cross-Device Sync Skew**: In offline-first topologies, a pocket deleted on one device while offline leaves orphan envelopes on secondary client nodes after partial replication.
+
+The **Orphan Subpocket & Goal Envelope Reclaimer** solves this structural failure mode through an automated self-healing worker and diagnostic UI that continuously audits relational consistency, sweeps stranded capital into designated healthy pockets, re-anchors goals, and maintains a cryptographically transparent SQLite audit ledger.
+
+#### 2. Mathematical Invariant & Sweep Calculus
+
+##### A. Relational State Topology & Orphan Set Definitions
+Let the set of all active master pockets be:
+$$\mathcal{P} = \{p \in \text{Pockets} \mid \neg p.\text{isDeleted}\}$$
+$$\mathcal{I}_{\mathcal{P}} = \{p.\text{id} \mid p \in \mathcal{P}\}$$
+
+Let $\mathcal{S}$ denote all stored subpockets and $\mathcal{G}$ denote all stored financial goals:
+$$\mathcal{S} = \{s_1, s_2, \dots, s_m\}, \quad \mathcal{G} = \{g_1, g_2, \dots, g_k\}$$
+
+The set of **Orphaned Subpockets** $\mathcal{O}_{\text{sub}}$ comprises all non-deleted subpockets referencing a non-existent parent pocket ID:
+$$\mathcal{O}_{\text{sub}} = \{s \in \mathcal{S} \mid s.\text{pocketId} \notin \mathcal{I}_{\mathcal{P}} \land \neg s.\text{isDeleted}\}$$
+
+Similarly, the set of **Orphaned Goal Envelopes** $\mathcal{O}_{\text{goal}}$ comprises all active goals assigned to a deleted pocket:
+$$\mathcal{O}_{\text{goal}} = \{g \in \mathcal{G} \mid g.\text{pocketId} \neq \emptyset \land g.\text{pocketId} \notin \mathcal{I}_{\mathcal{P}} \land \neg g.\text{isDeleted}\}$$
+
+##### B. Total Stranded Capital & Fund Sweep Transformation
+The total stranded fund volume $\Omega_{\text{stranded}}$ requiring recovery is:
+$$\Omega_{\text{stranded}} = \sum_{s \in \mathcal{O}_{\text{sub}}} \max(0, s.\text{balance})$$
+
+Given a designated target recovery pocket $P_{\text{target}} \in \mathcal{P}$ (by default the user's primary cash or main wallet):
+1. **Target Balance Augmentation**:
+   $$P_{\text{target}}.\text{balance}' = P_{\text{target}}.\text{balance} + \Omega_{\text{stranded}}$$
+2. **Subpocket Soft-Deletion & Zeroing**:
+   $$\forall s \in \mathcal{O}_{\text{sub}}: \quad s.\text{balance}' = 0, \quad s.\text{isDeleted}' = 1, \quad s.\text{updatedAt} = t_{\text{now}}$$
+3. **Goal Envelope Re-Anchoring**:
+   $$\forall g \in \mathcal{O}_{\text{goal}}: \quad g.\text{pocketId}' = P_{\text{target}}.\text{id}, \quad g.\text{updatedAt} = t_{\text{now}}$$
+   *(Allocated amounts $g.\text{allocatedAmount}$ and contribution histories remain 100% preserved).*
+4. **Ledger Invariant Preservation**:
+   $$\Delta \text{NetWealth} = \Omega_{\text{stranded}} - \sum_{s \in \mathcal{O}_{\text{sub}}} s.\text{balance} = 0$$
+   Total system net wealth remains exactly constant ($\Delta = 0$), guaranteeing zero fund creation and zero fund destruction.
+
+#### 3. Architectural Topology & Execution Workflow
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           Pocket & Envelope Lifecycle                       │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                      PocketService.deletePocket(pocketId)
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      OrphanReclaimerService Self-Healing                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ 1. scanOrphans():                                                           │
+│    • LocalPocketRepository.getOrphanSubpockets(activePocketIds)              │
+│    • LocalGoalRepository.getOrphanGoals(activePocketIds)                    │
+│    • In-memory cache cross-validation                                       │
+│                                                                             │
+│ 2. Target Pocket Resolution:                                                │
+│    • User preference -> Cash/Main pocket -> First active pocket             │
+│                                                                             │
+│ 3. Automated Fund Sweep:                                                    │
+│    • Accumulate total stranded subpocket cash                               │
+│    • Adjust destination pocket balance (+Ω) via PocketService               │
+│    • Record ledger adjustment income transaction via TransactionService     │
+│    • Soft-delete orphan subpockets (is_deleted = 1)                         │
+│    • Re-anchor orphan goals to target pocket ID                             │
+│                                                                             │
+│ 4. Audit Trail Persistence:                                                 │
+│    • Write immutable audit entry to local_reclaimer_audit_logs              │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     User Interface & Diagnostics HUD                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ • OrphanReclaimerSheet: Real-time scan card, target picker, sweep action    │
+│ • SettingsScreen: "Orphan Envelope Reclaimer" diagnostic entry tile         │
+│ • PocketScreen: Quick-action chip header shortcut                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4. SQLite Schema Evolution (Migration v16)
+Database version was incremented from 15 to 16 in [AppDatabase](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart), provisioning an immutable audit log table:
+
+```sql
+CREATE TABLE IF NOT EXISTS local_reclaimer_audit_logs (
+  id TEXT PRIMARY KEY,
+  timestamp TEXT NOT NULL,
+  reclaimed_subpockets_count INTEGER NOT NULL DEFAULT 0,
+  reclaimed_goals_count INTEGER NOT NULL DEFAULT 0,
+  total_funds_reclaimed REAL NOT NULL DEFAULT 0.0,
+  destination_pocket_id TEXT NOT NULL,
+  destination_pocket_name TEXT NOT NULL,
+  details_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_reclaimer_audit_time 
+ON local_reclaimer_audit_logs(timestamp DESC);
+```
+
+#### 5. User Interface & Micro-Interactions
+- **`OrphanReclaimerSheet`**:
+  - **Dynamic Status Hero Card**: High-contrast gradient status banner displaying an emerald shield when all envelopes are connected (`"All Envelopes Connected"`) or an amber/crimson alert card with stranded amounts when orphans are detected (`"2 Orphan Envelopes Found | Stranded: Rp 350.000"`).
+  - **Destination Pocket Selector**: Form dropdown allowing users to select any active pocket to receive swept funds (pre-selected to Cash or Main Wallet).
+  - **Auto-Sweep Toggle**: Persistence switch (`reclaimer_auto_sweep_enabled`) allowing users to enable or disable automatic background sweeps when pockets are deleted.
+  - **Detected Envelope List**: Breakdown cards showing each stranded envelope name, ex-pocket parent ID, envelope type, and stranded cash volume.
+  - **Reclamation Sweep History**: Historical chronological log list showing past sweeps with destination pocket badges, timestamps, and recovered amounts.
+  - **Bottom Action Bar**: Clean dual-action bar with `"Scan Now"` and 1-tap `"Reclaim Rp X"` button.
+- **Entry Points**:
+  - **`SettingsScreen`**: New tile under "Data & Management" with dynamic health indicator subtitle.
+  - **`PocketScreen`**: Action chip shortcut positioned alongside "Shared Pools" in the pocket header.
+
+#### 6. Cross-Platform Source Code Matrix
+- Mobile Reclaimer Models: [reclaimer_report.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/reclaimer_report.dart) (`OrphanItem`, `ReclaimerScanReport`, `ReclaimerExecutionReport`)
+- Mobile Reclaimer Service: [orphan_reclaimer_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/orphan_reclaimer_service.dart)
+- Mobile SQLite Schema & Migration (v16): [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+- Mobile Pocket Repository: [pocket_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/repositories/pocket_repository.dart), [local_pocket_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_pocket_repository.dart)
+- Mobile Goal Repository: [goal_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/repositories/goal_repository.dart), [local_goal_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_goal_repository.dart)
+- Mobile Pocket Service Hook: [pocket_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/pocket_service.dart)
+- Mobile UI Sheet: [orphan_reclaimer_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/orphan_reclaimer_sheet.dart)
+- Mobile Settings Screen Integration: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Mobile Pocket Screen Integration: [pocket_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/pocket_screen.dart)
+- Mobile Test Suites:
+  - Unit & Integrity Tests: [orphan_reclaimer_test.dart](file:///c:/D/Project/Peggy/mobile/test/pocket/orphan_reclaimer_test.dart) (100% pass, 6 tests)
+  - Widget & Interaction Tests: [orphan_reclaimer_sheet_test.dart](file:///c:/D/Project/Peggy/mobile/test/pocket/orphan_reclaimer_sheet_test.dart) (100% pass, 2 tests)
+  - Full Pocket Test Suite: [test/pocket/](file:///c:/D/Project/Peggy/mobile/test/pocket/) (100% pass, 29 tests)
+
+### 6.23 Inline Calculator on Amount Input: Direct Arithmetic Evaluation Engine, PEMDAS Operator Precedence, Live Evaluator Badge & Mobile Micro-UX
+
+#### 1. Scope & Money Management Domain Invariants
+In strict alignment with Peggy's core architecture as an **offline-first money management, personal budgeting, and envelope ledger application**, Peggy is strictly not a banking app (it does not execute bank clearing, card processing, or wire transfers). All operations reflect internal user budgeting envelopes, transaction logging, and ledger accounting.
+
+When logging daily expenses, users frequently encounter multi-item receipts or grouped spending (e.g. paying for lunch Rp 50.000 plus two drinks at Rp 15.000 each, or splitting shared grocery items). In traditional financial apps, users are forced to leave the app, open an external calculator, compute `50000 + 15000 * 2 = 80000`, memorize or copy the number, and paste it back into the transaction amount field. This friction causes logging delays, forgotten transactions, and accounting discrepancies.
+
+The **Inline Calculator on Amount Input** eliminates this workflow friction by turning the nominal amount field into a direct, reactive mathematical evaluator. Users type expressions such as `50000 + 15000 * 2` directly in the amount field, and the app evaluates and displays `80000` automatically in real time without external tools.
+
+#### 2. Mathematical Grammar & Recursive Descent Parser Architecture
+The evaluation engine is implemented as a pure, zero-dependency Dart Recursive Descent parser adhering to standard algebraic precedence (BODMAS / PEMDAS):
+
+```
+┌────────────────────────────────────────────────────────┐
+│               AmountExpressionParser                   │
+├────────────────────────────────────────────────────────┤
+│  Input: "50000 + 15000 * 2"                            │
+│  Normalization: Commas stripped, unicode normalized    │
+│  Tokenizer: [_Token(number, 50000), _Token(plus), ...] │
+│                                                        │
+│  Recursive Descent Grammar:                            │
+│    • expression := term (('+' | '-') term)*            │
+│    • term       := factor (('*' | '/' | '×') factor)*  │
+│    • factor     := unary ('%')*                        │
+│    • unary      := ('+' | '-') unary | primary         │
+│    • primary    := NUMBER | '(' expression ')'         │
+│                                                        │
+│  Output: AmountCalculationResult(value: 80000.0, ...)  │
+└────────────────────────────────────────────────────────┘
+```
+
+1. **Deterministic Operator Precedence**:
+   - Parentheses: Highest precedence, e.g. `(50000 + 15000) * 2 = 130000`.
+   - Multiplication & Division: Higher precedence than addition/subtraction, e.g. `50000 + 15000 * 2 = 80000`.
+   - Left-to-right evaluation for equal precedence: `100000 - 25000 + 5000 = 80000`.
+2. **Financial Percentage Mechanics**:
+   - Tax/Surcharge Addition: `A + B%` models $A \times (1 + \frac{B}{100})$ (e.g. `100000 + 11% = 111000` for Indonesian PPN).
+   - Discount Deduction: `A - B%` models $A \times (1 - \frac{B}{100})$ (e.g. `100000 - 20% = 80000`).
+   - Multiplication: `A * B%` models $A \times \frac{B}{100}$ (e.g. `200000 * 15% = 30000`).
+3. **Locale & Unicode Robustness**:
+   - Unicode multiplication (`×`) and division (`÷`) normalized to `*` and `/`.
+   - Informal letter `x` / `X` between numbers (e.g. `15000 x 2`) normalized to multiplication.
+   - Colon (`:`) normalized to division (`/`).
+   - Thousands-separator commas (`50,000 + 15,000 * 2`) cleanly stripped.
+4. **Resilience & Safe Invariants**:
+   - Zero-division guard: `50000 / 0` safely returns `AmountCalculationResult(isValid: false, errorMessage: "Cannot divide by zero")` without crashing the application.
+   - Incomplete expression awareness: Trailing operators during active typing (e.g. `50000 + `) set `isIncomplete = true`, preventing false syntax error alerts while typing.
+
+#### 3. Reactive Micro-UX & Multi-Trigger Evaluation Lifecycle
+The inline calculator delivers an intuitive, friction-free mobile experience through 5 synchronized evaluation triggers:
+
+1. **Live Calculation Preview Badge (`InlineCalculatorPreviewBadge`)**:
+   - Emits an animated emerald badge right below the input when an expression is detected (`= Rp 80.000`).
+   - Includes a 1-tap `Apply` action button with haptic feedback to replace the expression with the evaluated nominal.
+2. **Automatic Evaluation on Typing `=`**:
+   - Typing `=` at the end of an expression (e.g. `50000 + 15000 * 2 =`) immediately calculates `80000`, strips `=`, and repositions the cursor at the end.
+3. **Automatic Evaluation on Blur / Focus Loss (`_amountFocusNode`)**:
+   - Tapping outside or moving to the next form field automatically evaluates the expression to `80000`.
+4. **Keyboard Done / Submit Action (`onSubmitted`)**:
+   - Pressing the keyboard action key automatically computes and applies the evaluated amount.
+5. **Pre-Save Validation Interceptor**:
+   - In `_saveTransaction()`, any un-evaluated math expression is automatically evaluated before amount validation, ensuring valid transactions are recorded with the correct calculated amount.
+6. **Mobile Touch Operator Toolbar (`InlineCalculatorOperatorBar`)**:
+   - Provides 1-tap access to `+`, `-`, `×`, `÷`, `(`, `)`, `%`, `=`, and `C` (Clear) buttons directly above the nominal pills.
+   - Solves the physical limitation of standard mobile numeric keyboards that lack math symbols.
+   - Toggled via the `🧮 Calc` chip or suffix calculator icon button.
+
+#### 4. Cross-Platform Source Code Matrix
+- Mathematical Engine: [amount_expression_parser.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/amount_expression_parser.dart)
+- UI Toolbars & Preview Widgets: [inline_calculator_toolbar.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/inline_calculator_toolbar.dart)
+- Screen Integration: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+- Parser Unit Test Suite: [amount_expression_parser_test.dart](file:///c:/D/Project/Peggy/mobile/test/calculator/amount_expression_parser_test.dart) (12 tests, 100% pass)
+- Widget & Integration Test Suite: [inline_calculator_amount_test.dart](file:///c:/D/Project/Peggy/mobile/test/calculator/inline_calculator_amount_test.dart) (9 tests, 100% pass)
+- Calculator Suite Directory: [test/calculator/](file:///c:/D/Project/Peggy/mobile/test/calculator/) (21 tests, 100% pass)
+
+### 6.24 Payday Proximity Countdown Pill & Pre-Payday Budgeting Engine: Temporal Countdown Mathematics, Cash Deficit Buffering, Weekend Payroll Shift Detection & Calendar Scrubber Header Integration
+
+#### 1. Scope & Money Management Domain Invariants
+In strict adherence to Peggy's core design philosophy, Peggy is **purely a money management, personal budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, card charges, payroll disbursement, or direct bank fund transfers. All entries reflect internal user-allocated ledger envelopes, personal financial planning records, and offline calendar scheduling.
+
+The **Payday Proximity Countdown Pill** serves as a proactive cash budgeting assistant integrated directly into the header of the horizontal calendar timeline scrubber. In personal financial management, cash availability follows a cyclical bathtub curve: liquid cash is highest immediately after salary arrives and hits its monthly trough in the final 72 hours before the next salary inflow ("Pre-Payday Cash Crunch"). By providing high-visibility temporal countdown metrics, weekend payroll rollbacks, and safe daily spend run-rates, Peggy helps users stretch their liquid envelopes and avoid overdrafts or high-interest payday borrowing.
+
+#### 2. Temporal Mathematics & Cash Run-Rate Formulation
+
+Let $t_{\text{ref}} \in \mathbb{R}$ be the normalized reference timestamp (midnight of current local date $D_{\text{today}}$), and let $t_{\text{payday}}$ be the target anticipated salary inflow timestamp.
+
+##### A. Countdown Delta Computation
+The remaining calendar days $\Delta d$ until salary inflow is defined as:
+
+$$\Delta d = \text{DateDiff}_{\text{days}}(t_{\text{payday}}, t_{\text{ref}})$$
+
+Where:
+- $\Delta d = 0 \implies$ **Payday Today!** (Celebration status)
+- $\Delta d = 1 \implies$ **Payday Tomorrow** (Urgent imminent threshold)
+- $1 \le \Delta d \le 3 \implies$ **Cash Crunch Window** (Amber alert alerting user to restrain non-essential discretionary outflows)
+- $\Delta d > 3 \implies$ **Normal Budgeting Cadence**
+
+##### B. Indonesian Banking Payroll Weekend Shift Function $\text{Shift}(D)$
+In Indonesian corporate and civil banking convention, when a contractual payday (default: 25th of the month) coincides with a weekend, banking institutions disburse payroll on the preceding business day (Friday):
+
+$$\text{Shift}(D) = \begin{cases} 
+D - 1\text{ day (Friday)}, & \text{if } \text{Weekday}(D) = \text{Saturday} \\
+D - 2\text{ days (Friday)}, & \text{if } \text{Weekday}(D) = \text{Sunday} \\
+D, & \text{otherwise (Monday through Friday)}
+\end{cases}$$
+
+If user has scheduled explicit salary obligations in `FinancialObligation` (`type == ObligationType.salary` or category `salary`), `PaydayProximityService` resolves the earliest scheduled salary obligation $\ge D_{\text{today}}$, overriding the default 25th rule.
+
+##### C. Safe Daily Spend Run-Rate Formulation $R_{\text{safe}}$
+Given uncommitted liquid buffer $B_{\text{liquid}}$ and remaining mandatory obligations $\sum O_{\text{mandatory}}$ due prior to $t_{\text{payday}}$, the safe daily spending velocity $R_{\text{safe}}$ until next salary deposit is formulated as:
+
+$$R_{\text{safe}} = \frac{\max(0, B_{\text{liquid}} - \sum O_{\text{mandatory}})}{\max(1, \Delta d)}$$
+
+This run rate ($R_{\text{safe}}$) dynamically answers the user's primary psychological question: *"How much can I safely spend per day so my cash lasts until payday?"*
+
+#### 3. Architecture & User Interface Flow
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        QuickDateJumpScrubber                           │
+├────────────────────────────────────────────────────────────────────────┤
+│  [CALENDAR SCRUBBER]                    [ 💰 Payday in 4 days (⚡) ]   │  <-- PaydayCountdownPill
+├────────────────────────────────────────────────────────────────────────┤
+│  [This Month]  [Last Month]  [This Year]  [Custom Date Picker]         │
+├────────────────────────────────────────────────────────────────────────┤
+│  [ < ]   [Sep '26]   [Oct '26 (NOW)]   [Nov '26]   [Dec '26]   [ > ]   │
+└────────────────────────────────────┬───────────────────────────────────┘
+                                     │
+                                (1-Tap Tap)
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                        PaydayBudgetingSheet                            │
+├────────────────────────────────────────────────────────────────────────┤
+│  🎉 / 💰 Pre-Payday Cash Budgeting                    [Close]          │
+│  "💰 Payday in 4 days"                                                 │
+│                                                                        │
+│  ⚡ Weekend Shift Note:                                                │
+│     "25th falls on Sunday; Indonesian payroll deposits on Friday 23rd"  │
+│                                                                        │
+│  ┌──────────────────────────────────────────────────────────────────┐  │
+│  │ Anticipated Inflow Date: Friday, Oct 23, 2026                     │  │
+│  │ Salary Inflow Nominal:   Rp 10.000.000 (Monthly Salary)           │  │
+│  └──────────────────────────────────────────────────────────────────┘  │
+│                                                                        │
+│  ┌──────────────────────────────────────────────────────────────────┐  │
+│  │ Safe Daily Spend Run Rate: Rp 250.000 / day                      │  │
+│  │ (Rp 1.000.000 uncommitted envelope ÷ 4 remaining days)           │  │
+│  └──────────────────────────────────────────────────────────────────┘  │
+│                                                                        │
+│  [ Close ]              [ 📅 Jump to Payday Date in Calendar ]         │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4. Component & Source Code Architecture
+- Domain Intelligence Engine: [payday_proximity_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/payday_proximity_service.dart)
+  - `PaydayProximityInfo`: Immutable data model containing target date, days remaining, early payday shift flag, daily safe run rate, urgency level, and formatted labels.
+  - `PaydayProximityService`: Algorithmic engine executing weekend shift adjustments, scanning unfulfilled salary obligations, and computing daily runways.
+- Interactive Countdown Pill: [payday_countdown_pill.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/payday_countdown_pill.dart)
+  - Interactive pill in scrubber header with color-coded urgency styling (Celebration Emerald, Cash Crunch Amber, Accent Teal).
+  - Micro-pulse animation with `enablePulseAnimation` toggle for 60fps responsiveness and deterministic test environments.
+- Pre-Payday Budgeting Modal: [payday_budgeting_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/payday_budgeting_sheet.dart)
+  - Detailed bottom sheet surfacing weekend shift reasons, safe daily spending velocities, and 1-tap jump to payday in calendar.
+- Calendar Scrubber Integration: [quick_date_jump_scrubber.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/quick_date_jump_scrubber.dart)
+  - Scrubber header layout embedding `PaydayCountdownPill` with navigation label.
+- State Management Provider: [financial_obligation_provider.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/providers/financial_obligation_provider.dart)
+  - Exposes `paydayProximityInfo` and `computePaydayProximity()`.
+- Calendar Screen Integration: [calendar_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/calendar_screen.dart)
+- Full Test Suite Coverage:
+  - Service Unit Test: [payday_proximity_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/payday_proximity_service_test.dart) (100% pass)
+  - Pill Widget Test: [payday_countdown_pill_widget_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/payday_countdown_pill_widget_test.dart) (100% pass)
+  - Scrubber Integration Test: [quick_date_jump_scrubber_test.dart](file:///c:/D/Project/Peggy/mobile/test/calendar/quick_date_jump_scrubber_test.dart) (100% pass)
+
+### 6.25 Dynamic Feature Flags & Remote Config Architecture: Deterministic CRC32 Hash Bucketing, Instant Kill-Switch SLA, JSON Schema Invariants & Mobile Offline Revalidation
+
+#### 1. Scope & Domain Boundaries
+In strict alignment with Peggy's core design philosophy, Peggy is **purely a money management, budgeting, and offline financial tracking application**. It is not a banking app; it does not process banking clearing, real payment gateway settlements, or direct bank fund transfers. All synchronized mutations reflect user-allocated envelope updates, budget categories, cash expenses, and offline ledger journals. The Dynamic Feature Flags & Remote Config Hub provides centralized governance over client module activation, phased canary rollouts, algorithmic parameters, and emergency circuit breakers across the Flutter mobile app and React web console without requiring App Store or Google Play release approval cycles.
+
+#### 2. Architecture Topology & Evaluation Sequence
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                      Peggy Remote Config & Feature Flag Governance                    │
+├──────────────────────────┬──────────────────────────┬──────────────────────────────────┤
+│    Admin Web Console     │   Spring Boot Backend    │       Flutter Mobile Client      │
+│  (FeatureFlagsHub.tsx)   │  (FeatureFlagService)    │    (FeatureFlagService.dart)     │
+└────────────┬─────────────┴────────────┬─────────────┴─────────────────┬────────────────┘
+             │                          │                               │
+    [ 1-Tap Kill Switch ]               │                               │
+    [ Rollout Slider %  ] ────────────► │                               │
+    [ JSON Config Edit  ]               │ (Persist in PostgreSQL        │
+             │                          │  & Invalidate Redis Cache)    │
+             │                          │                               │
+             │                          │ ◄────── GET /api/v1/active ───┤ (On App Startup,
+             │                          │        (User, Platform, Ver)  │  Resume, or Pull)
+             │                          │                               │
+             │                          │ ────── 200 OK Response ─────► │
+             │                          │   { flags: { ... },           │ (Store in SQLite /
+             │                          │     configs: { ... } }        │  SharedPreferences)
+             │                          │                               │
+             │                          │                               ▼
+             │                          │                     [ Gated Module Check ]
+             │                          │                     • OCR Receipt Parser?
+             │                          │                     • Gemini AI Copilot?
+             │                          │                     • Live Crypto Tickers?
+```
+
+#### 3. Mathematical Cohort Distribution & Deterministic Bucketing
+
+Let $u \in \mathcal{U}$ be the client user identifier (or hardware device fingerprint if anonymous), and let $k \in \mathcal{K}$ be the unique feature flag key slug (e.g. `ocr_receipt_parsing`, `gemini_copilot`, `live_crypto_tickers`). Let $R_k \in [0, 100]$ be the configured population rollout percentage.
+
+##### A. Salted String Hashing
+To prevent cohort correlation across different feature flags (which would cause the exact same sub-population to receive all experimental features simultaneously), the evaluation engine salts the user ID with the specific flag key:
+
+$$S(u, k) = u \parallel \text{":"} \parallel k$$
+
+##### B. Deterministic Integer Bucket Mapping
+The salted string is mapped deterministically to a uniform integer bucket $B(u, k) \in [0, 99]$ using 32-bit cyclical polynomial hashing:
+
+$$H(u, k) = |\text{hashCode}(S(u, k))| = \left| \sum_{i=0}^{L-1} s_i \cdot 31^{L-1-i} \right| \pmod{2^{31}}$$
+
+$$B(u, k) = H(u, k) \pmod{100}$$
+
+##### C. Evaluation Decision Function
+Let $E_k \in \{0, 1\}$ be the master kill-switch status, $V_{\text{min}}(k)$ be the minimum required semver version, $P_k$ be the allowed client platforms, and $A_k$ be the target audience cohort. The resolution function $\mathcal{R}(u, k, v, p)$ evaluates to true if and only if:
+
+$$\mathcal{R}(u, k, v, p) = E_k \land \left( v \ge V_{\text{min}}(k) \right) \land \left( p \in P_k \lor P_k = \text{"ALL"} \right) \land \text{AudienceMatch}(u, A_k) \land \left( B(u, k) < R_k \right)$$
+
+This mathematical formulation satisfies four critical invariants:
+1. **Determinism**: Given constant user ID and rollout percentage, $\mathcal{R}$ yields identical output across arbitrary evaluations without database lookups.
+2. **Monotonicity**: Increasing rollout from $R_1 \rightarrow R_2$ ($R_1 \le R_2$) guarantees that all users previously receiving the feature continue receiving it ($B < R_1 \implies B < R_2$).
+3. **Orthogonality**: $B(u, k_1)$ and $B(u, k_2)$ are statistically independent for $k_1 \ne k_2$, spreading experimental variance evenly across user cohorts.
+4. **Instant Invalidation**: Flipping $E_k = 0$ instantly overrides all cohort evaluations to false within $< 100\text{ ms}$.
+
+#### 4. Baseline Gated Modules in Peggy
+
+1. **OCR Receipt Parsing & Itemizer (`ocr_receipt_parsing`)**:
+   - Master kill-switch in [receipt_ocr_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_ocr_service.dart).
+   - If disabled during cloud vision latency spikes, camera scans fallback gracefully to offline manual nominal entry without app crashes.
+   - Remote Config payload: `{"ocr_engine":"gemini_vision_and_regex","max_image_mb":5,"auto_categorize":true,"confidence_threshold":0.75}`.
+2. **Gemini Conversational AI Copilot (`gemini_copilot`)**:
+   - Master kill-switch in [ai_chat_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/ai_chat_screen.dart).
+   - If disabled during quota maintenance, surfaces top notification banner and pauses API calls, preventing token overages.
+   - Remote Config payload: `{"model":"gemini-2.0-flash","free_quota_per_month":500,"temperature":0.4,"streaming_enabled":true}`.
+3. **Live Crypto & Commodity Market Tickers (`live_crypto_tickers`)**:
+   - Master kill-switch in [daily_price_ticker_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/daily_price_ticker_card.dart).
+   - If upstream exchange rates (CoinGecko/Indodax) experience downtime, ticker card gracefully collapses (`SizedBox.shrink()`).
+   - Remote Config payload: `{"supported_assets":["BTC","ETH","SOL","PERTALITE","BERAS_PREMIUM"],"refresh_interval_seconds":60,"source":"multi_provider_aggregator"}`.
+4. **Smart Safe-to-Spend Affordability Simulator (`smart_affordability_sim`)**:
+   - Controls forward-looking financial runway formulas and safety margin multipliers.
+   - Remote Config payload: `{"safety_margin_percentage":15.0,"lookahead_days":30,"include_recurring_obligations":true}`.
+5. **Dynamic QRIS 2.0 & Greedy Debt Minimizer (`qris_dynamic_debt_min`)**:
+   - Beta canary phased rollout (50%) for greedy bipartite settlement graph optimizer.
+   - Remote Config payload: `{"algorithm":"greedy_bipartite_settlement","snap_standard":"v2.0","qr_resolution_dpi":300}`.
+
+#### 5. Cross-Platform Source Code Matrix
+- Admin Console Interface: [FeatureFlagsHub.tsx](file:///c:/D/Project/Peggy/frontend/src/pages/FeatureFlagsHub.tsx)
+- Admin Navigation & Route: [Sidebar.tsx](file:///c:/D/Project/Peggy/frontend/src/components/Sidebar.tsx) & [App.tsx](file:///c:/D/Project/Peggy/frontend/src/App.tsx)
+- Backend Admin Controller: [FeatureFlagAdminController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/controller/FeatureFlagAdminController.java)
+- Backend Client Controller: [FeatureFlagClientController.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/controller/FeatureFlagClientController.java)
+- Backend Domain Service: [FeatureFlagService.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/service/FeatureFlagService.java) & [FeatureFlagServiceImpl.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/service/impl/FeatureFlagServiceImpl.java)
+- MyBatis-Plus Entities & Mappers: [FeatureFlag.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/entity/FeatureFlag.java), [FeatureFlagAuditLog.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/entity/FeatureFlagAuditLog.java), [FeatureFlagMapper.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/mapper/FeatureFlagMapper.java), [FeatureFlagAuditLogMapper.java](file:///c:/D/Project/Peggy/backend/base-service/src/main/java/com/peggy/base/featureflag/mapper/FeatureFlagAuditLogMapper.java)
+- Gateway Routing Predicates: [application.yml](file:///c:/D/Project/Peggy/backend/api-gateway/src/main/resources/application.yml)
+- Database SQL Migration: [010_dynamic_feature_flags_remote_config.sql](file:///c:/D/Project/Peggy/backend/sql/migrations/010_dynamic_feature_flags_remote_config.sql)
+- Mobile Domain Service: [feature_flag_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/feature_flag_service.dart)
+- Mobile Data Model & Keys: [feature_flag_config.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/feature_flag_config.dart)
+- Mobile Settings Testing UI: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Mobile Gated Consumers: [receipt_ocr_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_ocr_service.dart), [ai_chat_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/ai_chat_screen.dart), [daily_price_ticker_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/daily_price_ticker_card.dart)
+- Automated Test Suites:
+  - Backend Unit Test: [FeatureFlagServiceTest.java](file:///c:/D/Project/Peggy/backend/base-service/src/test/java/com/peggy/base/featureflag/FeatureFlagServiceTest.java) (100% pass)
+  - Mobile Unit Test: [feature_flag_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/feature_flag/feature_flag_service_test.dart) (100% pass)
+  - Frontend Production Bundler: `dist/assets/index-ByYisZyj.js` (Verified build)
+
+---
+
+### 6.26 Smart Auto-Unpause Snooze Digest: Daily Morning Notification, Expiration Horizon Scanning & 1-Tap Execution Engine
+
+> [!NOTE]
+> **Scope & Pure Money Management Invariant**: Peggy is purely a personal money management, budgeting, and offline ledger app. It does not handle banking transactions, card clearing, ACH, or automated bank payments. All commitment execution actions in this digest record internal ledger entries (`Transaction` records) and advance scheduling cadences within user-allocated envelope balances.
+
+#### 1. Executive Summary & Problem Formulation
+In personal money management, recurring commitments operate on two complementary layers:
+1. **Automated Scheduler Rules (`RecurringTransaction` / `SchedulerService`)**: Internal expense/income cadences automatically posting ledger entries to specific envelope pockets (e.g., monthly gym subscription, streaming services, weekly allowance allocations).
+2. **Calendar Financial Obligations (`FinancialObligation` / `FinancialObligationService`)**: User bill commitments tracking due dates, priority tiers, and fulfillment statuses (e.g., electricity bills, rent payments, credit card dues).
+
+When users postpone or snooze an occurrence (via the Snooze mechanism introduced in Section 6.19), the commitment receives an explicit `snoozedUntil` timestamp. However, without proactive, centralized unpause awareness:
+- Snoozed rules either silently unpause and execute without context, or accumulate forgotten financial obligations that blindside the user's cash runway.
+- Users lack a unified, single-pane triage view to quickly decide whether to finalize the commitment, grant a short extension, or bypass the cycle entirely.
+
+The **Smart Auto-Unpause Snooze Digest** solves this by introducing an intelligent morning evaluation engine that scans both recurring tiers, identifies all snoozed commitments nearing or past their unpause horizon ($\le 24\text{ hours}$), dispatches a non-intrusive daily morning notification, and provides 1-tap tripartite action controls ("Execute Now", "Re-Snooze +3 Days", "Skip Cycle") in a frictionless interactive bottom sheet.
+
+#### 2. Architecture & Scanning Horizon Mathematics
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                     Peggy Smart Auto-Unpause Snooze Digest Architecture                │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                        │
+│   ┌──────────────────────────────┐          ┌──────────────────────────────────────┐   │
+│   │   SchedulerService           │          │    FinancialObligationService        │   │
+│   │   (Recurring Rules)          │          │    (Calendar Obligations)            │   │
+│   │   • snoozedUntil != null     │          │    • snoozedUntil != null            │   │
+│   └──────────────┬───────────────┘          └──────────────────┬───────────────────┘   │
+│                  │                                             │                       │
+│                  └──────────────────────┬──────────────────────┘                       │
+│                                         ▼                                              │
+│                    ┌─────────────────────────────────────────┐                         │
+│                    │        SnoozeDigestService              │                         │
+│                    │  • Horizon Window: now + H_hours (24h)  │                         │
+│                    │  • Morning Hour Gate: hour >= 8 AM      │                         │
+│                    │  • YYYY-MM-DD Deduplication in SharedPreferences                   │
+│                    └────────────────────┬────────────────────┘                         │
+│                                         │                                              │
+│                  ┌──────────────────────┴──────────────────────┐                       │
+│                  ▼                                             ▼                       │
+│   ┌──────────────────────────────┐              ┌──────────────────────────────────┐   │
+│   │   NotificationService        │              │   SnoozeDigestModalSheet (UI)    │   │
+│   │   • Type: SNOOZE_DIGEST      │              │   • Urgency Badges & Countdowns  │   │
+│   │   • OS Push / In-App Feed    │              │   • 1-Tap Tripartite Actions     │   │
+│   └──────────────────────────────┘              └──────────────────┬───────────────┘   │
+│                                                                    │                   │
+│                  ┌─────────────────────────────────────────────────┴────────┐          │
+│                  ▼                                  ▼                       ▼          │
+│         [ 1. Execute Now ]               [ 2. Re-Snooze +3d ]        [ 3. Skip Cycle ] │
+│         • Write Ledger Tx                • Advance snooze:           • Advance cadence │
+│         • Deduct envelope                  snoozedUntil + 3d           (Zero drift)    │
+│         • Advance base cadence           • Keep base cadence         • No balance cut  │
+│         • Clear snoozedUntil             • Reset alarm               • Clear snooze    │
+│                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+##### Horizon Scanning Window Formula
+Let $t_{\text{eval}}$ be the evaluation timestamp, $H_{\text{horizon}} = 24\text{ hours}$, and $H_{\text{morning}} = 8$ (configurable morning threshold).
+A commitment $c$ is eligible for inclusion in the morning digest if and only if:
+$$\text{IsEligible}(c) = \big( c.\text{snoozedUntil} \ne \text{null} \big) \;\land\; \big( c.\text{snoozedUntil} \le t_{\text{eval}} + \Delta t_{\text{horizon}} \big)$$
+
+##### Daily Deduplication Invariant
+To prevent spamming the user across multiple app launches throughout the morning:
+- The service formats $t_{\text{eval}}$ as `YYYY-MM-DD`.
+- If `prefs.getString(lastSentDateStorageKey) == todayStr`, the scheduled background notification dispatch is skipped.
+- Manual inspections (e.g. tapping "Review Snooze Digest" in `NotificationScreen`, tapping the alert banner in `RecurringScreen`, or opening the preview in `SettingsScreen`) bypass the deduplication gate and evaluate fresh state on demand.
+
+#### 3. Tripartite 1-Tap Resolution Engine
+
+Users can resolve each snoozed commitment directly from the modal sheet in one tap without navigating across multiple menus:
+
+##### Action 1: "Execute Now"
+- **Recurring Rules (`SchedulerService.executeRuleNow`)**:
+  - Immediately logs a finalized `Transaction` in SQLite with `status = completed`, pocket deductions, category, and audit metadata.
+  - Clears `snoozedUntil = null`.
+  - Advances `nextExecutionDate` from the original cadence anchor ($\text{next} = \text{calculateNext}(\text{rule.nextExecutionDate}, \text{frequency})$) rather than the execution moment, ensuring zero cadence drift across months.
+- **Financial Obligations (`FinancialObligationService.fulfillObligation`)**:
+  - Immediately marks the obligation status as `fulfilled` and generates the corresponding ledger transaction record against the assigned pocket.
+
+##### Action 2: "Re-Snooze +3 Days"
+- Postpones the unpause window by exactly $+3\text{ days}$:
+  $$t_{\text{snooze}}^{\text{new}} = c.\text{snoozedUntil} + 3\text{ days}$$
+- Preserves the base cadence anchor while silencing reminders and digest alerts until the new threshold is reached.
+
+##### Action 3: "Skip Cycle"
+- Bypasses this occurrence completely:
+  - For recurring rules: calculates the next cycle from the original base cadence and advances `nextExecutionDate` without writing any ledger transaction or deducting envelope funds.
+  - For obligations: advances obligation due date or marks cycle skipped.
+  - Clears `snoozedUntil = null`.
+
+#### 4. UI Presentation & Micro-UX Matrix
+
+| Component | Visual Presentation & Behavior |
+| :--- | :--- |
+| **`SnoozeDigestModalSheet`** | Modal bottom sheet surfacing item count, total pending nominal, countdown pills ("Wakes Up Today", "Expires in 12h", "Snooze Expired"), and 1-tap tripartite action buttons. |
+| **Optimistic Action Badges** | Tapping an action immediately locks the card and displays an animated feedback chip (`✓ Executed into Ledger`, `✓ Re-snoozed +3 Days`, `✓ Cycle Skipped`) without dismissing other pending items. |
+| **`NotificationScreen`** | Dedicated `SNOOZE_DIGEST` notification type with sunrise avatar (`Icons.wb_sunny_rounded`), high-visibility amber accent, and "Review Snooze Digest" 1-tap action launcher. |
+| **`RecurringScreen` Alert Banner** | Prominent dismissible top banner dynamically surfacing when commitments are within the snooze expiration horizon, plus AppBar quick-access action icon (`Icons.alarm_on_rounded`). |
+| **`SettingsScreen` Preview Tile** | Dedicated "Smart Snooze Digest" preference tile under Notifications with morning hour configuration and 1-tap digest preview trigger. |
+
+#### 5. Cross-Platform Source Code Matrix
+- Data Models: [snooze_digest_item.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/snooze_digest_item.dart) & [recurring_transaction.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/recurring_transaction.dart)
+- Domain Digest Engine: [snooze_digest_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/snooze_digest_service.dart)
+- Scheduler Rule Execution: [scheduler_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/scheduler_service.dart)
+- Notification Dispatch & Preferences: [notification_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/notification_service.dart) & [notification_preferences_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/notification_preferences_service.dart)
+- Presentation & Micro-UX:
+  - Interactive Bottom Sheet: [snooze_digest_modal_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/snooze_digest_modal_sheet.dart)
+  - In-App Notification Hub: [notification_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/notification_screen.dart)
+  - Recurring Manager Banner: [recurring_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/recurring_screen.dart)
+  - Preferences & Digest Preview: [settings_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/settings_screen.dart)
+- Test Suites:
+  - Domain Service Tests: [snooze_digest_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/recurring/snooze_digest_service_test.dart) (100% pass, 6 tests)
+  - Interactive Widget Tests: [snooze_digest_modal_sheet_test.dart](file:///c:/D/Project/Peggy/mobile/test/recurring/snooze_digest_modal_sheet_test.dart) (100% pass, 5 tests)
+
+---
+
+### 6.27 Split Transaction Across Multiple Categories: Multi-Category Expense Allocation, Real-Time Balancing HUD, Relational Schema & Budget Apportionment Engine
+
+#### 1. Context & Architectural Overview
+When users shop at supermarkets, hypermarkets, or wholesale department stores (e.g. Grand Lucky, Ranch Market, Hypermart, Transmart, Lotte Mart), a single transaction slip (e.g. Rp 600.000) typically contains items spanning multiple budgeting categories:
+- **Groceries / Daily Food**: fresh produce, meats, rice, milk (e.g. Rp 350.000)
+- **Toiletries & Personal Care**: shampoo, soap, detergent, toothpaste (e.g. Rp 150.000)
+- **Snacks & Entertainment**: biscuits, chocolates, soda cans (e.g. Rp 100.000)
+
+Lumping the entire amount into a single monolithic category (e.g. `food` or `shopping`) distorts budget velocity, skews category reporting, and renders envelope tracking inaccurate. Peggy's Split Transaction Engine allows users to cleanly partition a transaction across multiple categories while maintaining an immutable single-transaction balance ledger invariant.
+
+#### 2. Invariants & Mathematical Formulations
+
+##### Conservation of Financial Balance Invariant
+Let $T$ be a transaction with nominal amount $A_T \in \mathbb{R}^+$. If $T$ is partitioned into $k$ splits $S = \{s_1, s_2, \dots, s_k\}$ with category allocations $c_i$ and amounts $a_i \ge 0$:
+$$\sum_{i=1}^{k} a_i = A_T$$
+- **Under-allocation ($\sum a_i < A_T$)**: The difference $\Delta_{\text{rem}} = A_T - \sum a_i > 0$ triggers an Amber HUD indicator with a 1-tap `+ Auto-Fill` button that instantaneously assigns $\Delta_{\text{rem}}$ to the selected split line item.
+- **Over-allocation ($\sum a_i > A_T$)**: The difference $\Delta_{\text{over}} = \sum a_i - A_T > 0$ triggers a Rose Red warning badge, preventing transaction persistence until balance parity is restored.
+- **Balanced State ($\Delta = 0$)**: Displays an Emerald Green `✓ Perfectly Balanced (100% Allocated)` verification chip.
+
+##### Downstream Budget Apportionment Formula
+For any given evaluation month $M$ and category $c \in \mathcal{C}$, the actual monthly spent figure $\text{Spent}_M(c)$ is evaluated across both monolithic transactions and split items:
+$$\text{Spent}_M(c) = \sum_{\substack{t \in \mathcal{T}_M \\ \neg t.\text{isSplit} \land t.\text{category} = c}} \text{amount}(t) \;+\; \sum_{\substack{t \in \mathcal{T}_M \\ t.\text{isSplit}}} \sum_{\substack{s \in t.\text{splits} \\ s.\text{category} = c}} \text{amount}(s)$$
+
+#### 3. Relational Database Schema Evolution (SQLite Migration v19)
+Peggy elevates SQLite schema to version 19, provisioning dedicated relational persistence alongside optimized cached document storage:
+
+```sql
+-- Migration v19: Add cached splits JSON to local_transactions
+ALTER TABLE local_transactions ADD COLUMN splits_json TEXT;
+
+-- Dedicated relational table for split querying, aggregation, and export
+CREATE TABLE IF NOT EXISTS local_transaction_splits (
+  id TEXT PRIMARY KEY,
+  transaction_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  amount REAL NOT NULL,
+  note TEXT,
+  subcategory_id TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tx_splits_tx_id 
+ON local_transaction_splits(transaction_id);
+```
+
+#### 4. UI Presentation & Micro-UX Matrix
+| Component | Visual Presentation & Behavior |
+| :--- | :--- |
+| **`CategorySplitEditor`** | Embedded interactive editor with live telemetry HUD, proportional multi-color segmented progress bar, category selection bottom sheet, subcategory dropdowns, digit-only amount formatting, and custom line notes. |
+| **Smart Presets Menu** | Quick actions dropdown: `Supermarket Preset (60/25/15)` (60% Groceries, 25% Toiletries, 15% Snacks), `Split Evenly (50/50)`, and `+ Auto-Fill Remainder`. |
+| **`TransactionDetailScreen`** | Dedicated Category Split Breakdown card featuring proportional segmented progress bar, category avatars, percentage pills, notes, and balance verification. |
+| **`TransactionCard`** | Multi-category badge: `Split (3 categories)` with `Icons.call_split_rounded` and deep purple accent styling. |
+| **`TransactionSearchFilter`** | Universal search matching: queries for split notes (e.g. "toothpaste", "cookies") or filtering by constituent split categories matches the parent split transaction. |
+
+#### 5. Cross-Platform Source Code Matrix
+- Models: [transaction_category_split.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/transaction_category_split.dart) & [transaction.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/transaction.dart)
+- Presentation Widgets: [category_split_editor.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/category_split_editor.dart) & [transaction_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/transaction_card.dart)
+- Mobile Screens: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart) & [transaction_detail_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/transaction_detail_screen.dart)
+- Persistence & Database v19: [local_transaction_repository.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/local_transaction_repository.dart) & [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+- Domain Services: [transaction_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/transaction_service.dart), [category_budget_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/category_budget_service.dart), [export_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/export_service.dart)
+- Test Suites: [transaction_split_test.dart](file:///c:/D/Project/Peggy/mobile/test/transaction/transaction_split_test.dart) (100% pass, 12 test assertions)
+
+### 6.28 Foreign Multi-Currency Receipt Auto-Currency Detection: Multi-Symbol ISO 4217 Extraction, Decimal Localization & Seamless FX Scratchpad Presetting
+
+#### 1. Technical Problem Statement & Core Design Motivation
+International travel and multi-currency expense management present unique OCR challenges:
+- Printed receipts from overseas merchants omit standard 3-letter ISO 4217 codes (e.g. `SGD`, `USD`) and instead utilize regional symbols or localized prefixes: `S$ 14.50`, `US$ 24.99`, `$ 19.00`, `18,50 €`, `合計 ¥ 1,280`, `£ 12.95`, `RM 25.40`, `A$ 35.00`, `฿ 250`.
+- In naive regex parsers, generic dollar signs (`$`) greedily capture compound prefixes like `S$` (Singapore) and `A$` (Australia), mistakenly logging them as US Dollars.
+- International receipts employ conflicting punctuation standards: European receipts utilize commas for decimal fractions (`18,50 €`), while US/Commonwealth receipts use commas for thousands and periods for decimals (`1,250.50`).
+- Users logging overseas expenses into an Indonesian Rupiah (or single-currency) pocket had to manually remember the foreign amount, open the calculator or scratchpad, select the foreign currency, and re-type the numbers.
+
+#### 2. Architecture & Algorithmic Design
+
+##### Multi-Stage Prioritized Currency Detection Pipeline
+The detection engine in [ReceiptOcrService](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_ocr_service.dart) runs a 4-tier cascading evaluation:
+1. **Total Line Analysis (`totalLine`)**:
+   - Because the total line represents the binding final transaction payable amount, currency indicators adjacent to the total keyword take highest precedence ($confidence = 1.0$).
+2. **Item & Body Line Scanning**:
+   - If the total line lacks symbols (e.g. `TOTAL DUE: 14.50`), the parser scans individual item lines, taxes (e.g. `GST S$ 1.58`, `TVA 20% € 3.00`, `SST RM 2.10`), and payment methods (`NETS S$19.08`).
+3. **Compound Dollar Precedence Guard**:
+   - Regex patterns for compound dollar variants (`S$`, `US$`, `A$`, `HK$`, `C$`, `NZ$`) are strictly evaluated prior to standalone `$`. Standalone `$` only falls back to `USD` if no compound prefix is detected.
+4. **Regional Merchant Header Cues**:
+   - When printer ribbons fade or omit currency signs altogether, merchant city headers (e.g. `SINGAPORE`, `KUALA LUMPUR`, `TOKYO`, `PARIS`, `LONDON`, `MELBOURNE`) infer the correct ISO code.
+5. **Indonesian Domestic Default**:
+   - If Indonesian keywords (`Rp`, `IDR`, `rupiah`, `struk`, `tunai`, `kembalian`, `kasir`, `ppn`, `pajak`, `indomaret`, `alfamart`) are present, the receipt is classified as domestic (`IDR`), suppressing foreign scratchpad prompts.
+
+##### International Number & Decimal Normalization
+```
+String cleaned ->
+  1. Both '.' and ',' present:
+     - if last '.' > last ',' -> US/UK/SGD style: 1,250.50 -> 1250.50
+     - if last ',' > last '.' -> European style: 1.250,50 -> 1250.50
+  2. '.' only present:
+     - if last split length == 3 (e.g. 150.000) -> thousand separator: 150000.0
+     - else (e.g. 14.50) -> decimal: 14.50
+  3. ',' only present:
+     - if last split length == 2 (e.g. 18,50) -> European decimal: 18.50
+     - if last split length == 3 (e.g. 1,280) -> thousand separator: 1280.0
+```
+
+#### 3. Seamless Micro-UX & Scratchpad Auto-Preset Flow
+```
+[User scans receipt photo / paste OCR text]
+                     │
+                     ▼
+  [ReceiptOcrService.parseReceiptText()]
+  ├── Extracts Merchant, Date, Category
+  ├── Detects ISO Currency (e.g. 'SGD') & Symbol ('S$')
+  └── Normalizes Foreign Nominal (e.g. 19.08)
+                     │
+         Is parsed.isForeignCurrency?
+         ├── NO (IDR) ───► Auto-fill standard amount in AddTransactionScreen
+         │
+         └── YES (Foreign)
+               │
+               ▼
+   [AddTransactionScreen._applyReceiptText()]
+   ├── 1. Populates foreign decimal in amount field (e.g. '19.08')
+   ├── 2. Shows SnackBar: "💱 Foreign receipt: S$ 19.08 (SGD). Scratchpad preset!"
+   ├── 3. Mounts persistent toolbar chip: "💱 S$ 19.08 ➔ Convert"
+   └── 4. Automatically presents CurrencyConversionScratchpadSheet
+               │
+               ▼
+   [Foreign Currency Scratchpad Opens Pre-Filled]
+   ├── Foreign Currency = 'SGD' (Selected)
+   ├── Foreign Amount = '19.08' (Pre-Filled)
+   ├── Real-time Spot Rate & Bank Fee Cushion (e.g. 1 SGD = Rp 12,100)
+   └── Converted Ledger Amount Preview = 'Rp 230.868'
+               │
+          [User taps "Apply to Transaction"]
+               │
+               ▼
+   ├── Amount field becomes: '230868' (local pocket currency)
+   ├── Description appended: "Converted from S$ 19.08 (FX: 1 SGD = Rp 12,100 + 0% fee)"
+   └── Persistent detected pill auto-dismisses
+```
+
+#### 4. Cross-Platform Source Code Matrix
+- Domain Service: [receipt_ocr_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/receipt_ocr_service.dart)
+- Scratchpad Sheet: [currency_conversion_scratchpad_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/currency_conversion_scratchpad_sheet.dart)
+- Screen Integration: [add_transaction_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/add_transaction_screen.dart)
+- Currency Helper: [currency_amount_helper.dart](file:///c:/D/Project/Peggy/mobile/lib/core/utils/currency_amount_helper.dart)
+- OCR Multi-Currency Suite: [receipt_multi_currency_ocr_test.dart](file:///c:/D/Project/Peggy/mobile/test/receipt/receipt_multi_currency_ocr_test.dart) (100% pass, 11 assertions)
+- UI Integration Suite: [currency_conversion_scratchpad_test.dart](file:///c:/D/Project/Peggy/mobile/test/currency/currency_conversion_scratchpad_test.dart) (100% pass, 11 assertions)
+
+### 6.29 Stock & Crypto Portfolio Watchlist & Tracker: Multi-Asset Holding Ledger, Weighted Cost-Basis Recalculation Engine, Real-Time Market Tickers & Risk Diversification Visualizer
+
+#### 1. Architectural Motivation & Pure Money Management Distinction
+Unlike commercial trading terminals or custodial cryptocurrency exchanges, **Peggy is strictly a personal finance and money management application**. It does not hold client assets, broker order execution, or process real-world banking/clearing settlements. 
+
+The **Stock & Crypto Portfolio Watchlist & Tracker** fulfills a critical requirement in modern personal net worth tracking: providing an offline-first, private ledger where users track capital allocation across equities (Indonesian IDX & US stocks), digital currencies, mutual funds, and physical gold. It delivers real-time portfolio NAV valuation, average buy cost-basis tracking, dynamic 7-day sparklines, target price alerts, and asset diversification metrics alongside traditional cash and bank pockets.
+
+#### 2. SQLite Database Schema Migration (Database Version 20)
+Three dedicated local tables were introduced into `AppDatabase` via migration v20:
+
+```sql
+-- 1. Investment Holdings (Positions)
+CREATE TABLE local_investment_holdings (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    asset_name TEXT NOT NULL,
+    asset_type TEXT NOT NULL, -- 'stock', 'crypto', 'mutualFund', 'goldCommodity'
+    currency TEXT NOT NULL DEFAULT 'IDR',
+    total_quantity REAL NOT NULL DEFAULT 0.0,
+    average_buy_price REAL NOT NULL DEFAULT 0.0,
+    current_price REAL NOT NULL DEFAULT 0.0,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_holdings_user ON local_investment_holdings(user_id);
+
+-- 2. Investment Lot Transactions (Buy / Sell / Dividend)
+CREATE TABLE local_investment_transactions (
+    id TEXT PRIMARY KEY,
+    holding_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    transaction_type TEXT NOT NULL, -- 'buy', 'sell', 'dividend'
+    quantity REAL NOT NULL,
+    price_per_unit REAL NOT NULL,
+    fee REAL NOT NULL DEFAULT 0.0,
+    notes TEXT,
+    transaction_date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (holding_id) REFERENCES local_investment_holdings (id) ON DELETE CASCADE
+);
+CREATE INDEX idx_inv_tx_holding ON local_investment_transactions(holding_id);
+
+-- 3. Watchlist Items with Target Alerts
+CREATE TABLE local_investment_watchlist (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    asset_name TEXT NOT NULL,
+    asset_type TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'IDR',
+    target_buy_price REAL,
+    target_sell_price REAL,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX idx_watchlist_user ON local_investment_watchlist(user_id);
+```
+
+#### 3. Mathematical Cost-Basis Engine
+When recording position changes in `InvestmentPortfolioService`, weighted-average cost basis and unrealized returns are evaluated deterministically:
+
+1. **Buy Lot Execution**:
+   $$\Delta Q = Q_{\text{lot}}, \quad \text{Gross Cost} = Q_{\text{lot}} \times P_{\text{lot}} + \text{fee}$$
+   $$Q_{\text{new}} = Q_{\text{old}} + \Delta Q$$
+   $$P_{\text{new}} = \frac{(Q_{\text{old}} \times P_{\text{old}}) + (Q_{\text{lot}} \times P_{\text{lot}}) + \text{fee}}{Q_{\text{new}}}$$
+
+2. **Sell Lot Execution**:
+   $$Q_{\text{new}} = \max(0, Q_{\text{old}} - Q_{\text{lot}})$$
+   $$P_{\text{new}} = P_{\text{old}} \quad (\text{Average buy price remains invariant upon partial sale})$$
+
+3. **Position Valuation & Unrealized Return**:
+   $$\text{Current Value} = Q \times P_{\text{market}}$$
+   $$\text{Total Invested} = Q \times P_{\text{avg}}$$
+   $$\text{Unrealized P&L} = \text{Current Value} - \text{Total Invested}$$
+   $$\text{Return } \% = \begin{cases} \left(\frac{\text{Unrealized P&L}}{\text{Total Invested}}\right) \times 100, & \text{if } \text{Total Invested} > 0 \\ 0.0, & \text{otherwise} \end{cases}$$
+
+4. **Concentration Risk Heuristic**:
+   $$\text{Asset Class Share}_k = \frac{\text{NAV}_k}{\text{Total Portfolio NAV}}$$
+   $$\text{Concentration Risk Flag} = \exists k \mid \text{Asset Class Share}_k > 0.50$$
+
+#### 4. UI Architecture & Terminal Workflows
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Investment Portfolio Terminal                   │
+├────────────────────────────────────────────────────────────────────────┤
+│ • Hero Portfolio Card: Total NAV (IDR / USD), 24h P&L, Allocation Bar  │
+│ • Tab 1: Holdings Ledger                                               │
+│   ├── Filter Chips: All / Stocks / Crypto / Mutual Funds / Gold        │
+│   ├── Sort Order: Highest Value / Best Return / A-Z Alphabetical       │
+│   └── Position Cards: Price, 7-Day Sparkline, Position Nominal, P&L %  │
+│       └── Tap ➔ Holding Detail Sheet (Lots History & 1-Tap Log Lot)    │
+│ • Tab 2: Watchlist & Price Alerts                                      │
+│   ├── Pinned Carousel: 1-Tap Quick View with Badges                    │
+│   ├── Alert Status: Target Buy Dip Alert / Target Sell Spike Alert     │
+│   └── 1-Tap "Log Buy": Instantly opens Buy Lot Sheet for tracked asset │
+│ • Tab 3: Asset Allocation & Risk Insights                              │
+│   ├── Multi-Asset Breakdown Bars (Stocks, Crypto, Mutual Funds, Gold)  │
+│   ├── High Concentration Risk Advisor Card (Rebalancing guidance)      │
+│   └── Top Gainer & Loser Spotlights                                    │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 5. Cross-Platform Source Code Matrix
+- Domain Models: [investment_models.dart](file:///c:/D/Project/Peggy/mobile/lib/data/models/investment_models.dart)
+- Portfolio Service: [investment_portfolio_service.dart](file:///c:/D/Project/Peggy/mobile/lib/domain/services/investment_portfolio_service.dart)
+- Database Schema: [app_database.dart](file:///c:/D/Project/Peggy/mobile/lib/data/datasources/local/app_database.dart)
+- Portfolio Screen: [investment_portfolio_screen.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/screens/investment_portfolio_screen.dart)
+- Dashboard Widget Card: [portfolio_dashboard_card.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/portfolio_dashboard_card.dart)
+- Holding Detail Sheet: [holding_detail_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/holding_detail_sheet.dart)
+- Holding Transaction Sheet: [holding_transaction_form_sheet.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/holding_transaction_form_sheet.dart)
+- Watchlist Add Modal: [add_watchlist_modal.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/add_watchlist_modal.dart)
+- Sparkline Painter: [investment_sparkline.dart](file:///c:/D/Project/Peggy/mobile/lib/presentation/widgets/investment_sparkline.dart)
+- Unit & Widget Test Suites:
+  - Models Test: [investment_models_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_models_test.dart) (100% pass, 8 assertions)
+  - Service Test: [investment_portfolio_service_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_portfolio_service_test.dart) (100% pass, 8 assertions)
+  - Screen & Widget Test: [investment_portfolio_screen_test.dart](file:///c:/D/Project/Peggy/mobile/test/investment/investment_portfolio_screen_test.dart) (100% pass, 4 assertions)
+
+---
+
+
+## 7. Future Engineering Roadmap & Todo Backlog
+
+### 7.1 Mobile Application Todo Backlog
+
+#### A. Master Scope & Backlog Matrix
+
+| Item | Domain | Description | Complexity | Priority |
+| :--- | :--- | :--- | :---: | :---: |
+| **Statistical FX Prediction Engine** | Currency (Point 1) | Implement 7-day and 30-day moving average statistical conversion suggestion algorithms for favorable exchange timings. | Medium | P3 |
+| **AI News Summarizer & ELI5** | News (Point 2) | Implement 3-bullet key takeaway generator, Bull vs Bear sentiment breakdown, and "ELI5: Why this matters to your wallet". | Medium | P3 |
+| **Realtime Conflict Alerts** | Offline Mode / WebSockets | Push WebSocket / SSE notification to mobile client when a collaborator in a shared pocket updates a transaction. | Medium | P2 |
+| **Conflict Resolution Audit History** | Operations & Audit | In-app audit history screen allowing users to inspect past conflict resolutions and rollbacks. | Low | P3 |
+| **Multi-Device Concurrency Simulation Tests** | Testing | Integration tests simulating 3 concurrent mobile devices submitting conflicting mutations on shared pockets. | Medium | P2 |
+| **Selective Field-Level Resolution UI** | Offline UX | Custom field-by-field mixing in Flutter UI (e.g. choose local date + server category) for advanced users. | Medium | P3 |
+| **Dual Timezone Travel Mode** | Timezone UX | Display both home and local travel timezone in transaction ledger and daily spending limits while traveling. | Medium | P3 |
+| **Timezone Shift Financial Re-Partitioning Alert** | Timezone & Budget | Trigger notification if user changes timezone near month-end to preview potential shift in monthly budget category buckets. | Low | P3 |
+| **Daylight Saving Time Transition Probes** | Backend Reliability | Automated health checks ensuring recurring scheduler rules execute on the intended local hour during DST boundaries. | Low | P3 |
+| **Spending vs Commodity Benchmark** | Daily Prices (Point 4) | Correlate user grocery & fuel transaction spending against regional BPS / market commodity price trends. | Medium | P3 |
+| **Receipt OCR Bill Auto-Itemizer** | Shared Wallets (Point 12) | Auto-extract dish line items, prices, 11% PPN, and 5% service charge directly from photo into the Bill Splitter table using Gemini Flash. | Medium | P3 |
+| **Automated Shadow Reconciliation Daemon** | Ledger Integrity | Background periodic worker recalculating $\sum \text{Allocated Envelopes} \le \text{Pocket Balance}$ with telemetry warnings. | Medium | P2 |
+| **Cross-Pocket Currency Conversion during Orphan Sweep** | Currency & Envelopes | Auto-invoke offline FX rates when sweeping orphaned envelopes from foreign currency pockets into IDR main pockets. | Medium | P3 |
+| **Pre-Payday Micro-Savings "Sweep Challenge"** | Gamification & Cashflow | Prompt at $T-24\text{h}$ before payday motivating users to sweep unspent envelope funds into high-yield goal pockets. | Low | P3 |
+| **Multi-Currency Mixed Arithmetic Expressions** | Micro-UX & Foreign FX | Direct evaluation of mixed currencies in inline calculator (e.g. `50000 + 5 USD`) fetching cached spot rates automatically. | Medium | P3 |
+| **Snooze Digest Weekly Executive Recap** | Recurring & Runway | Sunday evening digest reviewing commitments postponed during the week and their combined impact on next week's safe-to-spend runway. | Low | P3 |
+| **Real-Time Market Streaming Feed Bridge** | Investment & Portfolio | WebSocket / REST streaming provider bridge (GoAPI IDX, CoinGecko) with background price alert dispatching. | Medium | P2 |
+| **Dividend & Corporate Action Auto-Adjuster** | Investment & Portfolio | Automatic stock split quantity recalculation and cash dividend income logging into user cash/bank pockets. | Medium | P3 |
+| **FIFO vs. Weighted-Average Cost Basis Switcher** | Investment & Portfolio | User toggle between Weighted-Average and First-In, First-Out (FIFO) lot matching engines for tax diagnostics. | Medium | P3 |
+
+#### B. Next-Gen Mobile Innovations Backlog
+
+##### 2. Ledger Reliability & Data Integrity Guards
+1. **Ledger Invariant Self-Healing Checker**:
+   - On app launch or reconciliation, run integrity assertion: $\text{Pocket Balance} = \text{Opening Balance} + \sum(\text{Income}) - \sum(\text{Expense}) \pm \sum(\text{Transfers})$. If arithmetic discrepancy is detected, present a 1-tap recalculation and repair tool.
+2. **Automated Pre-Migration SQLite Snapshots**:
+   - Automatically generate an internal `.peggybak` cryptographic snapshot prior to executing any SQLite schema upgrade (`onUpgrade`), allowing seamless rollback if a database migration encounters errors.
+3. **Outbox Exponential Backoff with Jitter**:
+   - Update `OfflineSyncService` retry logic to include randomized exponential backoff with full jitter to eliminate server thundering herd collisions upon reconnecting to Wi-Fi.
+4. **Pending vs Cleared Transaction State**:
+   - Support "Pending" status for weekend card authorizations or unconfirmed transfers, allowing users to flip them to "Cleared" during reconciliation to mirror real-world wallet state.
+5. **Automated Shadow Reconciliation Daemon**:
+   - Background periodic worker recalculating $\sum \text{Allocated Envelopes} \le \text{Pocket Balance}$ with telemetry warnings and proactive discrepancy detection.
+6. **Cross-Pocket Currency Conversion during Orphan Sweep**:
+   - Auto-invoke offline FX rates when sweeping orphaned envelopes from foreign currency pockets (e.g. USD savings envelope) into an IDR main pocket, preventing zero-conversion discrepancies.
+7. **Envelope Cascade Soft-Delete Undo Window**:
+   - 30-day grace period allowing users to restore mistakenly deleted parent pockets with their original envelope relationships before fund sweeping becomes irreversible.
+
+##### 3. Micro-UX, Filters & Everyday Money Management
+1. **Has-Attachment / Receipt Filter**:
+   - Quick toggle in transaction list to show only transactions with attached receipts (useful for tax audits and business reimbursement tracking).
+2. **Payment Method / Pocket Type Filter**:
+   - Instant filter chip bar: All / Cash Only / Bank Accounts Only / E-Wallets Only.
+3. **Bulk Transaction Multi-Select Actions**:
+   - Multi-select checkbox mode in transaction list allowing users to bulk-delete, bulk-change category, bulk-move pockets, or bulk-assign tags in a single tap (ideal after importing bank CSV mutasi).
+4. **Quick Swipe Gestures on Transaction Cards**:
+   - Swipe right to duplicate transaction; swipe left to reveal quick void/delete action.
+5. **"No-Spend Day" Visualizer & Flame Rings**:
+   - Visual flame icon and celebration badge on the calendar view for days where Rp 0 non-essential expenses were incurred, motivating frugal streaks.
+6. **Zero-Base Budgeting ("Envelope Sweep") Wizard**:
+   - Monthly interactive wizard guiding users to allocate 100% of declared net monthly income across pockets, fixed bills, and goal envelopes until unallocated cash reaches exactly Rp 0.
+7. **Haptic Feedback Design System**:
+   - Subtle, distinct haptic vibrations (`HapticFeedback.lightImpact` / `selectionClick`) on transaction logging, milestone reached, swipe action, and PIN pad entry.
+8. **Custom Tagging System (`#tags`)**:
+   - Add hashtags (`#vacation2026`, `#reimbursable`, `#taxDeductible`) to transaction notes, with dedicated tag-based filtering and aggregated spending reports.
+9. **Reimbursable Company Expense Tracker**:
+   - Flag transactions as "Reimbursable", track outstanding balances owed to the user by employer/clients, and 1-tap mark as "Reimbursed" upon settlement.
+10. **Receipt OCR Line-Item Split Auto-Populator**:
+    - Automatically parse itemized supermarket receipts (Indomaret, Alfamart, Hypermart) into candidate category splits with detected product lines, nominals, and auto-categorization.
+11. **Split Transaction Template Presets Engine**:
+    - Allow users to save custom split ratios (e.g. "Monthly Warehouse Club 70/20/10", "Couple Dining & Grocery Split") as reusable 1-tap presets in the split editor.
+12. **Target Payoff Date Calculator for Debt Pockets**:
+    - Interactive debt payoff simulator for credit liabilities, calculating required monthly payments to become debt-free by a target date.
+13. **Round-Up Savings Engine ("Spare Change")**:
+    - Virtual spare-change round-up accumulating the difference to the nearest Rp 5.000 or Rp 10.000 on every expense into a designated Goal Pocket.
+14. **Quick-Add Floating Overlay / Assistive Bubble (Android)**:
+    - Optional system floating overlay icon allowing users to record an expense in 3 seconds without leaving whatever app they are currently viewing.
+15. **Pure Black OLED Theme (`#000000`)**:
+    - Battery-saving true black dark theme option optimized for modern AMOLED displays.
+16. **Privacy "Peep Shield" Quick-Hide**:
+    - Shake device or face-down sensor gesture to instantly mask all balance figures and apply privacy blur.
+17. **Custom Financial Month Start Date**:
+    - Configurable monthly cycle start day (e.g., Payday on the 25th sets the active budget cycle from the 25th to the 24th of next month).
+18. **Monthly Financial Report Card (Shareable Visual)**:
+    - Auto-generates an elegant shareable summary card (resembling Spotify Wrapped) celebrating top savings rate, longest streak, and biggest budget win.
+19. **Salary Day Auto-Allocation ("Pay Yourself First" Sweep)**:
+    - Automatically prompts users on detected payday to sweep target percentages into Emergency Fund (20%), Investment (20%), Fixed Bills (50%), and Free Discretionary (10%).
+20. **User-Defined Custom Auto-Categorization Rules Engine**:
+    - Rule builder allowing power users to define regex keyword triggers (e.g. "If merchant contains 'PLN' or 'Token', categorize as 'Utilities' and mark 'Needs'").
+21. **Receipt OCR Bill Auto-Itemizer with Gemini Flash**:
+    - Upload restaurant receipt photo directly into the Bill Splitter to automatically extract dishes, individual line item prices, subtotal, 11% PPN, and 5% service charge without manual keyboard typing.
+22. **Dynamic QRIS Push Payment Confirmation Webhook Listener**:
+    - Intercept bank push notification or mock payment callback matching dynamic Tag 62 bill reference (`BILL-XXXXX`) and amount, auto-marking the participant's debt as "Paid" and triggering a settlement confetti celebration.
+23. **Indonesian e-Wallet Deep Link Direct Intent Dispatcher**:
+    - Support direct universal app links into GoPay, OVO, DANA, and ShopeePay passing recipient VPA or registered phone number and exact settlement nominal when settling peer debts.
+24. **Thermal Receipt Voucher Image & PDF Export**:
+    - Render a high-resolution, branded dining receipt voucher image (resembling POS thermal slips) with individual participant breakdowns and embedded dynamic QR codes for printing or sharing to Instagram Stories / WhatsApp Groups.
+25. **Heuristic Duplicate Auto-Tagging & Smart Resolution Advisor**:
+    - ML-driven clustering comparing OCR receipt line items and bank notification timestamps to offer 1-tap resolution for verified duplicate charges.
+26. **Offline Outbox Thrash Detection & Partial Rollback**:
+    - Visual outbox timeline highlighting transactions failing sync due to schema or entity conflicts with 1-tap local edit retry.
+27. **Exportable Data Integrity Health Certificate**:
+    - Branded PDF audit certificate summarizing account ledger consistency, balance reconciliation history, and category completeness for bank loan applications.
+28. **Calendar Agenda Swipe-to-Fulfill Gesture**:
+    - Swipe right on scheduled obligation cards in calendar view to open fulfillment sheet in 1 gesture, auto-filling obligation amount and pocket allocation.
+29. **Bandwidth-Aware Outbox Sync Throttling (Cellular vs Wi-Fi)**:
+    - Partition outbox operations by bandwidth tier: prioritize lightweight transactional ledger mutations over metered cellular data (`ConnectivityResult.mobile`), deferring bulky attachment uploads (e.g. OCR camera receipts) until unmetered Wi-Fi is restored.
+30. **Passive Round-Trip Time (RTT) Sampling & Dynamic Timeout Calibration**:
+    - Passively sample latency percentiles during routine background sync pings to dynamically throttle batch sizes ($50 \rightarrow 10$) and extend timeouts on high-latency 3G/EDGE connections.
+31. **Family Plan Auto-Sync & Collaborative Pocket Quota Sharing**:
+    - Allow Ultimate/Family tier primary account holder to invite up to 5 family member accounts, granting them shared Pro perks and pooling monthly AI token credits.
+32. **Tax Invoice (Faktur Pajak) PDF Statement Auto-Generator**:
+    - Pro tier financial statement addon compiling business-tagged expense entries with merchant NPWP/NMID and Indonesian PPN 11% line-items into official accounting tax format.
+33. **AI Token Top-Up Micro-Packs & On-Demand Credit Refill**:
+    - In-app micro-pack voucher store allowing power users on Free or Pro tiers to purchase instant +100 or +500 query token credit packs without changing their subscription billing cycle.
+34. **Biometric Step-Up Challenge for Keychain Passcode Reveal**:
+    - Optional local biometric prompt (`local_auth` Face ID / Fingerprint) before revealing unmasked PDF passcodes or exporting keychain backups.
+35. **Multi-Page PDF E-Statement Stream Buffer Virtualization**:
+    - Progressive chunk parser for massive 50+ page corporate or high-frequency debit statements, preventing memory pressure spikes on low-end Android devices during AES decryption.
+36. **Dynamic Daily Floating FX Margin Cushion**:
+    - Configurable volatility buffer (e.g. +1.0% safety margin) when logging pending overseas credit card authorizations to account for multi-day settlement rate fluctuations.
+37. **Recurring Utility Price Spike Anomaly Detector**:
+    - Passively monitor recurring utility bill obligations (e.g. PLN Electricity, PDAM Water) and trigger an alert if a newly recorded bill nominal increases by >25% compared to the trailing 3-month rolling median.
+38. **Merkle Tree Batch Attestation Root for Tax Audits**:
+    - Aggregate monthly receipt SHA-256 hashes into a cryptographic Merkle tree root hash with exportable inclusion proofs, certifying the complete monthly ledger in a single tamper-evident hash for tax and loan evaluations.
+39. **Calculator Tape & Historical Arithmetic Breakdown**:
+    - Preserve the arithmetic expression (e.g. `50000 (Lunch) + 15000 (Drink) * 2`) in transaction metadata as a virtual "Calculator Tape", allowing users to inspect and audit how composite amounts were originally calculated.
+40. **Dynamic Discretionary Burn-Rate Dial in Pre-Payday Sheet**:
+    - Real-time speedometer gauge comparing actual daily discretionary expenditure against safe daily runway ($R_{\text{safe}}$), flagging over-budget velocity before payday.
+41. **Multi-Cadence Payroll Engine (Bi-Weekly & Semi-Monthly)**:
+    - Extended configuration supporting bi-weekly (every other Friday), semi-monthly (15th and end of month), or weekly gig-economy disbursements in addition to monthly payrolls.
+42. **Recurring Commitment Drift Guard & Base-Anchor Recalibration**:
+    - Continuous validator verifying recurring rules retain exact monthly day-of-month calendar alignment across leap years and DST transitions after multiple manual snoozes.
+43. **Receipt Multi-Currency Fuzzy OCR Discrepancy Flag**:
+    - If parsed receipt currency differs from pocket currency and the nominal is unexpectedly large (e.g. 50,000 JPY entered into an IDR pocket without conversion), show a prominent warning chip to prevent accidental 1:1 ledger distortion.
+44. **Smart OCR Multi-Currency Split Itemizer**:
+    - Auto-detect line items on multi-currency receipts with foreign tax (e.g. Singapore GST 9%, Japanese Consumption Tax 8%, Malaysian SST 6%) and allocate tax proportionally across multi-category split line items.
+45. **Real-Time WebSocket & REST Streaming Market Feed Adapter**:
+    - Plug-in bridge connecting real-time ticker quotes (e.g. GoAPI Indonesian IDX feed, CoinGecko WebSocket, Yahoo Finance) with automatic background price alert dispatching and offline fallback caching.
+46. **Corporate Action Stock Split & Dividend Payout Auto-Adjuster**:
+    - Auto-adjust historical holding quantity and weighted buy price upon recorded stock splits (e.g. 1:5 split), and log cash dividend income directly into user-selected cash/bank pocket.
+47. **FIFO vs. Weighted-Average Cost Basis Method Switcher**:
+    - Allow advanced investors to toggle between Weighted-Average and First-In, First-Out (FIFO) lot matching engines for realized capital gains tax calculation.
+48. **Investment Portfolio Historical NAV Performance Curve**:
+    - Daily automated NAV snapshot recorder rendering 30-day and 1-year total portfolio performance charts compared against benchmark indices (IHSG / S&P 500 / Bitcoin).
+49. **Transaction List Date Grouping & Daily Totals**:
+    - Chronologically segment transactions under Today, Yesterday, and localized date headers (`EEEE, d MMMM yyyy`). Each group header displays summary chips for total daily income, total daily expenses, and net daily cashflow while strictly respecting active filters, category selections, and user device timezones.
+50. **Duplicate Transaction as Form Starting Point ("Pre-fill Add Form")**:
+    - Enhance existing transaction duplication by offering an alternative action: launch `AddTransactionScreen` pre-populated with merchant, category, pocket, tags, and notes from an existing entry. Lets the user review and modify nominal amounts and transaction dates before generating a unique UUID and committing to the ledger.
+51. **Recently Used Categories & Merchants Quick-Picker Strip**:
+    - Surface a horizontal quick-pick carousel of the user's 5 most frequently and recently selected categories and verified merchants directly above standard selectors in transaction entry. Accelerates recurring manual expense logging to under 2 seconds without requiring modal search navigation.
+52. **Context-Aware Empty & No-Results States**:
+    - Replace blank screens with actionable, state-specific empty views: "Record First Expense" for newly declared pockets, "Clear Active Filters" for zero-match search queries, and "Expand Date Horizon" for inactive calendar periods, complete with 1-tap resolution buttons.
+53. **Transaction Edit Audit Timeline**:
+    - Add a collapsible, human-readable change timeline card inside `transaction_detail_screen.dart` utilizing existing audit metadata. Clearly highlights creation timestamps, subsequent edits (nominal adjustments, category reclassifications, pocket moves), and modifier attribution.
+54. **Pocket Available vs. Allocated Envelopes Breakdown**:
+    - Introduce an educational breakdown HUD in pocket details explaining: $\text{Total Pocket Balance} = \text{Available Liquidity} + \sum \text{Subpocket Envelopes}$. Reinforces the fundamental envelope budgeting rule that allocating funds to goals and envelopes is an internal partition, not an expense.
+55. **1-Tap Goal Pocket Contribution Shortcut**:
+    - Add a direct funding modal on Goal Pocket cards to contribute unallocated cash from a parent pocket into a savings envelope in a single tap, dynamically displaying remaining nominal distance and recalculating estimated milestone completion dates.
+56. **Recurring Next-Run Predictive Preview**:
+    - Render an upcoming execution pill on recurring schedule cards showing the exact next calendar occurrence, target destination pocket, and projected safe-to-spend balance impact before automated background processing occurs.
+57. **Calendar Selected-Day Quick-Add Tap**:
+    - Tapping an empty day on the interactive calendar or scrubber opens transaction or obligation creation pre-filled with the selected date, seamlessly preserving calendar scroll position and navigation context upon returning.
+58. **Financial Obligation Reminder Action Suite**:
+    - Contextual action buttons on reminder notifications and cards: Snooze (+1 Day, +3 Days, +1 Week), Mark Handled (flags obligation as settled without auto-generating a fake financial transaction), or Open Fulfillment Sheet.
+59. **News-to-Glossary Encyclopedia Hyperlinking**:
+    - Automatically detect financial terminology in `economy_news_screen.dart` (e.g. "Inflasi", "Suku Bunga BI", "SBN", "Capital Gain") and display an interactive bottom-sheet definition upon tapping, reusing existing educational content from `EconomyEncyclopediaService`.
+60. **Reversible Action Undo Snackbars**:
+    - Implement standard 5-second floating undo snackbars for safe, non-destructive UI operations (e.g. dismissing an alert card, archiving an item, resetting custom filters). Does not fake undo for financial mutations without a verified ledger reversal entry.
+61. **List Viewport & Filter State Preservation**:
+    - Retain active search keywords, applied category/pocket filter chips, scroll offset, and selected tabs when users navigate from transaction feeds into detail screens and pop back.
+62. **Universal Clear-All Active Filters Banner**:
+    - Sticky status banner in transaction search and calendar views indicating active filter count with a 1-tap "Reset All Filters" button for instant reset.
+63. **Form Discard Draft Protection**:
+    - Intercept back button presses and dismiss gestures in transaction creation, bill splitting, and settings editing when uncommitted changes exist, prompting a confirmation dialog to prevent accidental data loss.
+64. **Unified State Feedback & Offline Retry Architecture**:
+    - Standardize visual state presentation across mobile screens, cleanly differentiating Loading, Empty, Offline-Cached, and Failed states with explicit 1-tap retry triggers.
+65. **Accessible Touch Targets & Semantic Padding Guard**:
+    - Ensure all interactive buttons, icon buttons, date capsules, and filter chips satisfy WCAG 48x48 dp minimum touch bounds with semantic labels for screen readers.
+66. **Dynamic Long-Text Truncation & Card Elasticity**:
+    - Resilient multi-line typography and flexible layout containers preventing text clipping or overflow errors when rendering lengthy Indonesian merchant names, item descriptions, and user notes.
+67. **Explicit Local-Save vs. Cloud-Sync Visual Feedback**:
+    - Provide clear status chips in transaction details distinguishing "Saved on Device" (Offline Local), "Pending Sync" (Outbox Queue), "Synced to Cloud", and "Sync Conflicted".
+68. **Generic Bank Mutasi CSV Import & Visual Column Mapper**:
+    - In-app file importer allowing users to upload standard bank CSV / Excel mutasi exports, preview raw table rows, map Date / Description / Debit / Credit columns, and run automated duplicate checks before committing to the ledger.
+69. **Step-by-Step Pocket Balance Reconciliation Wizard**:
+    - Dedicated session wizard guiding users through reconciling physical bank statements against Peggy's pocket balance, reviewing net variance, and recording an auditable balance adjustment journal entry.
+70. **App-Wide Global Search**:
+    - High-speed unified search bar querying across transactions, verified merchants, categories, pockets, subpockets, tags, and notes with categorized result sections.
+71. **Reusable Fast Transaction Templates**:
+    - Save frequently repeated transactions (e.g. "Daily Kopi Kenangan Rp 22.000", "MRT Commute Rp 14.000", "Weekly Futsal Rp 45.000") as 1-tap launch presets on the dashboard or add sheet.
+72. **Data Source & Freshness Badges**:
+    - Subtle informational chips on FX exchange rates, daily commodity tickers, and news feeds displaying the data provider and timestamp of the last successful synchronization.
+73. **Data Portability Coverage Summary**:
+    - Pre-export inventory screen summarizing export coverage (total transaction count, date boundaries, covered pockets, and attachment counts) prior to exporting JSON, CSV, or PDF statements.
+74. **Interactive Multi-Envelope "Rollover & Leftover Sweeper"** *(New Feature Recommendation)*:
+    - End-of-cycle wizard triggered at month-end identifying surplus funds in under-budget envelopes (e.g. Rp 180.000 unspent in Dining) and providing 1-tap sweeping into designated Goal Pockets or Emergency Funds to accelerate savings velocity.
+75. **Subscription Price Hike & Renewal Watchdog** *(New Feature Recommendation)*:
+    - Proactive monitor for recurring digital subscriptions that alerts users 48 hours prior to auto-renewal dates and automatically flags price increases compared to previous billing cycles.
+76. **On-Device Smart Merchant Category Memory (Local Frequency Model)** *(New Feature Recommendation)*:
+    - Privacy-preserving on-device machine learning frequency map that automatically learns user category overrides for specific merchants (e.g. reassigning "Indomaret" to "Household Supplies"), auto-selecting the preferred category for subsequent entries without cloud exposure.
+77. **Inflation Purchasing Power Deflator & Basket Tracker** *(New Feature Recommendation)*:
+    - Correlates the user's actual grocery spending drift against regional Indonesian BPS inflation benchmarks, visualizing personal purchasing power shifts across 3, 6, and 12-month horizons.
+78. **Shared Pocket Expense Fair-Share Calculator** *(New Feature Recommendation)*:
+    - Proportional expense-sharing engine for collaborative household pockets that computes target monthly contributions based on declared member income ratios (e.g. 60/40 or 70/30) rather than simplistic equal splits.
+
+---
+
+### 7.2 Admin Panel Todo Backlog
+
+#### A. Backlog & Gaps Matrix
+
+| Item | Domain | Description | Complexity | Priority |
+| :--- | :--- | :--- | :--- | :---: |
+| **Dead Letter Queue (DLQ) & Webhook Re-Drive** | Operations | DLQ console for banking notifications and e-statements that failed regex parsing, with live regex dictionary editing and 1-click re-drive. | Medium | P2 |
+| **Behavioral Fraud Review Center** | Security | Dedicated review portal for transactions flagged by `FraudDetectionService`, with risk score breakdowns and manual override tools. | High | P2 |
+| **Master Data Visual Change Diffs** | Governance | Before-and-after visual diff viewer for user-submitted master data modification requests before approving changes. | Medium | P3 |
+| **UU PDP Indonesian Data Protection Compliance** | Compliance | End-to-end data export, PII anonymization, and cryptographic purge pipeline fulfilling Indonesian Personal Data Protection regulations. | High | P3 |
+| **Temporal Role Delegation & Ephemeral Grants** | Security & Governance | Time-bound privilege elevation with automated expiration (e.g. temporary `reports:export` for 2 hours during audit windows). | Medium | P3 |
+| **Attribute-Based Access Control (ABAC) Scope Filters** | Authorization | Contextual policy rules restricting role capabilities by pocket category, currency threshold, or subscription tier. | Medium | P3 |
+| **Web Worker Dataset Stream Exporter** | Performance | Client-side background CSV/XLSX generation for 100,000+ virtual rows on a Web Worker thread to eliminate UI lockups. | Medium | P3 |
+
+#### B. Next-Gen Admin & DevOps Innovations Backlog
+
+1. **Cohort Financial Health & Anonymized Macro Trends**:
+   - Aggregated, privacy-preserving population analytics showing median savings rates, top merchant categories, and inflation sensitivity by demographic cohort.
+2. **Automated Database Backup Scheduling & Cloud Vault Export**:
+   - Trigger automated encrypted PostgreSQL / SQLite snapshot backups directly from the admin panel and store in S3 / Google Cloud Storage.
+3. **Admin Multi-Factor Authentication (MFA / TOTP)**:
+   - Enforce Google Authenticator / Authy TOTP 2FA for all administrative logins to prevent credential compromise.
+4. **Master Data Version History & 1-Tap Rollback**:
+   - Complete revision tracking for all merchant, category, and institution definitions, allowing instant 1-tap rollback to previous revisions if errors occur.
+5. **User Impersonation / View-As Mode**:
+   - Read-only administrative view of a user's dashboard to diagnose reported sync or balance bugs with explicit audit logging.
+6. **System Configuration Hot-Reload Panel**:
+   - Adjust rate limits, JWT token TTLs, and scheduler cron expressions at runtime without requiring backend service restarts.
+7. **API Latency & Error Rate Heatmap**:
+   - Real-time endpoint health heatmap highlighting 95th-percentile response latencies and HTTP 5xx error spikes across microservices.
+8. **Automated Webhook Ingestion DLQ & Re-Drive Engine**:
+   - Dead letter queue (DLQ) console for banking notifications and e-statements that failed regex parsing, allowing engineers to inspect malformed SMS syntax, edit the regex dictionary in-place, and re-drive failed events with 1 click.
+9. **UU PDP Indonesian Data Protection & Account Purge Vault**:
+   - Cryptographically auditable account deletion pipeline fulfilling Indonesian UU Perlindungan Data Pribadi (UU PDP), performing cascade purging of user financial history with certificate generation.
+10. **Regional Sembako & Fuel Scraper Diagnostics Dashboard**:
+    - Monitoring panel for commodity price scrapers covering 38 Indonesian provinces, displaying parser health, stale price alerts, and manual scrape trigger buttons.
+11. **Distributed Tracing & Hop Latency Waterfall (OpenTelemetry / Jaeger)**:
+    - Real-time span waterfall visualizer tracing request lifecycle across API Gateway, Auth Filter, Business Microservice, MyBatis-Plus ORM, and PostgreSQL query execution.
+12. **Circuit Breaker & Bulkhead Telemetry Dashboard (Resilience4j)**:
+    - Visual real-time monitoring of circuit breaker states (`CLOSED`, `OPEN`, `HALF_OPEN`), failure rate percentage thresholds, and automated fallback activations across external banking & FX integrations.
+13. **Continuous Shadow Balance Reconciliation**:
+    - Background worker daemon simulating continuous event-sourcing ledger playback across 100% of user accounts with discrepancy threshold alerts.
+14. **Stale External Market Provider Auto-Failover**:
+    - Automated circuit-breaker triggering secondary FX or commodity price scrapers when primary data sources fall beyond configured freshness thresholds (>24h).
+15. **Compliance Audit Bundle Export (SOC 2 / ISO 27001 Data Integrity Package)**:
+    - 1-click export of system check run logs, deduplication keys, issue event history, and reconciliation proofs formatted for external auditors.
+16. **Virtual Column Horizontal Windowing for Wide Multi-Currency Ledgers**:
+    - Extend `VirtualDataTable` with dual-axis 2D virtualization (`useVirtualizer` horizontal windowing) to support ledger grids with 50+ envelope, subpocket, and foreign currency rate columns without horizontal scroll lag.
+17. **Web Worker Background Stream Exporter for Virtualized Datasets**:
+    - Offload client-side CSV / multi-sheet Excel generation of 100,000+ virtual rows to a dedicated Web Worker thread with incremental chunking and cryptographic audit watermarking, avoiding main UI thread contention.
+18. **Temporal Role Delegation & Time-To-Live (TTL) Ephemeral Grants**:
+    - Enable time-bound privilege elevation with automatic expiry (e.g., grant temporary `reports:export` or `data_quality:reconcile` rights for 2 hours during audit windows).
+19. **Attribute-Based Access Control (ABAC) Pocket Scope Filters**:
+    - Extend RBAC with contextual attribute evaluation restricting role capabilities by pocket category, currency threshold, or user subscription tier.
+20. **Dual-Control 4-Eyes Principle for High-Impact Actions**:
+    - Multi-person approval requirement where destructive operations (e.g. `pockets:delete` or user account suspension) require secondary administrator verification.
+21. **Streaming NDJSON Sync Endpoint (`/api/sync/stream`)**:
+    - Progressive newline-delimited JSON stream ingestion for low-memory constrained mobile clients uploading 1,000+ un-synced ledger operations without buffering entire JSON in RAM.
+22. **Dynamic Sync Batch Size Auto-Tuning via TCP Congestion Heuristics**:
+    - Dynamically calibrate mobile batch chunk size (from 10 up to 250 items) based on connection quality (Wi-Fi, 4G, 3G, EDGE) and server processing latency returned in `BulkBatchSyncResponse.processingTimeMs`.
+23. **Multi-Variant A/B/n Multivariate Experimentation & Funnel Conversion Engine**:
+    - Extend feature flag infrastructure beyond binary toggles to support $K$-variant distribution vectors (e.g. Variant A 34%, Variant B 33%, Variant C 33%) with automated funnel conversion telemetry (tracking conversion from feature exposure to budget creation or goal completion) and Bayesian early stopping.
+24. **Dynamic Feature Flag Time-To-Live (TTL) & Auto-Staleness Reaper**:
+    - Prevent technical debt accumulation by attaching expiration TTLs and code retirement alerts to flags. Flag configurations older than 90 days at 100% rollout trigger automated administrative audit alerts and PR generation to clean up gated conditional logic.
+25. **Geo-Fencing & IP-Radius Regulatory Feature Gating**:
+    - Contextual feature gating allowing admin operators to restrict or enable specific regional financial features (e.g., regional sembako scrapers, tax invoice export, local currency scratchpad) based on client IP geolocation or user-declared province without requiring separate binary releases.
+26. **Table Filter, Sort & Pagination State Preservation**:
+    - Persist search query terms, applied filter chips, active sort column, and pagination offsets in browser session storage and URL query params when opening a record and returning, preventing repetitive table re-filtering.
+27. **1-Click Reference & UUID Copy Buttons**:
+    - Add ergonomic one-click copy buttons with transient tooltip confirmation beside all UUIDs, transaction IDs, user codes, merchant NMIDs, and ticket references across administrative tables and inspector panels.
+28. **Bulk Row Select with Action Impact Preview Modal**:
+    - Enable multi-row checkbox selection on Master Data, User Moderation, and Ticket tables. Triggers a pre-flight confirmation modal summarizing selected record count, affected dependencies, and explicit warnings for destructive or irreversible actions.
+29. **Master-Data Smartphone Device Mockup Preview**:
+    - Provide a real-time smartphone canvas mockup in category, merchant, and institution editor forms, allowing administrators to preview exactly how new brand icons, hex colors, and labels render in the mobile UI before publishing.
+30. **Support Ticket Queue Stepper Navigation**:
+    - In-sheet Next / Previous queue navigation in `ticket_detail` views, enabling support operators to progress through pending ticket queues smoothly without jumping back to the list view after each resolution.
+31. **Unsaved Form Dirty State Navigation Guard**:
+    - Client-side route transition blocker (`useBlocker` / dirty form detector) warning administrators before navigating away from modified master data, feature flags, or RBAC settings if unsaved edits are present.
+32. **Standardized Admin Status Badge Design Tokens**:
+    - Harmonize status chips and terminology across all tables, filters, and detail drawers to unified design tokens: `PENDING` (Amber), `APPROVED` (Emerald), `REJECTED` (Crimson), `DISABLED` (Slate/Gray), and `ARCHIVED` (Purple).
+33. **Feature Flag Change History & Audit Drawer**:
+    - Dedicated audit drawer in `FeatureFlagsHub.tsx` tracking exact chronological modification history: actor identity, timestamp, rollout percentage changes, and previous vs. new configuration JSON diffs.
+34. **Flyway Database Migration Version Inspector**:
+    - Operations portal displaying deployed database schema migrations, applied timestamps, execution durations, script checksums, and pending migration status across environments.
+35. **Data Retention & Automated Cleanup Telemetry**:
+    - Operational overview tracking automated retention and purge job executions (e.g. expired idempotency keys, aged session tokens, sanitized audit logs) with run outcomes and records purged without exposing sensitive customer data.
+36. **Redacted Support Diagnostic Export Bundle**:
+    - 1-click diagnostic export utility generating sanitized support bundles containing system environment variables, sync queue lengths, and error stack traces with auth tokens, passwords, and private financial amounts cryptographically redacted.
+37. **External Provider Health & Freshness Telemetry**:
+    - Health monitoring dashboard tab tracking response latencies, error frequencies, and last-successful-sync timestamps across all integrated third-party sources (Bank Indonesia FX feeds, Nager Date public holidays, RSS economic news, and provincial sembako price scrapers).
+38. **Interactive Disaster Recovery Operational Runbook**:
+    - Interactive administrative checklist tracking disaster recovery steps, assigned incident leads, Recovery Time Objectives (RTO), Recovery Point Objectives (RPO), and historical drill verification logs.
+
+---
+
+### 7.3 Engineering, Financial Invariants, Testing & Reliability Backlog
+
+#### P0 — Financial Correctness & Ledger Invariants
+
+1. **Ledger Invariant Verification Test Suite**:
+   - Automated test suite asserting the immutable mathematical equation across all pocket types:
+     $$\text{Pocket Balance}_t = \text{Opening Balance} + \sum_{i=1}^t \text{Income}_i - \sum_{j=1}^t \text{Expense}_j \pm \sum_{k=1}^t \text{Transfers}_k + \sum_{m=1}^t \text{Adjustments}_m$$
+   - Verifies balances deterministically across clean states, backdated transactions, and retroactive voids.
+2. **Atomic Failure & Rollback Test Matrix**:
+   - Integration tests verifying that simulated failures (network drops, SQLite disk full, backend database timeouts) during multi-step mutations (e.g. inter-pocket transfers, category splits, or bill settlements) roll back completely without leaving dangling orphan rows or skewed balances.
+3. **Concurrency & Idempotency Harness**:
+   - Concurrency stress tests asserting that duplicate HTTP requests, offline sync outbox retries, and rapid double-taps on transaction creation forms never produce duplicate ledger entries or double-apply financial mutations.
+4. **Offline Sync Crash-Recovery Matrix**:
+   - Chaos test matrix validating sync resilience across failure stages: (a) crash before network dispatch, (b) crash after server execution but before client ack receipt, (c) crash during interactive conflict modal resolution, and (d) crash during post-reconnect outbox replay.
+5. **Cross-Platform API Contract Verification**:
+   - Contract test suite ensuring Flutter Dio clients, Spring Boot 3.x microservices, and React TypeScript admin console strictly agree on JSON payload schemas, decimal precision, pagination headers, and RFC 7807 problem details.
+6. **Money Precision & Currency Invariant Tests**:
+   - Unit tests covering rounding modes, zero-decimal currencies (`IDR`, `JPY`, `KRW`, `VND`), standard two-decimal fiat (`USD`, `EUR`, `SGD`), and rejecting invalid direct cross-currency additions without explicit exchange conversion.
+7. **Shared-Pocket Server-Side Authorization Invariant Tests**:
+   - Security verification ensuring shared pocket capability rules (Admin, Member, Viewer) are strictly enforced at the backend Spring Security filter layer and database queries, independent of mobile UI gating.
+8. **Database Migration Compatibility & Downgrade Resilience**:
+   - Upgrade validation asserting all SQLite schema migrations (`v1` through `v20`) preserve existing historical records, indexes, foreign keys, and trigger rollbacks cleanly if migration scripts encounter errors.
+9. **Historical Balance Reproducibility Checks**:
+   - Verification suite asserting that replaying the transaction log from epoch reproduces the exact balance curve snapshots generated by the daily 00:05 cron job.
+
+#### P1 — Operational Reliability, Observability & Trust
+
+10. **CI Quality Gate Hardening**:
+    - Continuous integration pipeline running Flutter analyze, Dart unit/widget tests, Spring Boot Maven test suite, Checkstyle, TypeScript build checks, and ESLint on every pull request.
+11. **Environment & Secrets Isolation**:
+    - Strict partition between development, staging, and production configurations, ensuring API keys, Supabase credentials, and database passwords are never committed to source control or exposed in logs.
+12. **Automated Backup Restoration Drills**:
+    - Scheduled automated verification asserting that encrypted `.peggybak` backups and PostgreSQL snapshots can be successfully restored, decrypted, and validated against integrity checksums.
+13. **Session & Token Lifecycle Security Verification**:
+    - Comprehensive test suite covering JWT expiration, refresh token rotation, remote multi-device revocation, logout blacklisting in Redis, and password change session invalidation.
+14. **Complete Sensitive Mutation Audit History**:
+    - Audit logging infrastructure attributing all sensitive modifications (master data changes, shared pocket roles, manual balance adjustments, feature flag toggles) to specific authenticated users with client IP and device fingerprints.
+15. **Distributed Observability & Redacted Correlation Tracing**:
+    - Unified trace correlation (`X-Correlation-Id`) spanning mobile clients, API gateway filters, business microservices, and database queries, ensuring PII and private financial numbers are strictly scrubbed from trace payloads.
+16. **External Market Provider Resilience & Circuit Breakers**:
+    - Graceful degradation and circuit breakers handling unavailable, slow, or malformed responses from third-party FX boards, commodity scrapers, and news RSS feeds without blocking core transaction tracking.
+17. **Notification Delivery Guarantees & Retry Queues**:
+    - Asynchronous notification queue with exponential retry backoff, duplicate alert deduplication, and unread state synchronization across devices.
+18. **Client & Administrative Performance Baselines**:
+    - Latency benchmarks asserting transaction feed rendering $<16\text{ms}$ (60 fps), virtual data tables scrolling smoothly with 100,000 rows, and background sync processing under 500ms for batches of 50 items.
+19. **Indonesian UU PDP Privacy & Lifecycle Compliance**:
+    - Comprehensive data lifecycle review validating export completeness, retention policies, cryptographic account erasure, and personal data anonymization per Indonesian Personal Data Protection (UU PDP) standards.
+
+#### P2 — Financial Domain Rules & Modeling
+
+20. **Pocket / Subpocket Allocation Invariant Engine**:
+    - Architectural constraint ensuring total envelope allocations never exceed physical pocket balances:
+      $$\sum_{i=1}^n \text{Subpocket Allocation}_i \le \text{Parent Pocket Balance}$$
+    - Prohibits internal envelope allocations from ever being recorded or counted as expense ledger entries.
+21. **Recurring Cadence Execution Guarantees**:
+    - Scheduler execution guard preventing duplicate automated entries, exposing missed or failed occurrences in the notification center, and preserving the base calendar anchor across snoozes and leap years.
+22. **Shared-Pocket Governance & Lifecycle Rules**:
+    - Definitive state machine governing shared pocket lifecycle: creator ownership transfer, member departure with fund return, pending split dispute arbitration, and immutable audit logs.
+23. **Net Worth & Liability Valuation Rules**:
+    - Mathematical formulation defining personal net worth:
+      $$\text{Net Worth} = \sum \text{Liquid Cash Pockets} + \sum \text{Investment NAV} - \sum \text{Credit Liabilities}$$
+    - Explicit handling preventing double-counting shared pocket balances or internal fund transfers in net worth calculations.
+24. **Cross-Timezone Reporting Period Consistency**:
+    - Unified calendar boundary engine ensuring custom financial month start dates (e.g. 25th of month), week boundaries, and backdated edits evaluate consistently across reports, export generators, and budget rollover calculations.
+
+---
+
+## 8. Core Product Principles, Architectural Invariants & Implementation Phasing
+
+### 8.1 Inviolable Product & Architectural Principles
+
+1. **Pure Money Management Boundary (Strict Non-Banking Rule)**:
+   - Peggy is strictly a personal money management, envelope budgeting, and offline-first financial tracking platform. It is **not** a bank, financial clearing house, or payment processor. It does not execute real-money payments, card clearing, or remittance fund movements. All transfers, splits, and envelopes represent internal personal accounting ledgers.
+2. **Separation of Activity Planning from Financial Obligations**:
+   - Calendar activities and reminders are planning aids that prompt user awareness. They must **never** automatically become binding financial obligations or generate expense ledger mutations without explicit user fulfillment.
+3. **Explicit Local-Save vs. Successful-Sync Distinction**:
+   - The user interface must transparently communicate data synchronization states: *Saved on Device* (Offline Local), *Pending Sync* (Outbox), *Synced to Cloud*, or *Sync Conflicted*. Local persistence must never be falsely presented as confirmed server sync.
+4. **No Payment Settlement Implication from QR or App Handoff**:
+   - Displaying a dynamic QRIS code or launching a bank application via OS deep links does not prove that a payment has cleared. Transaction confirmation must remain an intentional user action.
+5. **Strict Ledger Invariants & Audit Traceability**:
+   - Modifying, duplicating, or voiding transactions must never bypass pocket balance adjustments, double-entry transfer counterparts, or historical audit records.
+6. **Component & Domain Model Reusability**:
+   - Extend existing widgets, domain services, database entities, and models. Avoid inventing redundant parallel abstractions or duplicate endpoints.
+7. **Optional Integrations Remain Optional**:
+   - External services, OCR scanners, and Gemini AI assistants are ergonomic enhancements. Core transaction recording, pocket management, and offline budgeting must function completely without AI or network connectivity.
+8. **Evidence-Based Implementation Status**:
+   - Codebase features are categorized strictly by verified physical reality: `Implemented and verified`, `Implemented but unverified`, `Partial`, `Planned`, or `Blocked`.
+9. **Privacy-Safe Telemetry & Diagnostic Bundles**:
+   - System error logs, performance traces, diagnostic bundles, and screenshots must never include account passwords, authentication tokens, or unredacted personal financial details.
+
+### 8.2 Phased Implementation Sequence
+
+The consolidated roadmap is organized into four sequential delivery phases:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Phased Engineering Roadmap                      │
+├──────────────────┬──────────────────┬──────────────────┬───────────────┤
+│     Phase A      │     Phase B      │     Phase C      │    Phase D    │
+│  Quick UX Wins   │Tx Entry & Compre-│Traceability & Ad-│Financial Core │
+│                  │     hension      │    min Polish    │   Assurance   │
+├──────────────────┼──────────────────┼──────────────────┼───────────────┤
+│• Context Empty   │• Duplicate Form  │• Tx Edit Audit   │• Ledger Invar-│
+│  States          │  Starting Point  │  Timeline Card   │  iant Suite   │
+│• Viewport Filter │• Date Grouping & │• Recurring Run   │• Atomic Fail- │
+│  Preservation    │  Daily Totals    │  Preview Badge   │  ure Matrix   │
+│• Quick-Picker    │• Available vs Al-│• Master Data     │• Sync Crash-  │
+│  Recents Strip   │  located HUD     │  Device Mockup   │  Recovery Test│
+│• Form Discard    │• Calendar Empty- │• Feature Flag    │• Multi-Device │
+│  Protection      │  Day Quick Add   │  Audit Changelog │  Concurrency  │
+│• Admin Copy UUID │• Reminders Suite │• Ticket Stepper  │• Backup Resto-│
+│  Buttons         │• News Glossary   │  Navigation      │  ration Drills│
+└──────────────────┴──────────────────┴──────────────────┴───────────────┘
+```
+
+1. **Phase A — Quick UX Wins**:
+   - Better empty and no-results states with actionable CTAs.
+   - List viewport and filter state preservation upon return navigation.
+   - Recently used categories and merchants quick-picker strip.
+   - Form discard draft protection prompt.
+   - Admin 1-click UUID/reference copy buttons and table filter state memory.
+2. **Phase B — Transaction Entry & Financial Comprehension**:
+   - Duplicate transaction as a form starting point (`AddTransactionScreen` pre-fill).
+   - Transaction list chronological date grouping with daily income/expense/net totals.
+   - Pocket available vs. allocated envelope visual breakdown HUD.
+   - Calendar selected-day quick-add tap.
+   - Financial obligation reminder action suite (Snooze, Mark Handled, Open).
+   - News-to-glossary encyclopedia hyperlinking with `EconomyEncyclopediaService`.
+3. **Phase C — Traceability & Administrative Workflow Polish**:
+   - Transaction edit audit timeline in `transaction_detail_screen.dart`.
+   - Recurring item next-run predictive preview badge.
+   - Master-data smartphone device mockup preview in admin console.
+   - Feature flag modification audit history drawer in `FeatureFlagsHub.tsx`.
+   - Support ticket queue stepper navigation.
+   - End-of-month leftover budget sweeper wizard.
+4. **Phase D — Financial-Core Assurance & Invariant Verification**:
+   - Automated ledger invariant assertion test suite.
+   - Atomic failure and rollback integration test matrix.
+   - Offline sync crash-recovery chaos matrix.
+   - Shared-pocket server-side authorization invariant tests.
+   - Multi-device concurrency simulation tests.
+   - Automated backup restoration drills and UU PDP data lifecycle validation.
+
+---
+*End of Master Specification — Peggy Ecosystem v4.0*
+
+

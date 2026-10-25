@@ -19,4 +19,5 @@ public class UserProfile extends BaseEntity {
 	private BigDecimal disciplineScore;
 	private BigDecimal impulsivenessScore;
 	private BigDecimal consistencyScore;
+	private String timezone;
 }

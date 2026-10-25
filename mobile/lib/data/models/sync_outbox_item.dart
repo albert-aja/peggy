@@ -77,6 +77,28 @@ class SyncOutboxItem {
   }
 
   Map<String, dynamic> toBackendOperation() {
+    final rawDate = payload['date'] ?? payload['transaction_time'] ?? createdAt.toIso8601String();
+    DateTime? dt;
+    if (rawDate is DateTime) {
+      dt = rawDate;
+    } else if (rawDate is String) {
+      dt = DateTime.tryParse(rawDate);
+    }
+    final formattedTime = dt != null ? dt.toUtc().toIso8601String() : createdAt.toUtc().toIso8601String();
+
+    String? metadata;
+    if (payload['metadata'] != null) {
+      metadata = payload['metadata'].toString();
+    } else if (payload['splits_json'] != null) {
+      try {
+        metadata = jsonEncode({'splits': jsonDecode(payload['splits_json'] as String)});
+      } catch (_) {}
+    } else if (payload['splits'] != null) {
+      try {
+        metadata = jsonEncode({'splits': payload['splits']});
+      } catch (_) {}
+    }
+
     return {
       'operationId': operationId,
       'type': operationType,
@@ -87,7 +109,8 @@ class SyncOutboxItem {
       'category': payload['category'],
       'merchantName': payload['merchant_name'] ?? payload['title'],
       'description': payload['description'],
-      'transactionTime': payload['date'] ?? payload['transaction_time'] ?? createdAt.toIso8601String(),
+      'metadata': metadata,
+      'transactionTime': formattedTime,
       'version': version,
     };
   }

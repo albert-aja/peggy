@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react'
-import { X, AlertCircle, CheckCircle, Info } from 'lucide-react'
+import { X, AlertCircle, CheckCircle, Info, AlertTriangle } from 'lucide-react'
 
-type ToastType = 'error' | 'success' | 'info'
+export type ToastType = 'error' | 'success' | 'info' | 'warning'
 
 interface ToastItem {
   id: number
@@ -9,11 +9,13 @@ interface ToastItem {
   type: ToastType
 }
 
-interface ToastContextValue {
+export interface ToastContextValue {
   toast: {
     error: (message: string) => void
     success: (message: string) => void
     info: (message: string) => void
+    warning: (message: string) => void
+    showToast: (message: string, type?: ToastType) => void
   }
 }
 
@@ -27,7 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
-  const add = useCallback((message: string, type: ToastType) => {
+  const add = useCallback((message: string, type: ToastType = 'info') => {
     const id = ++counter.current
     setToasts((prev) => [...prev, { id, message, type }])
     setTimeout(() => dismiss(id), 5000)
@@ -37,6 +39,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     error: (message: string) => add(message, 'error'),
     success: (message: string) => add(message, 'success'),
     info: (message: string) => add(message, 'info'),
+    warning: (message: string) => add(message, 'warning'),
+    showToast: (message: string, type: ToastType = 'info') => add(message, type),
   }
 
   return (
@@ -57,12 +61,14 @@ function ToastBanner({ item, onDismiss }: { item: ToastItem; onDismiss: (id: num
     error: <AlertCircle size={16} className="shrink-0 text-red-400" />,
     success: <CheckCircle size={16} className="shrink-0 text-green-400" />,
     info: <Info size={16} className="shrink-0 text-blue-400" />,
+    warning: <AlertTriangle size={16} className="shrink-0 text-amber-400" />,
   }
 
   const styles: Record<ToastType, string> = {
     error: 'border-red-500/30 bg-red-950/90',
     success: 'border-green-500/30 bg-green-950/90',
     info: 'border-blue-500/30 bg-blue-950/90',
+    warning: 'border-amber-500/30 bg-amber-950/90',
   }
 
   return (

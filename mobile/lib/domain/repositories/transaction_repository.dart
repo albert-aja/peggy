@@ -1,11 +1,20 @@
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
 import 'package:peggy/data/models/transaction_audit_entry.dart';
+import 'package:peggy/data/models/transaction_category_split.dart';
 
 /// Abstract contract for transaction storage, outbox queuing, and synchronization.
 abstract class ITransactionRepository {
-  /// Retrieve all non-deleted transactions for a user
-  Future<List<Transaction>> getTransactions(String userId, {bool includeVoided = true});
+  /// Retrieve transactions for a user with optional limit and offset pagination
+  Future<List<Transaction>> getTransactions(
+    String userId, {
+    bool includeVoided = true,
+    int? limit,
+    int? offset,
+  });
+
+  /// Count total transactions stored in local database
+  Future<int> getTransactionCount(String userId, {bool includeVoided = true});
 
   /// Retrieve a single transaction by ID and user
   Future<Transaction?> getById(String id, String userId);
@@ -89,5 +98,11 @@ abstract class ITransactionRepository {
 
   /// Clear all local transaction data for a user
   Future<void> clearAll(String userId);
+
+  /// Retrieve category splits for a specific transaction
+  Future<List<TransactionCategorySplit>> getSplitsForTransaction(String transactionId);
+
+  /// Save or replace category splits for a specific transaction
+  Future<void> saveSplits(String transactionId, List<TransactionCategorySplit> splits);
 }
 

@@ -100,10 +100,64 @@ class SchedulerService {
     await _saveRules();
   }
 
+  Future<RecurringTransaction> snoozeRule(String id, DateTime untilDate) async {
+    await loadRules();
+    final idx = _rules.indexWhere((r) => r.id == id);
+    if (idx < 0) {
+      throw StateError('Recurring rule not found: $id');
+    }
+    final rule = _rules[idx];
+    final updated = rule.copyWith(snoozedUntil: untilDate);
+    _rules[idx] = updated;
+    await _saveRules();
+    return updated;
+  }
+
+  Future<RecurringTransaction> unsnoozeRule(String id) async {
+    await loadRules();
+    final idx = _rules.indexWhere((r) => r.id == id);
+    if (idx < 0) {
+      throw StateError('Recurring rule not found: $id');
+    }
+    final rule = _rules[idx];
+    final updated = rule.copyWith(clearSnooze: true);
+    _rules[idx] = updated;
+    await _saveRules();
+    return updated;
+  }
+
+  /// Skips a single upcoming or due occurrence without deleting or corrupting
+  /// the overarching recurring rule. Advances next execution date to the following cycle.
+  Future<RecurringTransaction> skipRuleOccurrence(String id) async {
+    await loadRules();
+    final idx = _rules.indexWhere((r) => r.id == id);
+    if (idx < 0) {
+      throw StateError('Recurring rule not found: $id');
+    }
+    final rule = _rules[idx];
+    final now = DateTime.now();
+
+    // Advance nextExecutionDate from original cadence base
+    DateTime nextDate = rule.computeNextDate(fromDate: rule.nextExecutionDate);
+    // Ensure next date is strictly in the future
+    while (!nextDate.isAfter(now)) {
+      nextDate = rule.computeNextDate(fromDate: nextDate);
+    }
+
+    final updated = rule.copyWith(
+      nextExecutionDate: nextDate,
+      clearSnooze: true,
+      lastSkippedDate: now,
+    );
+    _rules[idx] = updated;
+    await _saveRules();
+    return updated;
+  }
+
   /// Get count of rules that are due right now
   int getDueRulesCount() {
     final now = DateTime.now();
-    return _rules.where((r) => r.isActive && !r.nextExecutionDate.isAfter(now)).length;
+    return _rules.where((r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now)).length;
   }
 
   /// Send reminder notifications for transactions due in the next 24 hours
@@ -111,7 +165,9 @@ class SchedulerService {
     final now = DateTime.now();
     final threshold = now.add(const Duration(hours: 24));
     final upcoming = _rules.where(
-      (r) => r.isActive && r.nextExecutionDate.isAfter(now) && !r.nextExecutionDate.isAfter(threshold),
+      (r) => r.isActive &&
+          r.effectiveNextExecutionDate.isAfter(now) &&
+          !r.effectiveNextExecutionDate.isAfter(threshold),
     ).toList();
 
     for (final rule in upcoming) {
@@ -136,7 +192,7 @@ class SchedulerService {
       await loadRules();
       final now = DateTime.now();
       final due = _rules
-          .where((r) => r.isActive && !r.nextExecutionDate.isAfter(now))
+          .where((r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now))
           .toList();
 
       for (final rule in due) {
@@ -153,7 +209,14 @@ class SchedulerService {
         );
         try {
           await _txService.addTransaction(tx);
-          final updated = rule.copyWith(nextExecutionDate: rule.computeNextDate());
+          DateTime nextDate = rule.computeNextDate(fromDate: rule.nextExecutionDate);
+          while (!nextDate.isAfter(now)) {
+            nextDate = rule.computeNextDate(fromDate: nextDate);
+          }
+          final updated = rule.copyWith(
+            nextExecutionDate: nextDate,
+            clearSnooze: true,
+          );
           final idx = _rules.indexWhere((r) => r.id == rule.id);
           if (idx >= 0) _rules[idx] = updated;
 
@@ -179,6 +242,57 @@ class SchedulerService {
 
     return created;
   }
+
+  /// Immediately executes a single recurring rule by ID, creating a completed ledger
+  /// transaction, advancing the cadence anchor cleanly to the following cycle, and
+  /// clearing any active snooze window.
+  Future<Transaction> executeRuleNow(String id, {bool bypassAuth = false}) async {
+    if (!_authService.isAuthenticated && !bypassAuth) {
+      throw StateError('User not authenticated');
+    }
+    await loadRules();
+    final idx = _rules.indexWhere((r) => r.id == id);
+    if (idx < 0) {
+      throw StateError('Recurring rule not found: $id');
+    }
+    final rule = _rules[idx];
+    final now = DateTime.now();
+
+    final tx = Transaction(
+      id: const Uuid().v4(),
+      title: rule.title,
+      amount: rule.amount,
+      type: rule.type == 'income'
+          ? TransactionType.income
+          : TransactionType.expense,
+      category: rule.category,
+      date: now,
+      description: rule.description ?? 'Executed recurring commitment: ${rule.title}',
+    );
+
+    await _txService.addTransaction(tx);
+
+    DateTime nextDate = rule.computeNextDate(fromDate: rule.nextExecutionDate);
+    while (!nextDate.isAfter(now)) {
+      nextDate = rule.computeNextDate(fromDate: nextDate);
+    }
+    final updated = rule.copyWith(
+      nextExecutionDate: nextDate,
+      clearSnooze: true,
+    );
+    _rules[idx] = updated;
+    await _saveRules();
+
+    _notificationService.dispatchRecurringNotification(
+      title: rule.title,
+      amount: rule.amount,
+      type: rule.type,
+      isReminder: false,
+    );
+
+    return tx;
+  }
+
 
   /// Sync local recurring rules with backend
   Future<void> syncWithRemote({ApiDataService? api}) async {

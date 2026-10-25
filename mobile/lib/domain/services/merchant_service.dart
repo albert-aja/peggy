@@ -1,5 +1,6 @@
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
 import 'package:peggy/data/models/merchant_model.dart';
+import 'package:peggy/domain/services/smart_merchant_normalizer.dart';
 
 class MerchantService {
   final ApiDataService? _apiDataService;
@@ -226,5 +227,15 @@ class MerchantService {
       'countryCode': m.countryCode,
       'isVerified': m.isVerified,
     }).toList();
+  }
+
+  /// Cleans ugly bank statement text using regex normalizer
+  String normalizeMerchantText(String rawText) {
+    return SmartMerchantNormalizer.clean(rawText);
+  }
+
+  /// Returns structured normalization result
+  MerchantNormalizationResult analyzeMerchantText(String rawText) {
+    return SmartMerchantNormalizer.normalize(rawText);
   }
 }

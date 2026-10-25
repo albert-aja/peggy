@@ -20,6 +20,8 @@ import 'package:peggy/presentation/screens/estatement_import_screen.dart';
 import 'package:peggy/presentation/screens/budgets_goals_screen.dart';
 import 'package:peggy/presentation/screens/historical_balance_screen.dart';
 import 'package:peggy/domain/services/goal_service.dart';
+import 'package:peggy/domain/services/step_up_auth_service.dart';
+import 'package:peggy/presentation/widgets/orphan_reclaimer_sheet.dart';
 
 class PocketScreen extends StatefulWidget {
   const PocketScreen({super.key});
@@ -733,6 +735,28 @@ class _PocketScreenState extends State<PocketScreen> {
                         );
                         return;
                       }
+
+                      // Biometric Step-Up Authentication for High-Value Transfers
+                      if (StepUpAuthService().isStepUpRequiredForAmount(amt)) {
+                        final authorized = await StepUpAuthService().promptStepUpAuthentication(
+                          context: ctx,
+                          amount: amt,
+                          actionDescription: 'Transfer from ${fromPocket.name} to ${toPocket.name}',
+                          pocketName: fromPocket.name,
+                        );
+                        if (!authorized) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Transfer requires step-up authorization.'),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                          }
+                          return;
+                        }
+                      }
+
                       Navigator.pop(ctx);
                       try {
                         await _service.transferBetweenPockets(
@@ -1091,6 +1115,15 @@ class _PocketScreenState extends State<PocketScreen> {
                                     context,
                                     MaterialPageRoute(builder: (_) => const SharedWalletHubScreen()),
                                   );
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ActionChip(
+                                key: const ValueKey('reclaimer_chip'),
+                                avatar: const Icon(Icons.auto_fix_high_rounded, size: 16, color: Color(0xFF0D9488)),
+                                label: const Text('Reclaimer'),
+                                onPressed: () {
+                                  OrphanReclaimerSheet.show(context).then((_) => _load());
                                 },
                               ),
                             ],

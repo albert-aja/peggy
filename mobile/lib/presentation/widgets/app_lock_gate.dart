@@ -4,6 +4,7 @@ import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/domain/services/app_lock_service.dart';
 import 'package:peggy/domain/services/auth_service.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
+import 'package:peggy/domain/services/device_session_service.dart';
 
 /// Top-level gate managing background auto-lock timeout and multitasking privacy blur
 class AppLockGate extends StatefulWidget {
@@ -31,6 +32,18 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _lockService.initialize();
     _checkBiometrics();
+    _syncDeviceSession();
+  }
+
+  /// Heartbeat this device in the session registry; sign out if it was revoked remotely.
+  Future<void> _syncDeviceSession() async {
+    try {
+      if (_supabaseAuth.currentSession == null) return;
+      final stillValid = await DeviceSessionService().registerCurrentDevice();
+      if (!stillValid) {
+        await _supabaseAuth.signOut();
+      }
+    } catch (_) {}
   }
 
   @override
@@ -54,6 +67,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       _lockService.onAppBackgrounded(hasActiveSession: hasSession);
     } else if (state == AppLifecycleState.resumed) {
       _lockService.onAppResumed(hasActiveSession: hasSession);
+      _syncDeviceSession();
 
       // If app is locked and biometric is enabled, auto-prompt biometric on resume
       if (_lockService.isLocked && _lockService.isBiometricEnabled && _biometricAvailable) {

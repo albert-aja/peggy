@@ -9,6 +9,7 @@ enum DashboardWidgetType {
   dailyItemPrices,
   pocketsCarousel,
   insightsPreview,
+  investmentPortfolio,
   monthlyTransactions;
 
   String get defaultTitle {
@@ -27,6 +28,8 @@ enum DashboardWidgetType {
         return 'Pockets & Wallets';
       case DashboardWidgetType.insightsPreview:
         return 'Monthly Insights Preview';
+      case DashboardWidgetType.investmentPortfolio:
+        return 'Stock & Crypto Portfolio';
       case DashboardWidgetType.monthlyTransactions:
         return 'Transactions Feed';
     }
@@ -48,6 +51,8 @@ enum DashboardWidgetType {
         return 'Horizontal card carousel of cash, bank, and e-wallet accounts';
       case DashboardWidgetType.insightsPreview:
         return 'Financial pace, top category spending, and score preview';
+      case DashboardWidgetType.investmentPortfolio:
+        return 'Real-time asset holdings, 24h P&L, and watchlist tickers';
       case DashboardWidgetType.monthlyTransactions:
         return 'Month picker, filter chips, and recent transaction log';
     }
@@ -69,6 +74,8 @@ enum DashboardWidgetType {
         return Icons.wallet_rounded;
       case DashboardWidgetType.insightsPreview:
         return Icons.insights_rounded;
+      case DashboardWidgetType.investmentPortfolio:
+        return Icons.candlestick_chart_rounded;
       case DashboardWidgetType.monthlyTransactions:
         return Icons.receipt_long_rounded;
     }
@@ -90,6 +97,8 @@ enum DashboardWidgetType {
         return const Color(0xFF4F46E5); // Indigo
       case DashboardWidgetType.insightsPreview:
         return const Color(0xFF9333EA); // Purple
+      case DashboardWidgetType.investmentPortfolio:
+        return const Color(0xFF3B82F6); // Blue
       case DashboardWidgetType.monthlyTransactions:
         return const Color(0xFF374151); // Slate Dark
     }
@@ -214,6 +223,14 @@ class DashboardWidgetItem {
           type: DashboardWidgetType.insightsPreview,
           title: DashboardWidgetType.insightsPreview.defaultTitle,
           subtitle: DashboardWidgetType.insightsPreview.defaultSubtitle,
+          isEnabled: true,
+          isLocked: false,
+        ),
+        DashboardWidgetItem(
+          id: 'investment_portfolio',
+          type: DashboardWidgetType.investmentPortfolio,
+          title: DashboardWidgetType.investmentPortfolio.defaultTitle,
+          subtitle: DashboardWidgetType.investmentPortfolio.defaultSubtitle,
           isEnabled: true,
           isLocked: false,
         ),

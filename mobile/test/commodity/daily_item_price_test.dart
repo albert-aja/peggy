@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/data/models/commodity_price_item.dart';
 import 'package:peggy/domain/services/commodity_price_service.dart';
 import 'package:peggy/presentation/screens/daily_item_price_screen.dart';
+import 'package:peggy/presentation/widgets/commodity_trend_chart.dart';
 import 'package:peggy/presentation/widgets/daily_price_ticker_card.dart';
 
 void main() {
@@ -263,4 +264,188 @@ void main() {
       expect(find.byIcon(Icons.local_gas_station_rounded), findsWidgets);
     });
   });
+
+  group('Price Spike Alerts & Trend Line Charts Tests', () {
+    final service = CommodityPriceService();
+
+    test('CommodityPriceHistoryPoint model serialization', () {
+      final now = DateTime(2026, 10, 23);
+      final point = CommodityPriceHistoryPoint(
+        date: now,
+        price: 13500.0,
+        changePercent: 3.85,
+      );
+
+      final json = point.toJson();
+      final restored = CommodityPriceHistoryPoint.fromJson(json);
+
+      expect(restored.date.year, 2026);
+      expect(restored.price, 13500.0);
+      expect(restored.changePercent, 3.85);
+    });
+
+    test('CommodityPriceService.getPriceHistory generates exact day lengths and end prices', () async {
+      final item = CommodityPriceItem(
+        id: 'test_oil',
+        name: 'Minyakita',
+        category: CommodityCategory.stapleFood,
+        countryCode: 'ID',
+        regionCode: 'ID-JK',
+        regionName: 'DKI Jakarta',
+        price: 16500.0,
+        previousPrice: 15700.0,
+        currencyCode: 'IDR',
+        currencySymbol: 'Rp',
+        unit: 'L',
+        priceChangePercent: 5.1,
+        sourceProvider: 'PIHPS',
+        effectiveDate: DateTime.now(),
+      );
+
+      final history7 = await service.getPriceHistory(item, days: 7);
+      expect(history7.length, 7);
+      expect(history7.last.price, item.price);
+      expect(history7[history7.length - 2].price, item.previousPrice);
+
+      final history14 = await service.getPriceHistory(item, days: 14);
+      expect(history14.length, 14);
+      expect(history14.last.price, item.price);
+
+      final history30 = await service.getPriceHistory(item, days: 30);
+      expect(history30.length, 30);
+      expect(history30.last.price, item.price);
+    });
+
+    test('Spike threshold and alert preference persistence', () async {
+      // Default
+      expect(await service.getSpikeThreshold(), 3.0);
+      expect(await service.isSpikeAlertsEnabled(), true);
+
+      // Custom
+      await service.setSpikeThreshold(5.0);
+      expect(await service.getSpikeThreshold(), 5.0);
+
+      await service.setSpikeAlertsEnabled(false);
+      expect(await service.isSpikeAlertsEnabled(), false);
+
+      // Reset
+      await service.setSpikeThreshold(3.0);
+      await service.setSpikeAlertsEnabled(true);
+    });
+
+    test('getSpikingItems filters commodities meeting or exceeding threshold', () async {
+      final spikingItems = await service.getSpikingItems(countryCode: 'ID', threshold: 3.0);
+      expect(spikingItems.isNotEmpty, true);
+      for (final item in spikingItems) {
+        expect(item.priceChangePercent >= 3.0, true);
+      }
+
+      // Very high threshold should return empty or only huge spikes
+      final highSpikes = await service.getSpikingItems(countryCode: 'ID', threshold: 99.0);
+      expect(highSpikes.isEmpty, true);
+    });
+
+    testWidgets('CommoditySparkline renders without crashing', (tester) async {
+      final points = [
+        CommodityPriceHistoryPoint(date: DateTime.now().subtract(const Duration(days: 2)), price: 100),
+        CommodityPriceHistoryPoint(date: DateTime.now().subtract(const Duration(days: 1)), price: 105),
+        CommodityPriceHistoryPoint(date: DateTime.now(), price: 110),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CommoditySparkline(
+              points: points,
+              color: Colors.redAccent,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(CommoditySparkline), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
+    });
+
+    testWidgets('CommodityTrendLineChart renders stats and day selector', (tester) async {
+      final item = CommodityPriceItem(
+        id: 'test_item',
+        name: 'Beras Premium',
+        category: CommodityCategory.stapleFood,
+        countryCode: 'ID',
+        regionCode: 'ID-JK',
+        regionName: 'DKI Jakarta',
+        price: 15400,
+        currencyCode: 'IDR',
+        currencySymbol: 'Rp',
+        unit: 'kg',
+        sourceProvider: 'PIHPS',
+        effectiveDate: DateTime.now(),
+      );
+
+      final points = [
+        CommodityPriceHistoryPoint(date: DateTime(2026, 10, 1), price: 14800),
+        CommodityPriceHistoryPoint(date: DateTime(2026, 10, 2), price: 15000),
+        CommodityPriceHistoryPoint(date: DateTime(2026, 10, 3), price: 15400),
+      ];
+
+      int selectedDays = 7;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CommodityTrendLineChart(
+              item: item,
+              points: points,
+              selectedDays: selectedDays,
+              onDaysChanged: (days) => selectedDays = days,
+            ),
+          ),
+        ),
+      );
+
+      // Verify stats pills
+      expect(find.text('LOW'), findsOneWidget);
+      expect(find.text('AVG'), findsOneWidget);
+      expect(find.text('HIGH'), findsOneWidget);
+
+      // Verify timeframe chips
+      expect(find.text('7D'), findsOneWidget);
+      expect(find.text('14D'), findsOneWidget);
+      expect(find.text('30D'), findsOneWidget);
+
+      // Tap 30D chip
+      await tester.tap(find.text('30D'));
+      await tester.pump();
+      expect(selectedDays, 30);
+    });
+
+    testWidgets('DailyItemPriceScreen shows spike alert button and opens settings sheet', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: DailyItemPriceScreen(
+            initialCountryCode: 'ID',
+            initialRegion: 'DKI Jakarta',
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Find notification bell in AppBar
+      final bellButton = find.byIcon(Icons.notifications_active_rounded);
+      expect(bellButton, findsOneWidget);
+
+      // Tap bell to open Spike Alert Settings
+      await tester.tap(bellButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Price Spike Alert Intelligence'), findsOneWidget);
+      expect(find.text('Alert Sensitivity Threshold'), findsOneWidget);
+      expect(find.text('+3% Surge'), findsOneWidget);
+      expect(find.text('+5% Surge'), findsOneWidget);
+      expect(find.text('Send Test Alert'), findsOneWidget);
+    });
+  });
 }
+

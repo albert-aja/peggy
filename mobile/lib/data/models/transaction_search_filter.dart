@@ -122,7 +122,11 @@ class TransactionSearchFilter {
       final descMatch = (tx.description ?? '').toLowerCase().contains(q);
       final reasonMatch = (tx.correctionReason ?? '').toLowerCase().contains(q);
       final institutionMatch = (tx.institution ?? '').toLowerCase().contains(q);
-      final categoryMatch = tx.category.toLowerCase().contains(q);
+      final categoryMatch = tx.category.toLowerCase().contains(q) ||
+          (tx.isSplit &&
+              tx.splits!.any((s) =>
+                  s.category.toLowerCase().contains(q) ||
+                  (s.note != null && s.note!.toLowerCase().contains(q))));
       final pocketName = tx.pocketId != null ? (pocketNames?[tx.pocketId] ?? '') : '';
       final pocketMatch = pocketName.toLowerCase().contains(q);
 
@@ -146,7 +150,9 @@ class TransactionSearchFilter {
       final n = notes!.trim().toLowerCase();
       final descMatch = (tx.description ?? '').toLowerCase().contains(n);
       final reasonMatch = (tx.correctionReason ?? '').toLowerCase().contains(n);
-      if (!descMatch && !reasonMatch) {
+      final splitNoteMatch = tx.isSplit &&
+          tx.splits!.any((s) => s.note != null && s.note!.toLowerCase().contains(n));
+      if (!descMatch && !reasonMatch && !splitNoteMatch) {
         return false;
       }
     }
@@ -175,7 +181,9 @@ class TransactionSearchFilter {
 
     // 6. Category multi-selection
     if (categories.isNotEmpty) {
-      if (!categories.contains(tx.category)) {
+      final matchesCategory = categories.contains(tx.category) ||
+          (tx.isSplit && tx.splits!.any((s) => categories.contains(s.category)));
+      if (!matchesCategory) {
         return false;
       }
     }

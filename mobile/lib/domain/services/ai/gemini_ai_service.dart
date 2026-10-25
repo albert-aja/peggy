@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:peggy/domain/services/ai/ai_models.dart';
 import 'package:peggy/domain/services/merchant_service.dart';
+import 'package:peggy/domain/services/subscription_service.dart';
 
 /// Service powering the Peggy AI Suite (Chat Copilot, Insights Diagnostics, and OCR).
 ///
@@ -80,6 +81,18 @@ class GeminiAiService {
   }) async {
     // 1. First, check if user is entering a natural language transaction to log
     final draft = parseNaturalLanguageExpense(userMessage);
+
+    // Enforce Pro / Free tier AI credit limit
+    if (!SubscriptionService().canUseAiCredit()) {
+      return ChatMessage(
+        id: const Uuid().v4(),
+        role: 'model',
+        text: '⚠️ **Monthly AI Quota Limit Reached**\n\nYou have used your monthly AI query quota. Upgrade to **Peggy Pro** for 500 monthly queries or enter promo code **PEGGYPRO2026** in Settings > Membership to unlock unlimited Copilot intelligence!',
+        timestamp: DateTime.now(),
+        actionDraft: draft,
+      );
+    }
+    await SubscriptionService().consumeAiCredit();
 
     final apiKey = activeApiKey;
     if (apiKey != null && apiKey.isNotEmpty) {

@@ -15,15 +15,19 @@ spring:
         - id: business-service-admin
           uri: http://localhost:8082
           predicates:
-            - Path=/api/v1/admin/education/**,/api/v1/admin/pockets/**,/api/v1/admin/notifications/**,/api/admin/pockets/**,/api/admin/notifications/**,/api/admin/education/**,/api/v1/admin/historical-balances/**,/api/admin/historical-balances/**,/api/admin/scheduler/**,/api/admin/email/**
+            - Path=/api/v1/admin/education/**,/api/v1/admin/pockets/**,/api/v1/admin/notifications/**,/api/admin/pockets/**,/api/admin/notifications/**,/api/admin/education/**,/api/v1/admin/historical-balances/**,/api/admin/historical-balances/**,/api/v1/admin/scheduler/**,/api/admin/scheduler/**,/api/admin/email/**,/api/v1/admin/redis/**,/api/admin/redis/**,/api/v1/admin/sla/**,/api/admin/sla/**,/api/v1/admin/data-quality/**,/api/admin/data-quality/**
         - id: base-service
           uri: http://localhost:8081
           predicates:
-            - Path=/admin/api-discovery/**,/api/admin/api-discovery/**,/api/auth/**,/api/users/**,/api/admin/**,/api/v1/admin/**,/api/masterdata/**,/api/v1/masterdata/**,/api/categories/**,/api/subcategories/**,/api/currencies/**,/api/countries/**,/api/pocket-types/**,/api/institutions/**,/api/institution-types/**,/api/merchants/**,/api/merchant-tags/**,/api/translations/**
+            - Path=/admin/api-discovery/**,/api/admin/api-discovery/**,/api/auth/**,/api/users/**,/api/admin/**,/api/v1/admin/**,/api/masterdata/**,/api/v1/masterdata/**,/api/categories/**,/api/subcategories/**,/api/currencies/**,/api/countries/**,/api/pocket-types/**,/api/institutions/**,/api/institution-types/**,/api/merchants/**,/api/merchant-tags/**,/api/translations/**,/api/v1/feature-flags/**,/api/feature-flags/**
+        - id: business-service-ws
+          uri: ws://localhost:8082
+          predicates:
+            - Path=/ws/**
         - id: business-service
           uri: http://localhost:8082
           predicates:
-            - Path=/api/pockets/**,/api/transactions/**,/api/balances/**,/api/v1/balances/**,/api/v1/pockets/**,/api/comments/**,/api/transaction-entities/**,/api/tags/**,/api/transaction-tags/**,/api/budgets/**,/api/goals/**,/api/deposits/**,/api/recurring-rules/**,/api/interest-sources/**,/api/execution-logs/**,/api/reminders/**,/api/merchant-preferences/**,/api/user-profiles/**,/api/events/**,/api/rules/**,/api/rule-conditions/**,/api/rule-actions/**,/api/decision-logs/**,/api/transfers/**,/api/notifications/**,/api/split-bills/**,/api/subpockets/**,/api/allocations/**,/api/pocket-roles/**,/api/pocket-users/**,/api/pocket-invitations/**,/api/pocket-approvals/**,/api/pocket-user-denied-capabilities/**,/api/education/**,/api/aquascape/**,/api/qris/**,/api/contacts/**,/api/currency/**,/api/gamification/**,/api/email/**
+            - Path=/api/sync/**,/sync/**,/api/pockets/**,/api/transactions/**,/api/balances/**,/api/v1/balances/**,/api/v1/pockets/**,/api/comments/**,/api/transaction-entities/**,/api/tags/**,/api/transaction-tags/**,/api/budgets/**,/api/goals/**,/api/deposits/**,/api/recurring-rules/**,/api/interest-sources/**,/api/execution-logs/**,/api/reminders/**,/api/merchant-preferences/**,/api/user-profiles/**,/api/events/**,/api/rules/**,/api/rule-conditions/**,/api/rule-actions/**,/api/decision-logs/**,/api/transfers/**,/api/notifications/**,/api/split-bills/**,/api/subpockets/**,/api/allocations/**,/api/pocket-roles/**,/api/pocket-users/**,/api/pocket-invitations/**,/api/pocket-approvals/**,/api/pocket-user-denied-capabilities/**,/api/education/**,/api/aquascape/**,/api/qris/**,/api/contacts/**,/api/currency/**,/api/gamification/**,/api/email/**,/api/realtime/**,/api/referrals/**,/api/deeplink/**,/api/v1/me/data-quality/**,/api/data-quality/**,/.well-known/**
 
 
 jwt:

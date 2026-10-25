@@ -36,11 +36,43 @@ class ActivityProvider extends ChangeNotifier {
           (initialDate ?? DateTime.now()).month,
         );
 
+  double? _minAmount;
+  double? _maxAmount;
+  String? _amountFilterLabel;
+
   // ── Getters ────────────────────────────────────────────────────────────────
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
-  List<CalendarActivity> get activitiesForSelectedDay =>
-      List.unmodifiable(_activitiesForSelectedDay);
+  double? get minAmount => _minAmount;
+  double? get maxAmount => _maxAmount;
+  String? get amountFilterLabel => _amountFilterLabel;
+  bool get hasAmountFilter => _minAmount != null || _maxAmount != null;
+
+  List<CalendarActivity> get activitiesForSelectedDay {
+    var list = _activitiesForSelectedDay;
+    if (_minAmount != null) {
+      list = list.where((a) => (a.budget ?? 0) >= _minAmount!).toList();
+    }
+    if (_maxAmount != null) {
+      list = list.where((a) => (a.budget ?? 0) <= _maxAmount!).toList();
+    }
+    return List.unmodifiable(list);
+  }
+
+  void setAmountFilter(double? min, double? max, {String? label}) {
+    _minAmount = min;
+    _maxAmount = max;
+    _amountFilterLabel = label;
+    notifyListeners();
+  }
+
+  void clearAmountFilter() {
+    _minAmount = null;
+    _maxAmount = null;
+    _amountFilterLabel = null;
+    notifyListeners();
+  }
+
   Set<String> get activeDateStrings => Set.unmodifiable(_activeDateStrings);
   ActivityReminderPrefs? get reminderPrefs => _reminderPrefs;
   bool get isLoading => _isLoading;

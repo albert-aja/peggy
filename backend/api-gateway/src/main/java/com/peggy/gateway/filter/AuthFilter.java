@@ -30,11 +30,13 @@ public class AuthFilter implements GlobalFilter, Ordered {
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String USER_ID_HEADER = "X-User-Id";
 	private static final String USER_ROLE_HEADER = "X-User-Role";
+	private static final String DEVICE_ID_HEADER = "X-Device-Id";
 
 	private static final Set<String> PUBLIC_PATHS = Set.of(
 			"/api/auth/register", "/api/auth/login", "/api/auth/logout",
 			"/api/auth/admin/login", "/api/auth/admin/logout",
-			"/api/currency/rates");
+			"/api/currency/rates",
+			"/api/v1/gateway/maintenance/status");
 
 
 	private final JwtUtil jwtUtil;
@@ -72,6 +74,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
 				Long userId = Long.valueOf(claims.getSubject());
 				if (redisService.isUserRevoked(userId)) {
 					return unauthorized(exchange);
+				}
+				String deviceId = exchange.getRequest().getHeaders().getFirst(DEVICE_ID_HEADER);
+				if (deviceId != null && !deviceId.isBlank()) {
+					Long revokedAt = redisService.getDeviceRevokedAt(userId, deviceId);
+					if (revokedAt != null) {
+						java.util.Date iat = claims.getIssuedAt();
+						if (iat == null || iat.getTime() <= revokedAt) {
+							return unauthorized(exchange);
+						}
+					}
 				}
 			} catch (NumberFormatException ignored) {
 			}

@@ -1,7 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:collection/collection.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:peggy/core/utils/currency_amount_helper.dart';
+import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/category.dart';
@@ -19,12 +25,21 @@ import 'package:peggy/presentation/screens/category_management_screen.dart';
 import 'package:peggy/presentation/widgets/institution_badge.dart';
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
 import 'package:peggy/presentation/screens/master_data_requests_screen.dart';
+import 'package:peggy/presentation/widgets/currency_conversion_scratchpad_sheet.dart';
+import 'package:peggy/domain/models/receipt_attestation.dart';
+import 'package:peggy/domain/services/receipt_attestation_service.dart';
+import 'package:peggy/presentation/widgets/receipt_attestation_badge.dart';
+import 'package:peggy/core/utils/amount_expression_parser.dart';
+import 'package:peggy/presentation/widgets/inline_calculator_toolbar.dart';
+import 'package:peggy/data/models/transaction_category_split.dart';
+import 'package:peggy/presentation/widgets/category_split_editor.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/models/money_availability_summary.dart';
 import 'package:peggy/domain/services/money_availability_service.dart';
+import 'package:peggy/domain/services/step_up_auth_service.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? transaction;
@@ -72,10 +87,262 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isSearchingMerchants = false;
   String? _selectedInstitution;
   String? _attachmentUrl;
+  ReceiptAttestation? _receiptAttestation;
+  final ReceiptAttestationService _attestationService = ReceiptAttestationService();
   String _selectedRegion = 'ID'; // 'ID' (Indonesia) or 'GLOBAL'
   String? _selectedSubcategoryId;
   QrisData? _scannedQris;
   final BankLauncherService _bankLauncherService = BankLauncherService();
+  bool _isAddNominalMode = false;
+  final FocusNode _amountFocusNode = FocusNode();
+  AmountCalculationResult? _inlineCalcResult;
+  bool _showCalculatorBar = false;
+  bool _isSplitMode = false;
+  List<TransactionCategorySplit> _splits = [];
+  String? _detectedReceiptCurrency;
+  double? _detectedReceiptForeignAmount;
+  String? _detectedReceiptSymbol;
+
+  String _getActiveCurrency() {
+    if (_selectedPocketId != null) {
+      final pocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+      if (pocket != null && pocket.currency.isNotEmpty) {
+        return pocket.currency;
+      }
+    }
+    try {
+      final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+      return themeProvider.currency;
+    } catch (_) {
+      return 'IDR';
+    }
+  }
+
+  void _onNominalPillTapped(double pillAmount, {bool forceAdd = false}) {
+    HapticFeedback.lightImpact();
+    final isAdd = forceAdd || _isAddNominalMode;
+    double current = 0.0;
+    final rawText = _amountController.text.trim();
+    if (AmountExpressionParser.isMathExpression(rawText)) {
+      current = AmountExpressionParser.tryEvaluate(rawText) ?? 0.0;
+    } else {
+      current = double.tryParse(rawText.replaceAll(',', '')) ?? 0.0;
+    }
+    final nextAmount = isAdd ? (current + pillAmount) : pillAmount;
+
+    final currency = _getActiveCurrency();
+    final isZeroDec = CurrencyAmountHelper.isZeroDecimal(currency);
+    setState(() {
+      _amountController.text = isZeroDec
+          ? nextAmount.toStringAsFixed(0)
+          : (nextAmount % 1 == 0 ? nextAmount.toInt().toString() : nextAmount.toStringAsFixed(2));
+      _amountController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _amountController.text.length),
+      );
+      _inlineCalcResult = null;
+    });
+  }
+
+  Future<void> _openCurrencyScratchpad(
+    String activeCurrency, {
+    String? initialForeignCurrency,
+    double? initialForeignAmount,
+  }) async {
+    HapticFeedback.lightImpact();
+    final currentParsed = double.tryParse(_amountController.text.trim().replaceAll(',', ''));
+    final result = await CurrencyConversionScratchpadSheet.show(
+      context,
+      targetCurrency: activeCurrency,
+      initialForeignCurrency: initialForeignCurrency ?? _detectedReceiptCurrency,
+      initialForeignAmount: initialForeignAmount ??
+          _detectedReceiptForeignAmount ??
+          ((currentParsed != null && currentParsed > 0) ? currentParsed : null),
+    );
+
+    if (result != null && mounted) {
+      final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
+      final formattedAmount = isZeroDec
+          ? result.convertedAmount.round().toString()
+          : (result.convertedAmount % 1 == 0
+              ? result.convertedAmount.toInt().toString()
+              : result.convertedAmount.toStringAsFixed(2));
+
+      setState(() {
+        _amountController.text = formattedAmount;
+        _amountController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _amountController.text.length),
+        );
+        _detectedReceiptCurrency = null;
+        _detectedReceiptForeignAmount = null;
+        _detectedReceiptSymbol = null;
+
+        if (result.appendToDescription && result.note != null && result.note!.isNotEmpty) {
+          final existingDesc = _descriptionController.text.trim();
+          if (existingDesc.isEmpty) {
+            _descriptionController.text = result.note!;
+          } else if (!existingDesc.contains(result.foreignCurrency)) {
+            _descriptionController.text = '$existingDesc\n${result.note!}';
+          }
+        }
+      });
+
+      final targetSym = CurrencyAmountHelper.getSymbol(activeCurrency);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '💱 Converted ${result.foreignCurrency} ${result.foreignAmount.toStringAsFixed(CurrencyAmountHelper.isZeroDecimal(result.foreignCurrency) ? 0 : 2)} ➔ $targetSym$formattedAmount',
+          ),
+          backgroundColor: Colors.teal.shade700,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Widget _buildNominalPillsRow(BuildContext context, String activeCurrency, String symbol) {
+    final pills = CurrencyAmountHelper.getNominalPills(activeCurrency);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).primaryColor;
+
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          // Calculator Quick Pill Toggle
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: FilterChip(
+              key: const ValueKey('calc_toolbar_pill'),
+              avatar: const Icon(Icons.calculate_rounded, size: 14),
+              label: const Text('🧮 Calc'),
+              selected: _showCalculatorBar,
+              onSelected: (val) {
+                HapticFeedback.selectionClick();
+                setState(() => _showCalculatorBar = val);
+              },
+              backgroundColor: isDark ? const Color(0xFF1E2822) : Colors.green.shade50,
+              selectedColor: primary.withValues(alpha: 0.2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.green.withValues(alpha: 0.3)),
+              ),
+              labelStyle: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.greenAccent : Colors.green.shade800,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          // Foreign Currency FX Scratchpad Quick Pill
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              key: const ValueKey('fx_scratchpad_pill'),
+              avatar: const Icon(Icons.currency_exchange_rounded, size: 14),
+              label: const Text('💱 FX Scratchpad'),
+              backgroundColor: isDark ? const Color(0xFF1B2A32) : Colors.teal.shade50,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: primary.withValues(alpha: 0.3)),
+              ),
+              labelStyle: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.tealAccent : Colors.teal.shade800,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _openCurrencyScratchpad(
+                activeCurrency,
+                initialForeignCurrency: _detectedReceiptCurrency,
+                initialForeignAmount: _detectedReceiptForeignAmount,
+              ),
+            ),
+          ),
+          if (_detectedReceiptCurrency != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                key: const ValueKey('detected_fx_receipt_pill'),
+                avatar: const Icon(Icons.travel_explore, size: 14, color: Colors.tealAccent),
+                label: Text(
+                  '💱 ${_detectedReceiptSymbol ?? _detectedReceiptCurrency} ${_detectedReceiptForeignAmount != null ? (CurrencyAmountHelper.isZeroDecimal(_detectedReceiptCurrency!) ? _detectedReceiptForeignAmount!.toStringAsFixed(0) : _detectedReceiptForeignAmount!.toStringAsFixed(2)) : ""} ➔ Convert',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: isDark ? Colors.teal.shade900 : Colors.teal.shade700,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Colors.tealAccent, width: 1.2),
+                ),
+                labelStyle: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _openCurrencyScratchpad(
+                  activeCurrency,
+                  initialForeignCurrency: _detectedReceiptCurrency,
+                  initialForeignAmount: _detectedReceiptForeignAmount,
+                ),
+              ),
+            ),
+          // Mode toggle: Set vs Add (+)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: FilterChip(
+              key: const ValueKey('nominal_pill_mode_toggle'),
+              label: Text(_isAddNominalMode ? '+ Add' : '= Set'),
+              selected: _isAddNominalMode,
+              onSelected: (val) {
+                HapticFeedback.selectionClick();
+                setState(() => _isAddNominalMode = val);
+              },
+              backgroundColor: isDark ? Colors.grey[850] : Colors.grey[200],
+              selectedColor: primary.withValues(alpha: 0.2),
+              labelStyle: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _isAddNominalMode ? primary : (isDark ? Colors.grey[300] : Colors.black87),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          ...pills.map((amt) {
+            final formatted = CurrencyAmountHelper.formatNominalPill(amt, activeCurrency);
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                key: ValueKey('nominal_pill_$formatted'),
+                label: Text(
+                  _isAddNominalMode ? '+$symbol$formatted' : '$symbol$formatted',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.grey[200] : Colors.grey[800],
+                  ),
+                ),
+                backgroundColor: isDark ? Colors.grey[850] : Colors.grey[100],
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _onNominalPillTapped(amt),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
 
   Future<void> _loadRecentPreferences() async {
     if (widget.transaction != null) return;
@@ -247,6 +514,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _selectedPocketId = widget.transaction!.pocketId;
       _selectedInstitution = widget.transaction!.institution;
       _attachmentUrl = widget.transaction!.attachmentUrl;
+      _isSplitMode = widget.transaction!.isSplit;
+      _splits = widget.transaction!.splits != null ? List.from(widget.transaction!.splits!) : [];
     } else {
       _titleController = TextEditingController(text: widget.initialTitle ?? '');
       _amountController = TextEditingController(
@@ -263,21 +532,148 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _loadRecentPreferences();
     }
 
+    _amountFocusNode.addListener(_onAmountFocusChanged);
+    _amountController.addListener(_onAmountChanged);
+
     // Load categories and institutions based on selected type
     // Defer loading until after first frame so `context` and localization are available
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadCategories();
       _loadInstitutions();
+      _loadExistingAttestation();
     });
+  }
+
+  Future<void> _loadExistingAttestation() async {
+    if (widget.transaction?.attachmentUrl == null && widget.transaction?.id == null) return;
+    try {
+      if (widget.transaction?.attachmentUrl != null) {
+        final att = await _attestationService.getAttestation(widget.transaction!.attachmentUrl!);
+        if (att != null && mounted) {
+          setState(() => _receiptAttestation = att);
+          return;
+        }
+      }
+      if (widget.transaction != null) {
+        final list = await _attestationService.getAttestationsForTransaction(widget.transaction!.id);
+        if (list.isNotEmpty && mounted) {
+          setState(() => _receiptAttestation = list.first);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _attachReceiptSample({bool isInvoice = false}) async {
+    final fileName = isInvoice
+        ? 'invoice_${DateTime.now().millisecondsSinceEpoch}.pdf'
+        : 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final mimeType = isInvoice ? 'application/pdf' : 'image/jpeg';
+
+    setState(() {
+      _attachmentUrl = fileName;
+    });
+
+    final dummyBytes = Uint8List.fromList(
+      utf8.encode('PEGGY_PROVENANCE_RECEIPT_${DateTime.now().millisecondsSinceEpoch}_$fileName'),
+    );
+
+    try {
+      final res = await _attestationService.attestReceiptBytes(
+        imageBytes: dummyBytes,
+        fileName: fileName,
+        mimeType: mimeType,
+        transactionId: widget.transaction?.id,
+        extraMetadata: {
+          'source': 'camera_receipt_capture',
+          'isSample': true,
+        },
+      );
+
+      if (mounted) {
+        setState(() {
+          _receiptAttestation = res.attestation;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _amountFocusNode.removeListener(_onAmountFocusChanged);
+    _amountController.removeListener(_onAmountChanged);
+    _amountFocusNode.dispose();
     _titleController.dispose();
     _amountController.dispose();
     _descriptionController.dispose();
     _correctionReasonController.dispose();
     super.dispose();
+  }
+
+  void _onAmountFocusChanged() {
+    if (!_amountFocusNode.hasFocus) {
+      // Evaluate automatically when field loses focus (blur)
+      _calculateAndApplyInlineAmount(silentIfInvalid: true);
+    }
+    setState(() {});
+  }
+
+  void _onAmountChanged() {
+    final text = _amountController.text;
+    // If user types '=', calculate immediately
+    if (text.endsWith('=')) {
+      _calculateAndApplyInlineAmount();
+      return;
+    }
+
+    if (AmountExpressionParser.isMathExpression(text)) {
+      final res = AmountExpressionParser.analyze(text);
+      if (mounted) {
+        setState(() {
+          _inlineCalcResult = res;
+        });
+      }
+    } else if (_inlineCalcResult != null) {
+      if (mounted) {
+        setState(() {
+          _inlineCalcResult = null;
+        });
+      }
+    }
+  }
+
+  void _calculateAndApplyInlineAmount({bool silentIfInvalid = false}) {
+    final text = _amountController.text;
+    if (text.trim().isEmpty) return;
+
+    final result = AmountExpressionParser.analyze(text);
+    if (result.isValid && result.value != null && result.value! > 0) {
+      final currency = _getActiveCurrency();
+      final isZeroDec = CurrencyAmountHelper.isZeroDecimal(currency);
+      final formatted = AmountExpressionParser.formatAmount(
+        result.value!,
+        isZeroDecimal: isZeroDec,
+      );
+      HapticFeedback.selectionClick();
+      if (mounted) {
+        setState(() {
+          _amountController.text = formatted;
+          _amountController.selection = TextSelection.fromPosition(
+            TextPosition(offset: formatted.length),
+          );
+          _inlineCalcResult = null;
+        });
+      }
+    } else if (text.endsWith('=')) {
+      final stripped = text.substring(0, text.length - 1).trim();
+      if (mounted) {
+        setState(() {
+          _amountController.text = stripped;
+          _amountController.selection = TextSelection.fromPosition(
+            TextPosition(offset: stripped.length),
+          );
+        });
+      }
+    }
   }
 
   void _selectDate() async {
@@ -377,7 +773,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
-    final amount = double.tryParse(_amountController.text);
+    // Auto-evaluate any inline mathematical expression before validation
+    final rawAmountText = _amountController.text.trim();
+    if (AmountExpressionParser.isMathExpression(rawAmountText)) {
+      final evaluated = AmountExpressionParser.tryEvaluate(rawAmountText);
+      if (evaluated != null && evaluated > 0) {
+        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(_getActiveCurrency());
+        final formatted = AmountExpressionParser.formatAmount(evaluated, isZeroDecimal: isZeroDec);
+        _amountController.text = formatted;
+        _inlineCalcResult = null;
+      }
+    }
+
+    final amount = double.tryParse(_amountController.text.replaceAll(',', '').trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a valid amount')),
@@ -385,18 +793,74 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
+    // Biometric Step-Up Authentication for High-Value Transactions
+    if (StepUpAuthService().isStepUpRequiredForAmount(amount)) {
+      final pocketName = _pockets
+          .firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId)
+          ?.name;
+      final authorized = await StepUpAuthService().promptStepUpAuthentication(
+        context: context,
+        amount: amount,
+        actionDescription: _titleController.text.trim().isNotEmpty
+            ? _titleController.text.trim()
+            : 'New Transaction',
+        pocketName: pocketName,
+      );
+      if (!authorized) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('High-value transaction requires step-up authorization.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    if (_isSplitMode) {
+      if (_splits.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please add at least 2 category splits or turn off Split Mode.'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+
+      final splitsSum = _splits.fold(0.0, (sum, s) => sum + s.amount);
+      if ((splitsSum - amount).abs() > 1.0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Category splits total (${_getActiveCurrency()} ${NumberFormat('#,###').format(splitsSum)}) must equal bill amount (${_getActiveCurrency()} ${NumberFormat('#,###').format(amount)}).',
+              ),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
     final transaction = Transaction(
       id: widget.transaction?.id ?? const Uuid().v4(),
       title: _titleController.text,
       amount: amount,
       type: _selectedType,
-      category: _selectedCategory,
+      category: _isSplitMode ? 'split' : _selectedCategory,
       date: _selectedDate,
       pocketId: _selectedPocketId,
       description: _descriptionController.text.isEmpty
           ? null : _descriptionController.text,
       institution: _selectedInstitution,
       attachmentUrl: _attachmentUrl,
+      splits: _isSplitMode ? _splits : null,
     );
 
     // Persist recent selections for rapid future entries
@@ -439,6 +903,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         );
       }
+    }
+
+    // Persist linked attestation if present
+    if (_receiptAttestation != null) {
+      try {
+        await _attestationService.attestReceiptBytes(
+          imageBytes: Uint8List.fromList(utf8.encode('PEGGY_PROVENANCE_RECEIPT_${_receiptAttestation!.receiptId}')),
+          receiptId: _receiptAttestation!.receiptId,
+          fileName: _receiptAttestation!.fileName,
+          transactionId: transaction.id,
+          userId: transaction.userId.isNotEmpty ? transaction.userId : 'default_user',
+          mimeType: _receiptAttestation!.mimeType,
+        );
+      } catch (_) {}
     }
 
     // Launch Bank App Payment Handoff if requested
@@ -562,6 +1040,38 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       _applyReceiptText('INDOMARET POINT\n17/10/2026 14:20\nSusu UHT 22.000\nRoti 15.000\nBeras 91.500\nTOTAL BAYAR: 128.500');
                     },
                   ),
+                  ActionChip(
+                    avatar: const Icon(Icons.travel_explore, size: 15, color: Colors.teal),
+                    label: const Text(r'Singapore: Toast Box S$ 19.08'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('TOAST BOX MARINA BAY SANDS\nSINGAPORE\n18/10/2026\nKaya Toast Set S\$ 6.20\nLaksa Noodle S\$ 8.90\nSubtotal S\$ 17.50\nGST 9% S\$ 1.58\nTOTAL: S\$ 19.08');
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.flight_takeoff, size: 15, color: Colors.amber),
+                    label: const Text('Tokyo: 7-Eleven ¥ 1,280'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('7-ELEVEN SHIBUYA TOKYO\n2026-10-19\nOnigiri ¥ 320\nBento Box ¥ 680\nGreen Tea ¥ 280\n合計: ¥ 1,280');
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.euro, size: 15, color: Colors.blue),
+                    label: const Text('Paris: Café € 18.50'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('CAFÉ DE FLORE PARIS\n20/10/2026\nCroissant 3,50 €\nCafé Crème 6,50 €\nTarte Tatin 8,50 €\nTOTAL TTC: 18,50 €');
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.attach_money, size: 15, color: Colors.green),
+                    label: const Text(r'New York: Blue Bottle US$ 11.16'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _applyReceiptText('BLUE BOTTLE COFFEE NEW YORK\n10/21/2026\nDrip Coffee US\$ 4.75\nLiege Waffle US\$ 5.50\nTax US\$ 0.91\nGRAND TOTAL: US\$ 11.16');
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -585,45 +1095,62 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   void _applyReceiptText(String text) {
-    // 1. Check AI natural language parser first
-    final nlDraft = GeminiAiService().parseNaturalLanguageExpense(text);
-    if (nlDraft != null && nlDraft.amount != null && nlDraft.amount! > 0) {
-      setState(() {
-        if (nlDraft.title != null && nlDraft.title!.isNotEmpty) {
-          _titleController.text = nlDraft.title!;
-        }
-        _amountController.text = nlDraft.amount!.toStringAsFixed(0);
-        if (nlDraft.date != null) _selectedDate = nlDraft.date!;
-        if (nlDraft.category != null && _categories.any((c) => c.id == nlDraft.category)) {
-          _selectedCategory = nlDraft.category!;
-        }
-        if (nlDraft.pocketName != null) {
-          final matchedPocket = _pockets.cast<Pocket?>().firstWhere(
-            (p) => p != null && p.name.toLowerCase().contains(nlDraft.pocketName!.toLowerCase()),
-            orElse: () => null,
-          );
-          if (matchedPocket != null) {
-            _selectedPocketId = int.tryParse(matchedPocket.id);
+    // 1. Check AI natural language parser if input is a short single-line prompt
+    final isShortNaturalPrompt =
+        !text.contains('\n') && text.trim().split(RegExp(r'\s+')).length <= 8;
+    if (isShortNaturalPrompt) {
+      final nlDraft = GeminiAiService().parseNaturalLanguageExpense(text);
+      if (nlDraft != null && nlDraft.amount != null && nlDraft.amount! > 0) {
+        setState(() {
+          if (nlDraft.title != null && nlDraft.title!.isNotEmpty) {
+            _titleController.text = nlDraft.title!;
           }
-        }
-      });
+          final activeCurrency = _getActiveCurrency();
+          final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
+          _amountController.text = isZeroDec
+              ? nlDraft.amount!.toStringAsFixed(0)
+              : (nlDraft.amount! % 1 == 0
+                  ? nlDraft.amount!.toInt().toString()
+                  : nlDraft.amount!.toStringAsFixed(2));
+          if (nlDraft.date != null) _selectedDate = nlDraft.date!;
+          if (nlDraft.category != null && _categories.any((c) => c.id == nlDraft.category)) {
+            _selectedCategory = nlDraft.category!;
+          }
+          if (nlDraft.pocketName != null) {
+            final matchedPocket = _pockets.cast<Pocket?>().firstWhere(
+              (p) => p != null && p.name.toLowerCase().contains(nlDraft.pocketName!.toLowerCase()),
+              orElse: () => null,
+            );
+            if (matchedPocket != null) {
+              _selectedPocketId = int.tryParse(matchedPocket.id);
+            }
+          }
+        });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('✨ AI Parsed: ${nlDraft.title ?? "Expense"} • Rp ${nlDraft.amount!.toStringAsFixed(0)}'),
-          backgroundColor: Colors.deepPurple,
-        ),
-      );
-      return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✨ AI Parsed: ${nlDraft.title ?? "Expense"} • ${nlDraft.amount!.toStringAsFixed(0)}'),
+            backgroundColor: Colors.deepPurple,
+          ),
+        );
+        return;
+      }
     }
 
     final parsed = _receiptOcrService.parseReceiptText(text);
+    final activeCurrency = _getActiveCurrency();
+
     setState(() {
       if (parsed.merchantName != null && parsed.merchantName!.isNotEmpty) {
         _titleController.text = parsed.merchantName!;
       }
       if (parsed.amount != null && parsed.amount! > 0) {
-        _amountController.text = parsed.amount!.toStringAsFixed(0);
+        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(parsed.currency ?? activeCurrency);
+        _amountController.text = isZeroDec
+            ? parsed.amount!.toStringAsFixed(0)
+            : (parsed.amount! % 1 == 0
+                ? parsed.amount!.toInt().toString()
+                : parsed.amount!.toStringAsFixed(2));
       }
       if (parsed.date != null) {
         _selectedDate = parsed.date!;
@@ -631,14 +1158,65 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (parsed.category != null && _categories.any((c) => c.id == parsed.category)) {
         _selectedCategory = parsed.category!;
       }
+      if (parsed.isForeignCurrency) {
+        _detectedReceiptCurrency = parsed.currency;
+        _detectedReceiptForeignAmount = parsed.amount;
+        _detectedReceiptSymbol = parsed.currencySymbol ??
+            CurrencyAmountHelper.getSymbol(parsed.currency!);
+      }
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Receipt parsed: ${parsed.merchantName ?? "Merchant"} • Rp ${parsed.amount?.toStringAsFixed(0) ?? ""}'),
-        backgroundColor: Colors.deepPurple,
-      ),
-    );
+    if (parsed.isForeignCurrency && parsed.currency != activeCurrency) {
+      final sym = parsed.currencySymbol ??
+          CurrencyAmountHelper.getSymbol(parsed.currency!);
+      final amtStr = parsed.amount != null
+          ? (CurrencyAmountHelper.isZeroDecimal(parsed.currency!)
+              ? parsed.amount!.toStringAsFixed(0)
+              : parsed.amount!.toStringAsFixed(2))
+          : '';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '💱 Foreign receipt: $sym$amtStr (${parsed.currency}). Scratchpad preset!',
+          ),
+          backgroundColor: Colors.teal.shade700,
+          action: SnackBarAction(
+            label: 'Open FX',
+            textColor: Colors.white,
+            onPressed: () {
+              _openCurrencyScratchpad(
+                activeCurrency,
+                initialForeignCurrency: parsed.currency,
+                initialForeignAmount: parsed.amount,
+              );
+            },
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+
+      // Automatically preset and open the Foreign Currency Scratchpad
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _openCurrencyScratchpad(
+            activeCurrency,
+            initialForeignCurrency: parsed.currency,
+            initialForeignAmount: parsed.amount,
+          );
+        }
+      });
+    } else {
+      final sym = CurrencyAmountHelper.getSymbol(activeCurrency);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Receipt parsed: ${parsed.merchantName ?? "Merchant"} • $sym ${parsed.amount?.toStringAsFixed(CurrencyAmountHelper.isZeroDecimal(activeCurrency) ? 0 : 2) ?? ""}',
+          ),
+          backgroundColor: Colors.deepPurple,
+        ),
+      );
+    }
   }
 
   @override
@@ -843,19 +1421,103 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ],
               const SizedBox(height: 16),
 
-              // Amount Field
-              TextField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context)?.amount ?? 'Amount',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  prefixText: 'Rp ',
-                ),
+              // Amount Field with Inline Calculator
+              Builder(
+                builder: (context) {
+                  final activeCurrency = _getActiveCurrency();
+                  final symbol = CurrencyAmountHelper.getSymbol(activeCurrency);
+                  final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        key: const ValueKey('transaction_amount_field'),
+                        focusNode: _amountFocusNode,
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: true,
+                        ),
+                        onSubmitted: (_) => _calculateAndApplyInlineAmount(),
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)?.amount ?? 'Amount',
+                          hintText: 'e.g. 50000 + 15000 * 2',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          prefixText: '$symbol ',
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_inlineCalcResult?.isValid == true)
+                                IconButton(
+                                  key: const ValueKey('calc_suffix_equals'),
+                                  icon: const Icon(Icons.check_circle_rounded, color: Colors.green),
+                                  tooltip: 'Apply Calculation',
+                                  onPressed: _calculateAndApplyInlineAmount,
+                                ),
+                              IconButton(
+                                key: const ValueKey('toggle_calculator_toolbar'),
+                                icon: Icon(
+                                  Icons.calculate_outlined,
+                                  color: _showCalculatorBar ? Theme.of(context).primaryColor : null,
+                                ),
+                                tooltip: 'Inline Calculator',
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  setState(() => _showCalculatorBar = !_showCalculatorBar);
+                                },
+                              ),
+                              IconButton(
+                                key: const ValueKey('currency_scratchpad_button'),
+                                icon: const Icon(Icons.currency_exchange_rounded),
+                                tooltip: 'Currency Conversion Scratchpad',
+                                onPressed: () => _openCurrencyScratchpad(activeCurrency),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Live Calculation Preview Badge
+                      if (_inlineCalcResult != null)
+                        InlineCalculatorPreviewBadge(
+                          calculationResult: _inlineCalcResult!,
+                          currencySymbol: symbol,
+                          isZeroDecimal: isZeroDec,
+                          onApply: (val, formatted) {
+                            setState(() {
+                              _amountController.text = formatted;
+                              _amountController.selection = TextSelection.fromPosition(
+                                TextPosition(offset: formatted.length),
+                              );
+                              _inlineCalcResult = null;
+                            });
+                          },
+                        ),
+
+                      // Arithmetic Operator Toolbar (shown when toggled or field has focus)
+                      if (_showCalculatorBar || _amountFocusNode.hasFocus)
+                        InlineCalculatorOperatorBar(
+                          controller: _amountController,
+                          onCalculateEquals: _calculateAndApplyInlineAmount,
+                          onClear: () {
+                            setState(() {
+                              _amountController.clear();
+                              _inlineCalcResult = null;
+                            });
+                          },
+                          onChanged: _onAmountChanged,
+                        ),
+
+                      const SizedBox(height: 6),
+
+                      // Nominal Amount Pills Row (Handles all currencies)
+                      _buildNominalPillsRow(context, activeCurrency, symbol),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 16),
 
@@ -1059,6 +1721,86 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               const SizedBox(height: 8),
 
+              // Split Across Multiple Categories Toggle Card
+              Material(
+                color: _isSplitMode
+                    ? Colors.deepPurple.withValues(alpha: 0.08)
+                    : Theme.of(context).cardColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: _isSplitMode
+                        ? Colors.deepPurpleAccent
+                        : Colors.grey.withValues(alpha: 0.3),
+                    width: _isSplitMode ? 1.5 : 1.0,
+                  ),
+                ),
+                child: SwitchListTile(
+                  title: const Row(
+                    children: [
+                      Icon(Icons.call_split_rounded, size: 20, color: Colors.deepPurpleAccent),
+                      SizedBox(width: 8),
+                      Text(
+                        'Split Across Multiple Categories',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                  subtitle: Text(
+                    _isSplitMode
+                        ? 'Split enabled: ${_splits.length} categories allocated (Groceries, Toiletries, Snacks...)'
+                        : 'Split a supermarket or store bill into multiple categories',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                  value: _isSplitMode,
+                  onChanged: (val) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _isSplitMode = val;
+                      if (_isSplitMode && _splits.isEmpty) {
+                        final rawAmt = double.tryParse(
+                                _amountController.text.replaceAll(',', '').replaceAll('.', '')) ??
+                            0.0;
+                        final half = (rawAmt / 2.0).roundToDouble();
+                        _splits = [
+                          TransactionCategorySplit(
+                            id: const Uuid().v4(),
+                            transactionId: widget.transaction?.id ?? '',
+                            category: _selectedCategory != 'split' ? _selectedCategory : 'food',
+                            amount: half,
+                            note: 'Primary items',
+                          ),
+                          TransactionCategorySplit(
+                            id: const Uuid().v4(),
+                            transactionId: widget.transaction?.id ?? '',
+                            category: 'shopping',
+                            amount: rawAmt - half,
+                            note: 'Secondary items',
+                          ),
+                        ];
+                      }
+                    });
+                  },
+                ),
+              ),
+
+              if (_isSplitMode) ...[
+                CategorySplitEditor(
+                  totalAmount: double.tryParse(
+                          _amountController.text.replaceAll(',', '').replaceAll('.', '')) ??
+                      0.0,
+                  currencySymbol: _getActiveCurrency(),
+                  initialSplits: _splits,
+                  availableCategories: _categories,
+                  onSplitsChanged: (splits) {
+                    setState(() {
+                      _splits = splits;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // Date Picker
               InkWell(
                 onTap: _selectDate,
@@ -1171,10 +1913,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                _attachmentUrl!,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                overflow: TextOverflow.ellipsis,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _attachmentUrl!,
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if (_receiptAttestation != null) ...[
+                                    const SizedBox(height: 6),
+                                    ReceiptAttestationBadge(attestation: _receiptAttestation!),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -1186,11 +1937,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.camera_alt, size: 16),
                                 label: const Text('Sample Photo', style: TextStyle(fontSize: 12)),
-                                onPressed: () {
-                                  setState(() {
-                                    _attachmentUrl = 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
-                                  });
-                                },
+                                onPressed: () => _attachReceiptSample(isInvoice: false),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -1198,11 +1945,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.receipt, size: 16),
                                 label: const Text('Sample Invoice', style: TextStyle(fontSize: 12)),
-                                onPressed: () {
-                                  setState(() {
-                                    _attachmentUrl = 'invoice_${DateTime.now().millisecondsSinceEpoch}.pdf';
-                                  });
-                                },
+                                onPressed: () => _attachReceiptSample(isInvoice: true),
                               ),
                             ),
                           ],

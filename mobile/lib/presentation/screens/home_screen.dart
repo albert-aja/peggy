@@ -1,6 +1,7 @@
 import 'package:peggy/presentation/screens/education_path_screen.dart';
 import 'package:peggy/presentation/screens/achievements_screen.dart';
 import 'package:peggy/core/services/offline_sync_service.dart';
+import 'package:peggy/presentation/widgets/sync_conflict_preview_modal.dart';
 import 'package:peggy/domain/services/qris_parser.dart';
 import 'package:peggy/domain/services/bank_launcher_service.dart';
 import 'package:peggy/presentation/screens/qris_scanner_screen.dart';
@@ -30,6 +31,7 @@ import 'package:peggy/presentation/screens/economy_news_screen.dart';
 import 'package:peggy/presentation/widgets/economic_pulse_card.dart';
 import 'package:peggy/presentation/widgets/daily_price_ticker_card.dart';
 import 'package:peggy/presentation/screens/what_if_simulation_screen.dart';
+import 'package:peggy/presentation/screens/credit_score_screen.dart';
 import 'package:peggy/presentation/screens/shared_wallet_hub_screen.dart';
 import 'package:peggy/presentation/screens/ai_chat_screen.dart';
 import 'package:peggy/presentation/widgets/notification_bell_button.dart';
@@ -37,16 +39,25 @@ import 'package:peggy/presentation/widgets/skeleton_loader.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/category.dart';
 import 'add_transaction_screen.dart';
+import 'package:peggy/presentation/screens/bill_splitter_screen.dart';
 import 'package:peggy/presentation/screens/transaction_detail_screen.dart';
+import 'package:peggy/domain/services/step_up_auth_service.dart';
 import 'package:peggy/presentation/screens/balance_reconciliation_screen.dart';
 import 'package:peggy/data/models/transaction_search_filter.dart';
 import 'package:peggy/presentation/screens/advanced_search_screen.dart';
 import 'package:peggy/data/models/dashboard_widget_item.dart';
 import 'package:peggy/domain/services/dashboard_customization_service.dart';
+import 'package:peggy/presentation/widgets/realtime_toast_overlay.dart';
 import 'package:peggy/presentation/screens/customize_dashboard_screen.dart';
 import 'package:peggy/domain/models/money_availability_summary.dart';
 import 'package:peggy/domain/services/money_availability_service.dart';
-import 'package:peggy/presentation/widgets/money_availability_sheet.dart';
+import 'package:peggy/core/services/cold_start_service.dart';
+import 'package:peggy/core/utils/currency_amount_helper.dart';
+import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
+import 'package:peggy/core/services/background_connectivity_listener.dart';
+import 'package:peggy/presentation/widgets/connectivity_status_banner.dart';
+import 'package:peggy/presentation/screens/investment_portfolio_screen.dart';
+import 'package:peggy/presentation/widgets/portfolio_dashboard_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -59,17 +70,29 @@ class _HomeScreenState extends State<HomeScreen> {
   final OfflineSyncService _syncService = OfflineSyncService();
 
   Future<void> _triggerOfflineSync() async {
+    // If there are unresolved conflicts awaiting review, open the conflict preview modal directly
+    if (_syncService.conflictCount.value > 0) {
+      await SyncConflictPreviewModal.show(context, syncService: _syncService);
+      _loadData();
+      return;
+    }
+
     final count = await _syncService.syncPendingOperations();
     if (mounted) {
-      final l10n = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(count > 0
-              ? '${l10n?.syncedOfflineOperations ?? "Synced offline operations"} ($count)'
-              : (l10n?.allTransactionsUpToDate ?? 'All transactions up to date')),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (_syncService.conflictCount.value > 0) {
+        // Show conflict preview modal if new conflicts are detected
+        await SyncConflictPreviewModal.show(context, syncService: _syncService);
+      } else {
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(count > 0
+                ? '${l10n?.syncedOfflineOperations ?? "Synced offline operations"} ($count)'
+                : (l10n?.allTransactionsUpToDate ?? 'All transactions up to date')),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
       _loadData();
     }
   }
@@ -323,6 +346,9 @@ class _HomeScreenState extends State<HomeScreen> {
   TransactionType? _filterType; // null = show all
   int? _selectedPocketFilter; // null = show all pockets
   String? _selectedCategoryFilter; // null = all categories
+  double? _filterMinAmount; // null = no lower bound
+  double? _filterMaxAmount; // null = no upper bound
+  String? _filterAmountLabel; // label for the active range chip
   int _displayedTxCount = 10;
 
   @override
@@ -331,6 +357,22 @@ class _HomeScreenState extends State<HomeScreen> {
     _currentMonth = DateTime.now();
     _customizationService.loadConfiguration();
     _loadData();
+    ColdStartService().schedulePreWarm();
+    BackgroundConnectivityListener().addOnSyncCompletedCallback(_handleBackgroundSyncCompleted);
+  }
+
+  void _handleBackgroundSyncCompleted(int syncedCount, int conflictCount) {
+    if (!mounted) return;
+    if (conflictCount > 0) {
+      SyncConflictPreviewModal.show(context, syncService: _syncService);
+    }
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    BackgroundConnectivityListener().removeOnSyncCompletedCallback(_handleBackgroundSyncCompleted);
+    super.dispose();
   }
 
   Future<void> _openCustomizeDashboard() async {
@@ -461,6 +503,32 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showAmountRangeFilterSheet() async {
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final result = await AmountRangeFilterSheet.show(
+      context,
+      initialMin: _filterMinAmount,
+      initialMax: _filterMaxAmount,
+      initialLabel: _filterAmountLabel,
+      currencyCode: themeProvider.currency,
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        if (result.isCleared) {
+          _filterMinAmount = null;
+          _filterMaxAmount = null;
+          _filterAmountLabel = null;
+        } else {
+          _filterMinAmount = result.minAmount;
+          _filterMaxAmount = result.maxAmount;
+          _filterAmountLabel = result.label;
+        }
+        _displayedTxCount = 10;
+      });
+    }
   }
 
   void _navigateToAddTransaction({Transaction? existing, TransactionType? type}) {
@@ -609,6 +677,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                   final fromPocket = pockets.firstWhere((p) => p.id == fromPocketId);
                   final toPocket = pockets.firstWhere((p) => p.id == toPocketId);
+
+                  // Biometric Step-Up Authentication for High-Value Transfers
+                  if (StepUpAuthService().isStepUpRequiredForAmount(amt)) {
+                    final authorized = await StepUpAuthService().promptStepUpAuthentication(
+                      context: ctx,
+                      amount: amt,
+                      actionDescription: 'Transfer from ${fromPocket.name} to ${toPocket.name}',
+                      pocketName: fromPocket.name,
+                    );
+                    if (!authorized) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Transfer requires step-up authorization.'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                  }
+
                   Navigator.pop(ctx);
 
                   final note = notesController.text.trim();
@@ -718,7 +808,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RealtimeToastOverlay(
+      child: Scaffold(
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)?.appTitle ?? 'Peggy'),
         centerTitle: true,
@@ -755,31 +846,43 @@ class _HomeScreenState extends State<HomeScreen> {
               return ValueListenableBuilder<int>(
                 valueListenable: _syncService.pendingCount,
                 builder: (context, count, _) {
-                  return ValueListenableBuilder<SyncStatus>(
-                    valueListenable: _syncService.syncStatus,
-                    builder: (context, status, _) {
-                      IconData icon = Icons.cloud_done_outlined;
-                      Color? iconColor = Colors.grey[600];
-                      String tooltip = 'All transactions synced';
+                  return ValueListenableBuilder<int>(
+                    valueListenable: _syncService.conflictCount,
+                    builder: (context, conflicts, _) {
+                      return ValueListenableBuilder<SyncStatus>(
+                        valueListenable: _syncService.syncStatus,
+                        builder: (context, status, _) {
+                          IconData icon = Icons.cloud_done_outlined;
+                          Color? iconColor = Colors.grey[600];
+                          String tooltip = 'All transactions synced';
 
-                      if (count > 0 || status == SyncStatus.pending) {
-                        icon = Icons.sync;
-                        iconColor = Colors.orange;
-                        tooltip = '$count changes pending sync (tap to sync)';
-                      } else if (status == SyncStatus.failed) {
-                        icon = Icons.sync_problem;
-                        iconColor = Colors.redAccent;
-                        tooltip = 'Sync issue (tap to retry)';
-                      }
+                          if (conflicts > 0) {
+                            icon = Icons.sync_problem;
+                            iconColor = Colors.amber;
+                            tooltip = '$conflicts sync conflicts require review (tap to review)';
+                          } else if (count > 0 || status == SyncStatus.pending) {
+                            icon = Icons.sync;
+                            iconColor = Colors.orange;
+                            tooltip = '$count changes pending sync (tap to sync)';
+                          } else if (status == SyncStatus.failed) {
+                            icon = Icons.sync_problem;
+                            iconColor = Colors.redAccent;
+                            tooltip = 'Sync issue (tap to retry)';
+                          }
 
-                      return IconButton(
-                        icon: Badge(
-                          isLabelVisible: count > 0,
-                          label: Text('$count'),
-                          child: Icon(icon, color: iconColor),
-                        ),
-                        tooltip: tooltip,
-                        onPressed: _triggerOfflineSync,
+                          final totalBadge = conflicts > 0 ? conflicts : count;
+
+                          return IconButton(
+                            icon: Badge(
+                              isLabelVisible: totalBadge > 0,
+                              label: Text('$totalBadge'),
+                              backgroundColor: conflicts > 0 ? Colors.amber : Colors.orange,
+                              child: Icon(icon, color: iconColor),
+                            ),
+                            tooltip: tooltip,
+                            onPressed: _triggerOfflineSync,
+                          );
+                        },
                       );
                     },
                   );
@@ -836,6 +939,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     builder: (context) => const BalanceReconciliationScreen(),
                   ),
                 ).then((_) => _loadData());
+              } else if (value == 'bill_splitter') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const BillSplitterScreen(),
+                  ),
+                );
               } else if (value == 'customize_dashboard') {
                 _openCustomizeDashboard();
               } else if (value == 'sign_out') {
@@ -843,6 +953,16 @@ class _HomeScreenState extends State<HomeScreen> {
               }
             },
             itemBuilder: (BuildContext context) => [
+              PopupMenuItem<String>(
+                value: 'bill_splitter',
+                child: Row(
+                  children: const [
+                    Icon(Icons.receipt_long, size: 20, color: Color(0xFF7E22CE)),
+                    SizedBox(width: 12),
+                    Text('Bill Splitter & QRIS'),
+                  ],
+                ),
+              ),
               PopupMenuItem<String>(
                 value: 'customize_dashboard',
                 child: Row(
@@ -918,7 +1038,12 @@ class _HomeScreenState extends State<HomeScreen> {
         child: const Icon(Icons.add, color: Colors.white),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      body: _buildTabContent(_currentTabIndex),
+      body: Column(
+        children: [
+          const ConnectivityStatusBanner(),
+          Expanded(child: _buildTabContent(_currentTabIndex)),
+        ],
+      ),
 
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(),
@@ -929,6 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTabChanged: _onTabChanged,
         ),
       ),
+    ),
     );
   }
 
@@ -960,7 +1086,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final expense = _service.getTotalExpense(_currentMonth);
     final allMonthTx = _service.getMonthTransactions(_currentMonth);
 
-    // Apply type, pocket, and category filters
+    // Apply type, pocket, category, and amount filters
     var filteredTx = allMonthTx;
     if (_filterType != null) {
       filteredTx = filteredTx.where((t) => t.type == _filterType).toList();
@@ -970,6 +1096,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_selectedCategoryFilter != null) {
       filteredTx = filteredTx.where((t) => t.category == _selectedCategoryFilter).toList();
+    }
+    if (_filterMinAmount != null) {
+      filteredTx = filteredTx.where((t) => t.amount >= _filterMinAmount!).toList();
+    }
+    if (_filterMaxAmount != null) {
+      filteredTx = filteredTx.where((t) => t.amount <= _filterMaxAmount!).toList();
     }
 
     final totalTxCount = filteredTx.length;
@@ -1066,6 +1198,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return _buildPocketsSection(context, pockets, symbol, totalBalance, l10n);
       case DashboardWidgetType.insightsPreview:
         return _buildInsightsPreview(context, _currentMonth, income, expense, symbol, l10n);
+      case DashboardWidgetType.investmentPortfolio:
+        return const PortfolioDashboardCard();
       case DashboardWidgetType.monthlyTransactions:
         return _buildTransactionsSection(
           filteredTx: filteredTx,
@@ -1450,10 +1584,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 8),
             _buildMiniFeaturePill(
+              icon: Icons.speed_rounded,
+              label: 'Credit',
+              color: Colors.indigo.shade600,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreditScoreScreen())),
+            ),
+            const SizedBox(width: 8),
+            _buildMiniFeaturePill(
               icon: Icons.groups_rounded,
               label: 'Shared',
               color: Colors.purple.shade600,
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharedWalletHubScreen())),
+            ),
+            const SizedBox(width: 8),
+            _buildMiniFeaturePill(
+              icon: Icons.candlestick_chart_rounded,
+              label: 'Invest',
+              color: const Color(0xFF3B82F6),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InvestmentPortfolioScreen())),
             ),
           ],
         ),
@@ -1470,6 +1618,11 @@ class _HomeScreenState extends State<HomeScreen> {
     required List<Pocket> pockets,
     required AppLocalizations? l10n,
   }) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final currency = themeProvider.currency;
+    final amountPresets = CurrencyAmountHelper.getPresetRanges(currency);
+    final hasAmountFilter = _filterMinAmount != null || _filterMaxAmount != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1600,6 +1753,83 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                // Amount Range Filter Sheet Trigger
+                InkWell(
+                  key: const ValueKey('filter_chip_amount'),
+                  onTap: _showAmountRangeFilterSheet,
+                  borderRadius: BorderRadius.circular(20),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: hasAmountFilter
+                          ? Theme.of(context).primaryColor
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: hasAmountFilter
+                            ? Theme.of(context).primaryColor
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.tune,
+                          size: 15,
+                          color: hasAmountFilter ? Colors.white : Colors.grey[700],
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _filterAmountLabel ?? 'Amount Range',
+                          style: TextStyle(
+                            color: hasAmountFilter ? Colors.white : Colors.grey[700],
+                            fontWeight: hasAmountFilter ? FontWeight.w600 : FontWeight.normal,
+                            fontSize: 13,
+                          ),
+                        ),
+                        if (hasAmountFilter) ...[
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: () => setState(() {
+                              _filterMinAmount = null;
+                              _filterMaxAmount = null;
+                              _filterAmountLabel = null;
+                              _displayedTxCount = 10;
+                            }),
+                            child: const Icon(Icons.close, size: 14, color: Colors.white),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                // Dynamic Currency-Aware Preset Chips (< Rp 50.000, 50k-250k, 250k-1M, > 1M)
+                ...amountPresets.map((preset) {
+                  final isSelected = _filterMinAmount == preset.min && _filterMaxAmount == preset.max;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: _FilterChip(
+                      key: ValueKey('filter_chip_preset_${preset.shortLabel}'),
+                      label: preset.label,
+                      selected: isSelected,
+                      onTap: () => setState(() {
+                        if (isSelected) {
+                          _filterMinAmount = null;
+                          _filterMaxAmount = null;
+                          _filterAmountLabel = null;
+                        } else {
+                          _filterMinAmount = preset.min;
+                          _filterMaxAmount = preset.max;
+                          _filterAmountLabel = preset.shortLabel;
+                        }
+                        _displayedTxCount = 10;
+                      }),
+                    ),
+                  );
+                }),
               ],
             ),
           ),

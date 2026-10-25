@@ -1,5 +1,19 @@
 enum RecurringFrequency { daily, weekly, monthly }
 
+extension RecurringFrequencyX on RecurringFrequency {
+  String get label {
+    switch (this) {
+      case RecurringFrequency.daily:
+        return 'Daily';
+      case RecurringFrequency.weekly:
+        return 'Weekly';
+      case RecurringFrequency.monthly:
+        return 'Monthly';
+    }
+  }
+}
+
+
 class RecurringTransaction {
   final String id;
   final String title;
@@ -11,6 +25,8 @@ class RecurringTransaction {
   final DateTime nextExecutionDate;
   final bool isActive;
   final String? description;
+  final DateTime? snoozedUntil;
+  final DateTime? lastSkippedDate;
 
   const RecurringTransaction({
     required this.id,
@@ -23,7 +39,16 @@ class RecurringTransaction {
     required this.nextExecutionDate,
     this.isActive = true,
     this.description,
+    this.snoozedUntil,
+    this.lastSkippedDate,
   });
+
+  bool get isSnoozed => snoozedUntil != null;
+
+  /// Effective date the rule is scheduled to execute (either snoozed date or regular cadence).
+  DateTime get effectiveNextExecutionDate => snoozedUntil ?? nextExecutionDate;
+
+  bool get isDue => isActive && !effectiveNextExecutionDate.isAfter(DateTime.now());
 
   factory RecurringTransaction.fromJson(Map<String, dynamic> json) {
     return RecurringTransaction(
@@ -37,6 +62,12 @@ class RecurringTransaction {
       nextExecutionDate: DateTime.parse(json['next_execution_date'] as String),
       isActive: json['is_active'] as bool? ?? true,
       description: json['description'] as String?,
+      snoozedUntil: json['snoozed_until'] != null
+          ? DateTime.tryParse(json['snoozed_until'] as String)
+          : null,
+      lastSkippedDate: json['last_skipped_date'] != null
+          ? DateTime.tryParse(json['last_skipped_date'] as String)
+          : null,
     );
   }
 
@@ -51,6 +82,8 @@ class RecurringTransaction {
     'next_execution_date': nextExecutionDate.toIso8601String(),
     'is_active': isActive,
     'description': description,
+    'snoozed_until': snoozedUntil?.toIso8601String(),
+    'last_skipped_date': lastSkippedDate?.toIso8601String(),
   };
 
   RecurringTransaction copyWith({
@@ -64,6 +97,9 @@ class RecurringTransaction {
     DateTime? nextExecutionDate,
     bool? isActive,
     String? description,
+    DateTime? snoozedUntil,
+    bool clearSnooze = false,
+    DateTime? lastSkippedDate,
   }) {
     return RecurringTransaction(
       id: id ?? this.id,
@@ -76,6 +112,8 @@ class RecurringTransaction {
       nextExecutionDate: nextExecutionDate ?? this.nextExecutionDate,
       isActive: isActive ?? this.isActive,
       description: description ?? this.description,
+      snoozedUntil: clearSnooze ? null : (snoozedUntil ?? this.snoozedUntil),
+      lastSkippedDate: lastSkippedDate ?? this.lastSkippedDate,
     );
   }
 
@@ -90,9 +128,9 @@ class RecurringTransaction {
     }
   }
 
-  /// Compute the next execution date after the current one.
-  DateTime computeNextDate() {
-    final base = nextExecutionDate;
+  /// Compute the next execution date after the base date (defaults to nextExecutionDate).
+  DateTime computeNextDate({DateTime? fromDate}) {
+    final base = fromDate ?? nextExecutionDate;
     switch (frequency) {
       case RecurringFrequency.daily:
         return base.add(const Duration(days: 1));

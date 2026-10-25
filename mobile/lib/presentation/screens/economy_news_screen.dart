@@ -3,14 +3,17 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/economy_news_article.dart';
+import 'package:peggy/data/models/economic_calendar_event.dart';
 import 'package:peggy/domain/services/economy_news_service.dart';
 
 class EconomyNewsScreen extends StatefulWidget {
   final bool initialIsLocal;
+  final int initialTabIndex;
 
   const EconomyNewsScreen({
     super.key,
     this.initialIsLocal = true,
+    this.initialTabIndex = 0,
   });
 
   @override
@@ -26,24 +29,54 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   EconomyNewsCategory _selectedCategory = EconomyNewsCategory.all;
+  String? _selectedImpactTag;
   bool _onlyBookmarks = false;
 
   bool _isLoadingLocal = true;
   bool _isLoadingIntl = true;
+  bool _isLoadingPersonalized = true;
+
   List<EconomyNewsArticle> _localArticles = [];
   List<EconomyNewsArticle> _intlArticles = [];
+  List<EconomyNewsArticle> _personalizedArticles = [];
+
+  List<String> _userCurrencies = ['IDR', 'USD'];
+  List<String> _userCategories = ['Food & Dining', 'Transportation', 'Bills & Utilities'];
+
+  // Event Timeline State
+  List<EconomicCalendarEvent> _calendarEvents = [];
+  String _selectedEventCountry = 'ALL';
+  EventImpactLevel? _selectedEventImpact;
+  String _selectedEventStatus = 'ALL'; // 'ALL', 'UPCOMING', 'COMPLETED'
+
+  static const List<String> _commonImpactTags = [
+    'Affects USD/IDR',
+    'Affects Oil & BBM',
+    'Affects Groceries & Food',
+    'Affects Bank Loan Rates',
+    'Affects Equities & Stocks',
+    'Affects Crypto & Web3',
+    'Affects Gold & Metals',
+    'Affects Household Bills',
+    'Affects Travel & Transport',
+  ];
 
   @override
   void initState() {
     super.initState();
+    final defaultIndex = widget.initialTabIndex != 0
+        ? widget.initialTabIndex
+        : (widget.initialIsLocal ? 0 : 1);
+
     _tabController = TabController(
-      length: 2,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialIsLocal ? 0 : 1,
+      initialIndex: defaultIndex.clamp(0, 3),
     );
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+
     _searchController.addListener(() {
       setState(() {
         _searchQuery = _searchController.text.trim().toLowerCase();
@@ -64,7 +97,12 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     setState(() {
       _isLoadingLocal = true;
       _isLoadingIntl = true;
+      _isLoadingPersonalized = true;
     });
+
+    // Detect user profile
+    final currencies = await _newsService.detectUserCurrencies();
+    final categories = await _newsService.detectUserSpendingCategories();
 
     final localFuture = _newsService.getNews(
       isLocal: true,
@@ -78,14 +116,27 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
       forceRefresh: forceRefresh,
     );
 
-    final results = await Future.wait([localFuture, intlFuture]);
+    final personalizedFuture = _newsService.getPersonalizedNews(
+      userCurrencies: currencies,
+      userSpendingCategories: categories,
+      forceRefresh: forceRefresh,
+    );
+
+    final events = _newsService.getEconomicEvents();
+
+    final results = await Future.wait([localFuture, intlFuture, personalizedFuture]);
 
     if (mounted) {
       setState(() {
+        _userCurrencies = currencies;
+        _userCategories = categories;
         _localArticles = results[0];
         _intlArticles = results[1];
+        _personalizedArticles = results[2];
+        _calendarEvents = events;
         _isLoadingLocal = false;
         _isLoadingIntl = false;
+        _isLoadingPersonalized = false;
       });
     }
   }
@@ -97,11 +148,41 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           article.category != _selectedCategory) {
         return false;
       }
+      if (_selectedImpactTag != null &&
+          !article.impactTags.contains(_selectedImpactTag)) {
+        return false;
+      }
       if (_searchQuery.isNotEmpty) {
         final inTitle = article.title.toLowerCase().contains(_searchQuery);
         final inSnippet = article.snippet.toLowerCase().contains(_searchQuery);
         final inSource = article.source.toLowerCase().contains(_searchQuery);
-        if (!inTitle && !inSnippet && !inSource) return false;
+        final inTags = article.impactTags.any((t) => t.toLowerCase().contains(_searchQuery));
+        if (!inTitle && !inSnippet && !inSource && !inTags) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  List<EconomicCalendarEvent> _filterEvents() {
+    return _calendarEvents.where((event) {
+      if (_selectedEventCountry != 'ALL' && event.countryCode != _selectedEventCountry) {
+        return false;
+      }
+      if (_selectedEventImpact != null && event.impactLevel != _selectedEventImpact) {
+        return false;
+      }
+      if (_selectedEventStatus == 'UPCOMING' && !event.isUpcoming && !event.isToday) {
+        return false;
+      }
+      if (_selectedEventStatus == 'COMPLETED' && !event.isCompleted) {
+        return false;
+      }
+      if (_searchQuery.isNotEmpty) {
+        final inTitle = event.title.toLowerCase().contains(_searchQuery);
+        final inDesc = event.description.toLowerCase().contains(_searchQuery);
+        final inCountry = event.countryName.toLowerCase().contains(_searchQuery);
+        final inAssets = event.affectedAssets.any((a) => a.toLowerCase().contains(_searchQuery));
+        if (!inTitle && !inDesc && !inCountry && !inAssets) return false;
       }
       return true;
     }).toList();
@@ -114,6 +195,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
         return a.id == article.id ? a.copyWith(isBookmarked: newStatus) : a;
       }).toList();
       _intlArticles = _intlArticles.map((a) {
+        return a.id == article.id ? a.copyWith(isBookmarked: newStatus) : a;
+      }).toList();
+      _personalizedArticles = _personalizedArticles.map((a) {
         return a.id == article.id ? a.copyWith(isBookmarked: newStatus) : a;
       }).toList();
     });
@@ -143,6 +227,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     } catch (_) {}
   }
 
+  // ==========================================
+  // 🏷️ MODAL: ARTICLE DETAIL & IMPACT
+  // ==========================================
+
   void _showArticleDetail(EconomyNewsArticle article) {
     showModalBottomSheet(
       context: context,
@@ -160,137 +248,624 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             20,
             MediaQuery.of(context).viewInsets.bottom + 28,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              // Category, Sentiment & Source Row
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 18),
+                // Category, Sentiment & Source Row
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${article.category.iconEmoji} ${article.category.label}',
+                        style: const TextStyle(
+                          color: AppColors.accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
-                    child: Text(
-                      '${article.category.iconEmoji} ${article.category.label}',
+                    const SizedBox(width: 8),
+                    _buildSentimentBadge(article.sentiment),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(
+                        article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                        color: article.isBookmarked ? AppColors.accent : Colors.white70,
+                        size: 22,
+                      ),
+                      onPressed: () {
+                        _toggleBookmark(article);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Headline
+                Text(
+                  article.title,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // Source & Time
+                Row(
+                  children: [
+                    const Icon(Icons.source_outlined, color: Colors.white54, size: 14),
+                    const SizedBox(width: 5),
+                    Text(
+                      article.source,
                       style: const TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('•', style: TextStyle(color: Colors.white38)),
+                    const SizedBox(width: 8),
+                    Text(
+                      article.timeAgo,
+                      style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: article.isLocal ? Colors.green.shade900 : Colors.blue.shade900,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        article.isLocal ? '🇮🇩 Local' : '🌐 Global',
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 14),
+
+                // Impact Tagging Section
+                if (article.impactTags.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      const Icon(Icons.bolt_rounded, color: Colors.amberAccent, size: 16),
+                      const SizedBox(width: 6),
+                      Text(
+                        'MARKET & COST OF LIVING IMPACT',
+                        style: GoogleFonts.inter(
+                          color: Colors.amberAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: article.impactTags.map((tag) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          tag,
+                          style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Personal Relevance Highlight
+                if (article.personalizationReason != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.auto_awesome, color: AppColors.accent, size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'WHY THIS MATTERS TO YOU',
+                                style: GoogleFonts.inter(
+                                  color: AppColors.accent,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                article.personalizationReason!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Snippet & Context
+                Text(
+                  article.snippet,
+                  style: GoogleFonts.inter(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 14,
+                    height: 1.55,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Open in browser button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _launchArticleUrl(article.url);
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: Text('Read Full Story on ${article.source}'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.darkBg,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ==========================================
+  // 📅 MODAL: ECONOMIC EVENT DETAIL
+  // ==========================================
+
+  void _showEventDetail(EconomicCalendarEvent event) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF101926),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 28,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Text(event.flagEmoji, style: const TextStyle(fontSize: 20)),
+                    const SizedBox(width: 8),
+                    Text(
+                      event.countryName,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: event.impactLevel == EventImpactLevel.high
+                            ? Colors.red.withValues(alpha: 0.2)
+                            : Colors.orange.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${event.impactLevel.badgeEmoji} ${event.impactLevel.label}',
+                        style: TextStyle(
+                          color: event.impactLevel == EventImpactLevel.high
+                              ? Colors.redAccent
+                              : Colors.orangeAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: event.isCompleted
+                            ? Colors.green.withValues(alpha: 0.2)
+                            : Colors.blue.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        event.relativeTimeStatus,
+                        style: TextStyle(
+                          color: event.isCompleted ? Colors.greenAccent : Colors.lightBlueAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  event.title,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Category: ${event.category}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 16),
+
+                // Numbers Grid
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF162032),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildMetricCol('Previous', event.previousValue ?? '-'),
+                      Container(width: 1, height: 32, color: Colors.white12),
+                      _buildMetricCol('Forecast', event.forecastValue ?? '-'),
+                      Container(width: 1, height: 32, color: Colors.white12),
+                      _buildMetricCol(
+                        'Actual',
+                        event.actualValue ?? 'Pending',
+                        isHighlight: event.actualValue != null,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // How it affects you box
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.account_balance_wallet, color: AppColors.accent, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            'HOW THIS AFFECTS YOUR WALLET',
+                            style: GoogleFonts.inter(
+                              color: AppColors.accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        event.howItAffectsYou,
+                        style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Description
+                Text(
+                  event.description,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+                ),
+                const SizedBox(height: 14),
+
+                // Affected assets
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: event.affectedAssets.map((asset) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        asset,
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMetricCol(String label, String value, {bool isHighlight = false}) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              color: isHighlight ? AppColors.accent : Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // ⚙️ MODAL: CUSTOMIZE PERSONALIZATION
+  // ==========================================
+
+  void _showPersonalizationTuning() {
+    final availableCurrencies = ['IDR', 'USD', 'EUR', 'SGD', 'JPY', 'GBP'];
+    final availableCategories = [
+      'Food & Dining',
+      'Transportation',
+      'Bills & Utilities',
+      'Groceries',
+      'Shopping',
+      'Investments',
+      'Travel',
+    ];
+
+    final tempCurrencies = List<String>.from(_userCurrencies);
+    final tempCategories = List<String>.from(_userCategories);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF101926),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 28,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _buildSentimentBadge(article.sentiment),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(
-                      article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      color: article.isBookmarked ? AppColors.accent : Colors.white70,
-                      size: 22,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Personalize Your News Feed',
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
                     ),
-                    onPressed: () {
-                      _toggleBookmark(article);
-                      Navigator.pop(context);
-                    },
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Select which currencies you hold and your priority spending categories to curate news specifically for you.',
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+
+                  const Text(
+                    'Currencies Tracked',
+                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: availableCurrencies.map((c) {
+                      final isSelected = tempCurrencies.contains(c);
+                      return FilterChip(
+                        label: Text(c),
+                        selected: isSelected,
+                        onSelected: (val) {
+                          setModalState(() {
+                            if (val) {
+                              tempCurrencies.add(c);
+                            } else {
+                              if (tempCurrencies.length > 1) tempCurrencies.remove(c);
+                            }
+                          });
+                        },
+                        selectedColor: AppColors.accent.withValues(alpha: 0.25),
+                        checkmarkColor: AppColors.accent,
+                        labelStyle: TextStyle(
+                          color: isSelected ? AppColors.accent : Colors.white70,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+
+                  const Text(
+                    'Priority Spending Habits',
+                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: availableCategories.map((cat) {
+                      final isSelected = tempCategories.contains(cat);
+                      return FilterChip(
+                        label: Text(cat),
+                        selected: isSelected,
+                        onSelected: (val) {
+                          setModalState(() {
+                            if (val) {
+                              tempCategories.add(cat);
+                            } else {
+                              if (tempCategories.length > 1) tempCategories.remove(cat);
+                            }
+                          });
+                        },
+                        selectedColor: AppColors.accent.withValues(alpha: 0.25),
+                        checkmarkColor: AppColors.accent,
+                        labelStyle: TextStyle(
+                          color: isSelected ? AppColors.accent : Colors.white70,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 24),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            await _newsService.resetPersonalizationPreferences();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) _loadArticles();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: const BorderSide(color: Colors.white24),
+                          ),
+                          child: const Text('Reset Auto'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            await _newsService.savePersonalizationPreferences(
+                              currencies: tempCurrencies,
+                              categories: tempCategories,
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) _loadArticles();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: AppColors.darkBg,
+                          ),
+                          child: const Text('Save & Apply', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              // Headline
-              Text(
-                article.title,
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Source & Time
-              Row(
-                children: [
-                  const Icon(Icons.source_outlined, color: Colors.white54, size: 14),
-                  const SizedBox(width: 5),
-                  Text(
-                    article.source,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text('•', style: TextStyle(color: Colors.white38)),
-                  const SizedBox(width: 8),
-                  Text(
-                    article.timeAgo,
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: article.isLocal ? Colors.green.shade900 : Colors.blue.shade900,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      article.isLocal ? '🇮🇩 Local' : '🌐 Global',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(color: Colors.white12, height: 1),
-              const SizedBox(height: 16),
-              // Snippet & Context
-              Text(
-                article.snippet,
-                style: GoogleFonts.inter(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 14,
-                  height: 1.55,
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Open in browser button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    _launchArticleUrl(article.url);
-                  },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text('Read Full Story on ${article.source}'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.darkBg,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -356,7 +931,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 autofocus: true,
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 decoration: const InputDecoration(
-                  hintText: 'Search economic headlines, inflation, oil...',
+                  hintText: 'Search headlines, USD, oil, inflation...',
                   hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
                   border: InputBorder.none,
                 ),
@@ -415,29 +990,51 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             ),
             child: TabBar(
               controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               indicatorColor: AppColors.accent,
               indicatorWeight: 3,
               labelColor: AppColors.accent,
               unselectedLabelColor: Colors.white54,
-              labelStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
+              labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
               tabs: const [
                 Tab(
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('🇮🇩', style: TextStyle(fontSize: 16)),
-                      SizedBox(width: 8),
+                      Text('🇮🇩', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 6),
                       Text('Local Economy'),
                     ],
                   ),
                 ),
                 Tab(
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('🌐', style: TextStyle(fontSize: 16)),
-                      SizedBox(width: 8),
+                      Text('🌐', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 6),
                       Text('International'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('⭐', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 6),
+                      Text('For You'),
+                    ],
+                  ),
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('📅', style: TextStyle(fontSize: 14)),
+                      SizedBox(width: 6),
+                      Text('Event Timeline'),
                     ],
                   ),
                 ),
@@ -448,8 +1045,12 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
       ),
       body: Column(
         children: [
-          // Filter Chips Carousel
-          _buildFilterChips(),
+          // Filter Chips Carousel (for News tabs)
+          if (_tabController.index < 3) ...[
+            _buildFilterChips(),
+            _buildImpactFilterChips(),
+          ],
+
           // Tab View Body
           Expanded(
             child: TabBarView(
@@ -465,6 +1066,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   isLoading: _isLoadingIntl,
                   isLocal: false,
                 ),
+                _buildPersonalizedTab(),
+                _buildEventTimelineTab(),
               ],
             ),
           ),
@@ -475,7 +1078,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
   Widget _buildFilterChips() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       color: const Color(0xFF0F1724),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -516,6 +1119,72 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     );
   }
 
+  Widget _buildImpactFilterChips() {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 6),
+      color: const Color(0xFF0F1724),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                label: const Text('⚡ All Impacts'),
+                selected: _selectedImpactTag == null,
+                onSelected: (val) {
+                  setState(() {
+                    _selectedImpactTag = null;
+                  });
+                },
+                backgroundColor: const Color(0xFF162032),
+                selectedColor: Colors.amber.withValues(alpha: 0.25),
+                checkmarkColor: Colors.amberAccent,
+                labelStyle: TextStyle(
+                  color: _selectedImpactTag == null ? Colors.amberAccent : Colors.white60,
+                  fontSize: 11,
+                  fontWeight: _selectedImpactTag == null ? FontWeight.bold : FontWeight.normal,
+                ),
+                side: BorderSide(
+                  color: _selectedImpactTag == null ? Colors.amberAccent : Colors.white10,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+            ..._commonImpactTags.map((tag) {
+              final isSelected = _selectedImpactTag == tag;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(
+                  label: Text(tag),
+                  selected: isSelected,
+                  onSelected: (val) {
+                    setState(() {
+                      _selectedImpactTag = isSelected ? null : tag;
+                    });
+                  },
+                  backgroundColor: const Color(0xFF162032),
+                  selectedColor: Colors.amber.withValues(alpha: 0.25),
+                  checkmarkColor: Colors.amberAccent,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.amberAccent : Colors.white60,
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                  side: BorderSide(
+                    color: isSelected ? Colors.amberAccent : Colors.white10,
+                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNewsList({
     required List<EconomyNewsArticle> articles,
     required bool isLoading,
@@ -528,59 +1197,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     }
 
     if (articles.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _onlyBookmarks ? Icons.bookmark_border : Icons.newspaper_outlined,
-                size: 54,
-                color: Colors.white24,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _onlyBookmarks
-                    ? 'No saved articles yet'
-                    : 'No economic news found for this topic',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _onlyBookmarks
-                    ? 'Tap the bookmark icon on any article to save it for later reference.'
-                    : 'Try selecting "All" or updating your search terms.',
-                style: const TextStyle(color: Colors.white38, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-              if (_selectedCategory != EconomyNewsCategory.all ||
-                  _searchQuery.isNotEmpty ||
-                  _onlyBookmarks) ...[
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _selectedCategory = EconomyNewsCategory.all;
-                      _onlyBookmarks = false;
-                      _searchController.clear();
-                    });
-                  },
-                  child: const Text('Reset Filters', style: TextStyle(color: AppColors.accent)),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
+      return _buildEmptyState();
     }
 
-    // Top trending headline as a hero card, followed by the rest
     final topArticle = articles.first;
     final otherArticles = articles.skip(1).toList();
 
@@ -591,10 +1210,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
-          // Hero Top Story
           _buildHeroCard(topArticle),
           const SizedBox(height: 16),
-          // Section title
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Row(
@@ -613,12 +1230,419 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             ),
           ),
           const SizedBox(height: 8),
-          // List of other stories
           ...otherArticles.map((article) => _buildArticleCard(article)),
         ],
       ),
     );
   }
+
+  // ==========================================
+  // ⭐ FOR YOU (PERSONALIZED TAB)
+  // ==========================================
+
+  Widget _buildPersonalizedTab() {
+    if (_isLoadingPersonalized) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.accent),
+      );
+    }
+
+    final articles = _filterArticles(_personalizedArticles);
+
+    return RefreshIndicator(
+      color: AppColors.accent,
+      backgroundColor: const Color(0xFF101926),
+      onRefresh: () => _loadArticles(forceRefresh: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        children: [
+          // Personalization Banner
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.accent.withValues(alpha: 0.15),
+                  const Color(0xFF141D2D),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.auto_awesome, color: AppColors.accent, size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      'TAILORED FOR YOUR FINANCIAL PROFILE',
+                      style: GoogleFonts.inter(
+                        color: AppColors.accent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      onTap: _showPersonalizationTuning,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.tune, color: Colors.white70, size: 12),
+                            SizedBox(width: 4),
+                            Text(
+                              'Tune',
+                              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Curated from your active currencies (${_userCurrencies.join(', ')}) & top expense habits (${_userCategories.take(2).join(', ')}).',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          if (articles.isEmpty)
+            _buildEmptyState()
+          else ...[
+            ...articles.map((article) => _buildArticleCard(article, isPersonalizedView: true)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // 📅 EVENT TIMELINE TAB
+  // ==========================================
+
+  Widget _buildEventTimelineTab() {
+    final events = _filterEvents();
+
+    return Column(
+      children: [
+        // Event Country & Status Filter Bar
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+          color: const Color(0xFF0F1724),
+          child: Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildEventCountryChip('ALL', '🌐 All Markets'),
+                    _buildEventCountryChip('ID', '🇮🇩 Indonesia'),
+                    _buildEventCountryChip('US', '🇺🇸 United States'),
+                    _buildEventCountryChip('EU', '🇪🇺 Eurozone'),
+                    _buildEventCountryChip('GLOBAL', '🛢️ OPEC+ / Global'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildEventImpactToggle('ALL', 'All Events'),
+                    _buildEventImpactToggle('HIGH', '🔥 High Impact Only'),
+                    _buildEventStatusToggle('UPCOMING', '⏳ Upcoming'),
+                    _buildEventStatusToggle('COMPLETED', '✅ Past Results'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        Expanded(
+          child: events.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.event_busy, size: 50, color: Colors.white24),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'No scheduled economic events match filter',
+                          style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedEventCountry = 'ALL';
+                              _selectedEventImpact = null;
+                              _selectedEventStatus = 'ALL';
+                            });
+                          },
+                          child: const Text('Reset Timeline Filters', style: TextStyle(color: AppColors.accent)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                  itemCount: events.length,
+                  itemBuilder: (context, idx) {
+                    final event = events[idx];
+                    return _buildTimelineEventCard(event);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEventCountryChip(String code, String label) {
+    final isSelected = _selectedEventCountry == code;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: FilterChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (val) {
+          setState(() {
+            _selectedEventCountry = code;
+          });
+        },
+        backgroundColor: const Color(0xFF162032),
+        selectedColor: AppColors.accent.withValues(alpha: 0.25),
+        checkmarkColor: AppColors.accent,
+        labelStyle: TextStyle(
+          color: isSelected ? AppColors.accent : Colors.white70,
+          fontSize: 11,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+        side: BorderSide(
+          color: isSelected ? AppColors.accent : Colors.white10,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Widget _buildEventImpactToggle(String key, String label) {
+    final isSelected = key == 'ALL'
+        ? _selectedEventImpact == null
+        : _selectedEventImpact == EventImpactLevel.high;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: FilterChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (val) {
+          setState(() {
+            _selectedEventImpact = key == 'ALL' ? null : EventImpactLevel.high;
+          });
+        },
+        backgroundColor: const Color(0xFF162032),
+        selectedColor: Colors.redAccent.withValues(alpha: 0.2),
+        checkmarkColor: Colors.redAccent,
+        labelStyle: TextStyle(
+          color: isSelected ? Colors.redAccent : Colors.white60,
+          fontSize: 11,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+        side: BorderSide(
+          color: isSelected ? Colors.redAccent : Colors.white10,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Widget _buildEventStatusToggle(String status, String label) {
+    final isSelected = _selectedEventStatus == status;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: FilterChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (val) {
+          setState(() {
+            _selectedEventStatus = isSelected ? 'ALL' : status;
+          });
+        },
+        backgroundColor: const Color(0xFF162032),
+        selectedColor: Colors.blueAccent.withValues(alpha: 0.2),
+        checkmarkColor: Colors.lightBlueAccent,
+        labelStyle: TextStyle(
+          color: isSelected ? Colors.lightBlueAccent : Colors.white60,
+          fontSize: 11,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+        side: BorderSide(
+          color: isSelected ? Colors.lightBlueAccent : Colors.white10,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Widget _buildTimelineEventCard(EconomicCalendarEvent event) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141D2D),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: event.isToday
+              ? AppColors.accent.withValues(alpha: 0.4)
+              : Colors.white.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _showEventDetail(event),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(event.flagEmoji, style: const TextStyle(fontSize: 16)),
+                    const SizedBox(width: 6),
+                    Text(
+                      event.countryName,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: event.impactLevel == EventImpactLevel.high
+                            ? Colors.red.withValues(alpha: 0.2)
+                            : Colors.orange.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${event.impactLevel.badgeEmoji} ${event.impactLevel.label}',
+                        style: TextStyle(
+                          color: event.impactLevel == EventImpactLevel.high
+                              ? Colors.redAccent
+                              : Colors.orangeAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: event.isCompleted
+                            ? Colors.green.withValues(alpha: 0.15)
+                            : Colors.blue.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        event.relativeTimeStatus,
+                        style: TextStyle(
+                          color: event.isCompleted ? Colors.greenAccent : Colors.lightBlueAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  event.title,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Metrics row: Previous / Forecast / Actual
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F1724),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Prev: ${event.previousValue ?? '-'}',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                      Text(
+                        'Forecast: ${event.forecastValue ?? '-'}',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                      Text(
+                        'Actual: ${event.actualValue ?? 'Pending'}',
+                        style: TextStyle(
+                          color: event.actualValue != null ? AppColors.accent : Colors.white38,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Affected assets tags
+                Wrap(
+                  spacing: 4,
+                  children: event.affectedAssets.map((asset) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        asset,
+                        style: const TextStyle(color: Colors.white60, fontSize: 10),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // 📰 ARTICLE CARDS & UI PIECES
+  // ==========================================
 
   Widget _buildHeroCard(EconomyNewsArticle article) {
     return GestureDetector(
@@ -715,7 +1739,29 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+
+            // Impact tags row
+            if (article.impactTags.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                children: article.impactTags.take(2).map((tag) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '⚡ $tag',
+                      style: const TextStyle(color: Colors.amberAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+            ],
+
             Row(
               children: [
                 Container(
@@ -748,7 +1794,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     );
   }
 
-  Widget _buildArticleCard(EconomyNewsArticle article) {
+  Widget _buildArticleCard(EconomyNewsArticle article, {bool isPersonalizedView = false}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -766,6 +1812,28 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Personalized match reason header
+                if (isPersonalizedView && article.personalizationReason != null) ...[
+                  Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, color: AppColors.accent, size: 12),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          article.personalizationReason!,
+                          style: const TextStyle(
+                            color: AppColors.accent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                ],
+
                 Row(
                   children: [
                     CircleAvatar(
@@ -824,7 +1892,29 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
+
+                // Impact Tags Badges
+                if (article.impactTags.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 4,
+                    children: article.impactTags.take(2).map((tag) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '⚡ $tag',
+                          style: const TextStyle(color: Colors.amberAccent, fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+
                 Row(
                   children: [
                     Container(
@@ -847,6 +1937,61 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _onlyBookmarks ? Icons.bookmark_border : Icons.newspaper_outlined,
+              size: 54,
+              color: Colors.white24,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _onlyBookmarks
+                  ? 'No saved articles yet'
+                  : 'No economic news found for this topic',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _onlyBookmarks
+                  ? 'Tap the bookmark icon on any article to save it for later reference.'
+                  : 'Try selecting "All" or updating your search terms.',
+              style: const TextStyle(color: Colors.white38, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
+            if (_selectedCategory != EconomyNewsCategory.all ||
+                _searchQuery.isNotEmpty ||
+                _onlyBookmarks ||
+                _selectedImpactTag != null) ...[
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedCategory = EconomyNewsCategory.all;
+                    _selectedImpactTag = null;
+                    _onlyBookmarks = false;
+                    _searchController.clear();
+                  });
+                },
+                child: const Text('Reset Filters', style: TextStyle(color: AppColors.accent)),
+              ),
+            ],
+          ],
         ),
       ),
     );

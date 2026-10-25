@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/category.dart';
+import 'package:peggy/data/models/pdf_passcode_entry.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/statement_row.dart';
 import 'package:peggy/data/models/transaction.dart';
@@ -13,8 +14,11 @@ import 'package:peggy/domain/services/app_lock_service.dart';
 import 'package:peggy/domain/services/category_service.dart';
 import 'package:peggy/domain/services/estatement_matcher_service.dart';
 import 'package:peggy/domain/services/estatement_parser_service.dart';
+import 'package:peggy/domain/services/estatement_passcode_keychain_service.dart';
+import 'package:peggy/domain/services/pdf_statement_extractor_service.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/presentation/screens/balance_reconciliation_screen.dart';
+import 'package:peggy/presentation/screens/pdf_passcode_keychain_screen.dart';
 
 enum StatementFilter { all, newOnly, duplicatesOnly }
 
@@ -32,6 +36,8 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
   final CategoryService _categoryService = CategoryService();
   final EStatementParserService _parserService = EStatementParserService();
   final EStatementMatcherService _matcherService = EStatementMatcherService();
+  final EStatementPasscodeKeychainService _keychainService = EStatementPasscodeKeychainService();
+  final PdfStatementExtractorService _pdfExtractorService = PdfStatementExtractorService();
 
   late TabController _tabController;
   final TextEditingController _pasteController = TextEditingController();
@@ -99,7 +105,7 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
       try {
         result = await FilePicker.pickFiles(
           type: FileType.custom,
-          allowedExtensions: ['csv', 'txt', 'tsv'],
+          allowedExtensions: ['csv', 'txt', 'tsv', 'pdf'],
           withData: true,
         );
       } finally {
@@ -109,15 +115,12 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
       if (result == null || result.files.isEmpty) return;
 
       final file = result.files.first;
-      String content = '';
-
-      if (file.bytes != null) {
-        content = utf8.decode(file.bytes!);
-      } else if (file.path != null) {
-        content = await File(file.path!).readAsString();
+      Uint8List? fileBytes = file.bytes;
+      if (fileBytes == null && file.path != null) {
+        fileBytes = await File(file.path!).readAsBytes();
       }
 
-      if (content.trim().isEmpty) {
+      if (fileBytes == null || fileBytes.isEmpty) {
         _showErrorSnackBar('Selected file is empty.');
         return;
       }
@@ -127,10 +130,388 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
         _pickedFileSize = file.size;
       });
 
+      // Handle PDF Statement (Protected / Unprotected)
+      if (_pdfExtractorService.isPdf(fileBytes, fileName: file.name)) {
+        if (_pdfExtractorService.isEncryptedPdf(fileBytes)) {
+          await _handleEncryptedPdfImport(fileBytes, file.name);
+          return;
+        } else {
+          final res = await _pdfExtractorService.unlockAndExtract(
+            pdfBytes: fileBytes,
+            password: '',
+            fileName: file.name,
+          );
+          if (res.success && res.extractedText != null) {
+            _processContent(res.extractedText!, bankHint: res.detectedBank);
+            return;
+          }
+        }
+      }
+
+      // Default: CSV, TSV, or plain mutasi text
+      final content = utf8.decode(fileBytes);
+      if (content.trim().isEmpty) {
+        _showErrorSnackBar('Selected file has no readable text content.');
+        return;
+      }
       _processContent(content);
     } catch (e) {
       _showErrorSnackBar('Failed to read file: $e');
     }
+  }
+
+  Future<void> _handleEncryptedPdfImport(Uint8List pdfBytes, String fileName) async {
+    final detectedBank = _pdfExtractorService.detectBankFromPdf(pdfBytes, fileName: fileName);
+    final matchingPasscodes = await _keychainService.getMatchingPasscodesForBank(detectedBank);
+
+    if (!mounted) return;
+
+    await _showPdfUnlockSheet(
+      pdfBytes: pdfBytes,
+      fileName: fileName,
+      detectedBank: detectedBank,
+      matchingPasscodes: matchingPasscodes,
+    );
+  }
+
+  Future<void> _showPdfUnlockSheet({
+    required Uint8List pdfBytes,
+    required String fileName,
+    required String detectedBank,
+    required List<PdfPasscodeEntry> matchingPasscodes,
+  }) async {
+    final bankPreset = BankPreset.findByBankName(detectedBank);
+    final bestMatch = matchingPasscodes.isNotEmpty ? matchingPasscodes.first : null;
+
+    final customPasscodeController = TextEditingController();
+    bool rememberInKeychain = true;
+    bool isUnlocking = false;
+    String? unlockError;
+    bool showManualInput = matchingPasscodes.isEmpty;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          Future<void> attemptUnlock(String passcode, {PdfPasscodeEntry? usedEntry}) async {
+            setSheetState(() {
+              isUnlocking = true;
+              unlockError = null;
+            });
+
+            final res = await _pdfExtractorService.unlockAndExtract(
+              pdfBytes: pdfBytes,
+              password: passcode,
+              fileName: fileName,
+            );
+
+            if (!ctx.mounted) return;
+
+            if (res.success && res.parsedStatement != null) {
+              if (usedEntry != null) {
+                await _keychainService.recordUse(usedEntry.id);
+              } else if (rememberInKeychain && passcode.trim().isNotEmpty) {
+                await _keychainService.savePasscode(
+                  bankId: bankPreset.id,
+                  bankName: bankPreset.name,
+                  label: '${bankPreset.shortCode} PDF Passcode',
+                  passcode: passcode.trim(),
+                  formatHint: bankPreset.defaultFormat,
+                  isDefault: matchingPasscodes.isEmpty,
+                );
+              }
+
+              Navigator.pop(sheetCtx);
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text('PDF Decrypted & Unlocked in ${res.executionTimeMs}ms!'),
+                      ),
+                    ],
+                  ),
+                  backgroundColor: const Color(0xFF10B981),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+
+              final matchedRows = _matcherService.matchAndDeduplicate(
+                pocket: _selectedPocket,
+                rows: res.parsedStatement!.rows,
+              );
+
+              setState(() {
+                _pickedFileName = fileName;
+                _pickedFileSize = pdfBytes.length;
+                _parsedStatement = res.parsedStatement;
+                _processedRows = matchedRows;
+                _isLoading = false;
+              });
+            } else {
+              setSheetState(() {
+                isUnlocking = false;
+                unlockError = res.errorMessage ?? 'Incorrect passcode. Verify your Date of Birth (DDMMYYYY).';
+                showManualInput = true;
+              });
+            }
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: bankPreset.primaryColor.withOpacity(0.15),
+                        child: Text(
+                          bankPreset.shortCode,
+                          style: TextStyle(color: bankPreset.primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Encrypted E-Statement PDF',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            Text(
+                              fileName,
+                              style: const TextStyle(fontSize: 11, color: Colors.grey),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.key_rounded, size: 20, color: AppColors.accent),
+                        tooltip: 'Manage Keychain',
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const PdfPasscodeKeychainScreen()),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (unlockError != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.red.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              unlockError!,
+                              style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (bestMatch != null && !showManualInput) ...[
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: bankPreset.primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        elevation: 2,
+                      ),
+                      onPressed: isUnlocking ? null : () => attemptUnlock(bestMatch.passcode ?? '', usedEntry: bestMatch),
+                      icon: isUnlocking
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Icon(Icons.flash_on_rounded, color: Colors.amber, size: 22),
+                      label: Text(
+                        '1-Tap Unlock with ${bestMatch.preset.shortCode} (${bestMatch.maskedPasscode})',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (matchingPasscodes.length > 1) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: matchingPasscodes.skip(1).map((alt) {
+                          return ActionChip(
+                            avatar: Icon(Icons.key, size: 14, color: alt.preset.primaryColor),
+                            label: Text('Use ${alt.preset.shortCode} (${alt.maskedPasscode})', style: const TextStyle(fontSize: 11)),
+                            onPressed: isUnlocking ? null : () => attemptUnlock(alt.passcode ?? '', usedEntry: alt),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => setSheetState(() => showManualInput = true),
+                        icon: const Icon(Icons.keyboard_alt_outlined, size: 16),
+                        label: const Text('Enter Different Passcode Manually', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ] else ...[
+                    Text(
+                      '${bankPreset.name} Passcode',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      bankPreset.hint,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: customPasscodeController,
+                            keyboardType: TextInputType.number,
+                            obscureText: true,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(12),
+                            ],
+                            decoration: InputDecoration(
+                              hintText: 'e.g. 24051995 (DDMMYYYY)',
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+                        ),
+                        if (bankPreset.defaultFormat == 'DDMMYYYY') ...[
+                          const SizedBox(width: 8),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.grey[200],
+                              foregroundColor: Colors.black87,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            ),
+                            icon: const Icon(Icons.cake_outlined, size: 16),
+                            label: const Text('DOB', style: TextStyle(fontSize: 12)),
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: DateTime(1995, 5, 24),
+                                firstDate: DateTime(1930),
+                                lastDate: DateTime.now(),
+                                helpText: 'SELECT YOUR DATE OF BIRTH',
+                              );
+                              if (picked != null) {
+                                setSheetState(() {
+                                  customPasscodeController.text =
+                                      EStatementPasscodeKeychainService.formatAsDob(picked);
+                                });
+                              }
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    CheckboxListTile(
+                      title: const Text(
+                        'Remember in Encrypted Keychain for 1-Tap Unlock',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Securely stored in hardware keystore. Never sent to cloud.',
+                        style: TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                      value: rememberInKeychain,
+                      onChanged: (val) => setSheetState(() => rememberInKeychain = val ?? true),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: bankPreset.primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: isUnlocking
+                          ? null
+                          : () {
+                              final pass = customPasscodeController.text.trim();
+                              if (pass.isEmpty) {
+                                setSheetState(() => unlockError = 'Please enter statement passcode.');
+                                return;
+                              }
+                              attemptUnlock(pass);
+                            },
+                      icon: isUnlocking
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Icon(Icons.lock_open_rounded, size: 18),
+                      label: const Text('Unlock & Parse Statement', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    if (matchingPasscodes.isNotEmpty)
+                      Center(
+                        child: TextButton(
+                          onPressed: () => setSheetState(() => showManualInput = false),
+                          child: const Text('Use Saved Passcode Instead', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _processContent(String content, {String? bankHint}) {
@@ -432,6 +813,18 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
       appBar: AppBar(
         title: const Text('E-Statement / Mutasi Importer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.key_rounded),
+            tooltip: 'PDF Passcode Keychain',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PdfPasscodeKeychainScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -578,7 +971,7 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
                   const Text('Choose Bank Statement File', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   const Text(
-                    'Supports CSV, TXT, or TSV exported from\nKlikBCA, myBCA, Livin\' Mandiri, BRImo, BNI, etc.',
+                    'Supports PDF, CSV, TXT, or TSV exported from\nKlikBCA, myBCA, Livin\' Mandiri, BRImo, BNI, etc.\nPassword-protected PDFs auto-unlock via Encrypted Keychain.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
@@ -691,6 +1084,27 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
           ),
           const SizedBox(height: 16),
           _buildSampleCard(
+            title: 'Encrypted BCA E-Statement (PDF)',
+            subtitle: 'Password-protected bank PDF (DOB: 24051995). Tests 1-tap auto-unlock.',
+            bank: 'BCA',
+            color: const Color(0xFF005BAC),
+            isLocked: true,
+            onTap: () {
+              final samplePdf = _pdfExtractorService.createSampleEncryptedPdf(
+                bankName: 'BCA',
+                password: '24051995',
+                statementContent: EStatementParserService.sampleBcaText,
+                formatHint: 'DDMMYYYY',
+              );
+              setState(() {
+                _pickedFileName = 'eStatement_BCA_Sample.pdf (Encrypted)';
+                _pickedFileSize = samplePdf.length;
+              });
+              _handleEncryptedPdfImport(samplePdf, 'eStatement_BCA_Sample.pdf');
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildSampleCard(
             title: 'BCA Mutasi (KlikBCA Text)',
             subtitle: 'Includes QRIS, Transfer In, SPBU, Tokopedia, Biaya Adm',
             bank: 'BCA',
@@ -724,12 +1138,13 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
     required String bank,
     required Color color,
     required VoidCallback onTap,
+    bool isLocked = false,
   }) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Colors.grey[200]!),
+        side: BorderSide(color: isLocked ? color.withOpacity(0.4) : Colors.grey[200]!, width: isLocked ? 1.5 : 1.0),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -738,7 +1153,29 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
           child: Text(bank.substring(0, bank.length > 3 ? 3 : bank.length).toUpperCase(),
               style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11)),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        title: Row(
+          children: [
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+            if (isLocked) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock, size: 10, color: Colors.amber),
+                    SizedBox(width: 2),
+                    Text('LOCKED PDF', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 8)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
         trailing: ElevatedButton(
           style: ElevatedButton.styleFrom(
@@ -748,7 +1185,7 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           onPressed: onTap,
-          child: const Text('Try', style: TextStyle(fontSize: 12)),
+          child: Text(isLocked ? 'Unlock' : 'Try', style: const TextStyle(fontSize: 12)),
         ),
       ),
     );
@@ -987,10 +1424,47 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          row.description,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                row.description,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                            ),
+                            if (row.wasCleaned) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: const Color(0xFFBFDBFE), width: 0.8),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.auto_fix_high, size: 9, color: Color(0xFF2563EB)),
+                                    SizedBox(width: 2),
+                                    Text(
+                                      'Cleaned',
+                                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
+                        if (row.wasCleaned && row.rawDescription != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            row.rawDescription!,
+                            style: TextStyle(fontSize: 10, color: Colors.grey[500], fontStyle: FontStyle.italic),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                         const SizedBox(height: 3),
                         Text(
                           dateFormatted + (row.referenceNo != null ? ' • Ref: ${row.referenceNo}' : ''),

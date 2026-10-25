@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Categories of economic and financial news.
 enum EconomyNewsCategory {
   all,
@@ -81,6 +79,10 @@ class EconomyNewsArticle {
   final bool isBookmarked;
   final String? imageUrl;
 
+  final List<String> impactTags;
+  final String? personalizationReason;
+  final double relevanceScore;
+
   const EconomyNewsArticle({
     required this.id,
     required this.title,
@@ -93,6 +95,9 @@ class EconomyNewsArticle {
     required this.sentiment,
     this.isBookmarked = false,
     this.imageUrl,
+    this.impactTags = const [],
+    this.personalizationReason,
+    this.relevanceScore = 0.0,
   });
 
   /// Approximate human-readable relative time string.
@@ -123,6 +128,9 @@ class EconomyNewsArticle {
     MarketSentiment? sentiment,
     bool? isBookmarked,
     String? imageUrl,
+    List<String>? impactTags,
+    String? personalizationReason,
+    double? relevanceScore,
   }) {
     return EconomyNewsArticle(
       id: id ?? this.id,
@@ -136,6 +144,9 @@ class EconomyNewsArticle {
       sentiment: sentiment ?? this.sentiment,
       isBookmarked: isBookmarked ?? this.isBookmarked,
       imageUrl: imageUrl ?? this.imageUrl,
+      impactTags: impactTags ?? this.impactTags,
+      personalizationReason: personalizationReason ?? this.personalizationReason,
+      relevanceScore: relevanceScore ?? this.relevanceScore,
     );
   }
 
@@ -152,6 +163,9 @@ class EconomyNewsArticle {
       'sentiment': sentiment.name,
       'isBookmarked': isBookmarked,
       'imageUrl': imageUrl,
+      'impactTags': impactTags,
+      'personalizationReason': personalizationReason,
+      'relevanceScore': relevanceScore,
     };
   }
 
@@ -176,6 +190,12 @@ class EconomyNewsArticle {
       ),
       isBookmarked: json['isBookmarked'] as bool? ?? false,
       imageUrl: json['imageUrl'] as String?,
+      impactTags: (json['impactTags'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      personalizationReason: json['personalizationReason'] as String?,
+      relevanceScore: (json['relevanceScore'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

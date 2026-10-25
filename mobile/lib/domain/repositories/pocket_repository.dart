@@ -31,7 +31,7 @@ abstract class IPocketRepository {
   Future<void> deletePocketWithOutbox(
     String id,
     String userId,
-    SyncOutboxItem outboxItem,
+    SyncOutboxItem? outboxItem,
   );
 
   // Subpocket operations
@@ -40,4 +40,10 @@ abstract class IPocketRepository {
   Future<void> saveAllSubpockets(List<Subpocket> subpockets, String pocketId);
   Future<void> updateSubpocket(Subpocket subpocket);
   Future<void> deleteSubpocket(String id);
+
+  // Reclaimer & Global Subpocket operations
+  Future<List<Subpocket>> getAllSubpockets() async => [];
+  Future<List<Subpocket>> getOrphanSubpockets(List<String> validPocketIds) async => [];
+  Future<void> deleteSubpockets(List<String> ids) async {}
+  Future<void> deletePocket(String id, String userId) async {}
 }

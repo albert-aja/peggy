@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:peggy/core/constants/app_theme.dart';
+import 'package:peggy/core/utils/currency_amount_helper.dart';
+import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/data/models/category.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/transaction.dart';
@@ -213,6 +216,21 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final currency = themeProvider.currency;
+    final symbol = CurrencyAmountHelper.getSymbol(currency);
+    final presets = CurrencyAmountHelper.getPresetRanges(currency);
+    final sliderConfig = CurrencyAmountHelper.getSliderConfig(currency);
+
+    final currentMin = double.tryParse(_minAmountController.text.trim().replaceAll(',', ''));
+    final currentMax = double.tryParse(_maxAmountController.text.trim().replaceAll(',', ''));
+
+    final sMin = (currentMin ?? sliderConfig.min).clamp(sliderConfig.min, sliderConfig.max);
+    final sMax = (currentMax ?? sliderConfig.max).clamp(sliderConfig.min, sliderConfig.max);
+    final activeSliderRange = RangeValues(
+      sMin <= sMax ? sMin : sliderConfig.min,
+      sMax >= sMin ? sMax : sliderConfig.max,
+    );
 
     return Container(
       constraints: BoxConstraints(
@@ -347,8 +365,32 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                   const SizedBox(height: 20),
 
                   // 3. Amount Range
-                  _buildSectionHeader('Amount Range (Rp)', Icons.attach_money),
+                  _buildSectionHeader('Amount Range ($symbol • $currency)', Icons.attach_money),
                   const SizedBox(height: 8),
+                  RangeSlider(
+                    key: const ValueKey('advanced_filter_amount_slider'),
+                    values: activeSliderRange,
+                    min: sliderConfig.min,
+                    max: sliderConfig.max,
+                    divisions: sliderConfig.divisions,
+                    labels: RangeLabels(
+                      CurrencyAmountHelper.formatAmount(activeSliderRange.start, currency, compact: true),
+                      CurrencyAmountHelper.formatAmount(activeSliderRange.end, currency, compact: true),
+                    ),
+                    activeColor: theme.primaryColor,
+                    inactiveColor: theme.primaryColor.withOpacity(0.15),
+                    onChanged: (vals) {
+                      setState(() {
+                        _minAmountController.text = vals.start > sliderConfig.min
+                            ? vals.start.toStringAsFixed(0)
+                            : '';
+                        _maxAmountController.text = vals.end < sliderConfig.max
+                            ? vals.end.toStringAsFixed(0)
+                            : '';
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
@@ -359,7 +401,7 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                           decoration: InputDecoration(
                             labelText: 'Min Amount',
                             hintText: '0',
-                            prefixText: 'Rp ',
+                            prefixText: '$symbol ',
                             filled: true,
                             fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -382,7 +424,7 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                           decoration: InputDecoration(
                             labelText: 'Max Amount',
                             hintText: 'No limit',
-                            prefixText: 'Rp ',
+                            prefixText: '$symbol ',
                             filled: true,
                             fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -402,10 +444,7 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     child: Row(
                       children: [
                         _buildPresetChip('Any', () => _setAmountPreset(null, null)),
-                        _buildPresetChip('< 50k', () => _setAmountPreset(null, 50000)),
-                        _buildPresetChip('50k – 250k', () => _setAmountPreset(50000, 250000)),
-                        _buildPresetChip('250k – 1M', () => _setAmountPreset(250000, 1000000)),
-                        _buildPresetChip('> 1M', () => _setAmountPreset(1000000, null)),
+                        ...presets.map((p) => _buildPresetChip(p.label, () => _setAmountPreset(p.min, p.max))),
                       ],
                     ),
                   ),

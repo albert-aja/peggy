@@ -10,6 +10,9 @@ import 'package:peggy/domain/services/shared_wallet_service.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/institution_badge.dart';
 import 'package:peggy/presentation/widgets/invite_picker_bottom_sheet.dart';
+import 'package:peggy/presentation/widgets/collaborator_presence_bar.dart';
+import 'package:peggy/presentation/screens/realtime_playground_screen.dart';
+import 'package:peggy/presentation/screens/bill_splitter_screen.dart';
 
 class SharedWalletHubScreen extends StatefulWidget {
   final SharedWalletService? service;
@@ -95,6 +98,16 @@ class _SharedWalletHubScreenState extends State<SharedWalletHubScreen>
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.bolt_rounded),
+            tooltip: 'Real-Time Presence',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RealtimePlaygroundScreen()),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
             onPressed: _loadWallets,
@@ -142,6 +155,17 @@ class _SharedWalletHubScreenState extends State<SharedWalletHubScreen>
       children: [
         // Hero Overview Banner
         _buildHeroBanner(symbol, isDark),
+
+        const SizedBox(height: 12),
+        CollaboratorPresenceBar(
+          pocketId: _wallets.isNotEmpty ? _wallets.first.id : 'shared_hub',
+          onPlaygroundTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RealtimePlaygroundScreen()),
+            );
+          },
+        ),
 
         const SizedBox(height: 16),
         const Text(
@@ -459,6 +483,73 @@ class _SharedWalletHubScreenState extends State<SharedWalletHubScreen>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
       children: [
+        // Multi-Payer Bill Splitter & Dynamic QRIS Entry Banner
+        Container(
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isDark
+                  ? [const Color(0xFF4C1D95), const Color(0xFF2E1065)]
+                  : [const Color(0xFF8B5CF6), const Color(0xFF6D28D9)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.purple.shade900.withOpacity(0.2),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.qr_code_2, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bill Splitter & QRIS 2.0',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Split group dining with 11% PPN & 5% service, generating dynamic QRIS.',
+                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.purple.shade900,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const BillSplitterScreen()),
+                  );
+                },
+                child: const Text('Open', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
         const Text(
           'Member Contributions & Outflow Fair Share',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),

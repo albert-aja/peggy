@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/data/models/commodity_price_item.dart';
+import 'package:peggy/data/models/feature_flag_config.dart';
 import 'package:peggy/domain/services/commodity_price_service.dart';
+import 'package:peggy/domain/services/feature_flag_service.dart';
 import 'package:peggy/presentation/screens/daily_item_price_screen.dart';
 
 class DailyPriceTickerCard extends StatefulWidget {
@@ -43,6 +45,9 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (!FeatureFlagService().isFeatureEnabled(FeatureFlagKeys.liveCryptoTickers)) {
+      return const SizedBox.shrink();
+    }
     if (_isLoading) return const SizedBox.shrink();
     if (_items.isEmpty) return const SizedBox.shrink();
 

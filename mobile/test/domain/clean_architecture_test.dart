@@ -4,9 +4,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/subpocket.dart';
 import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/data/models/transaction_audit_entry.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
 import 'package:peggy/data/models/expense_group.dart';
 import 'package:peggy/data/models/recurring_transaction.dart';
+import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/domain/entities/transaction_entity.dart';
 import 'package:peggy/domain/entities/pocket_entity.dart';
 import 'package:peggy/domain/entities/expense_group_entity.dart';
@@ -21,31 +23,103 @@ import 'package:peggy/domain/services/expense_group_service.dart';
 // In-memory test mock for ITransactionRepository
 class MockTransactionRepository implements ITransactionRepository {
   final List<Transaction> storage = [];
+  final List<TransactionCategorySplit> splitStorage = [];
 
   @override
-  Future<List<Transaction>> getTransactions(String userId) async => storage.where((t) => !t.isDeleted).toList();
+  Future<List<TransactionCategorySplit>> getSplitsForTransaction(String transactionId) async =>
+      splitStorage.where((s) => s.transactionId == transactionId).toList();
+
+  @override
+  Future<void> saveSplits(String transactionId, List<TransactionCategorySplit> splits) async {
+    splitStorage.removeWhere((s) => s.transactionId == transactionId);
+    splitStorage.addAll(splits);
+  }
+
+  @override
+  Future<List<Transaction>> getTransactions(
+    String userId, {
+    bool includeVoided = true,
+    int? limit,
+    int? offset,
+  }) async {
+    var list = storage.where((t) => includeVoided ? !t.isDeleted : (!t.isDeleted && !t.isVoided)).toList();
+    if (offset != null) list = list.skip(offset).toList();
+    if (limit != null) list = list.take(limit).toList();
+    return list;
+  }
+
+  @override
+  Future<int> getTransactionCount(String userId, {bool includeVoided = true}) async {
+    return storage.where((t) => includeVoided ? !t.isDeleted : (!t.isDeleted && !t.isVoided)).length;
+  }
 
   @override
   Future<Transaction?> getById(String id, String userId) async =>
       storage.where((t) => t.id == id && t.userId == userId).firstOrNull;
 
   @override
-  Future<void> saveTransactionWithOutbox(Transaction transaction, SyncOutboxItem outboxItem) async {
+  Future<void> saveTransactionWithOutbox(
+    Transaction transaction,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
     storage.removeWhere((t) => t.id == transaction.id);
     storage.add(transaction);
   }
 
   @override
-  Future<void> updateTransactionWithOutbox(Transaction transaction, SyncOutboxItem outboxItem) async {
+  Future<void> updateTransactionWithOutbox(
+    Transaction transaction,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
     final idx = storage.indexWhere((t) => t.id == transaction.id);
     if (idx >= 0) storage[idx] = transaction;
   }
 
   @override
-  Future<void> deleteTransactionWithOutbox(String id, String userId, SyncOutboxItem outboxItem) async {
+  Future<void> deleteTransactionWithOutbox(
+    String id,
+    String userId,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
     final idx = storage.indexWhere((t) => t.id == id);
     if (idx >= 0) storage[idx] = storage[idx].copyWith(isDeleted: true);
   }
+
+  @override
+  Future<void> voidTransactionWithOutbox(
+    String id,
+    String userId,
+    String reason,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final idx = storage.indexWhere((t) => t.id == id);
+    if (idx >= 0) storage[idx] = storage[idx].copyWith(status: 'voided', correctionReason: reason);
+  }
+
+  @override
+  Future<void> restoreTransactionWithOutbox(
+    String id,
+    String userId,
+    String reason,
+    SyncOutboxItem outboxItem, {
+    TransactionAuditEntry? auditEntry,
+  }) async {
+    final idx = storage.indexWhere((t) => t.id == id);
+    if (idx >= 0) storage[idx] = storage[idx].copyWith(status: 'completed', correctionReason: null);
+  }
+
+  @override
+  Future<void> saveAuditEntry(TransactionAuditEntry entry) async {}
+
+  @override
+  Future<List<TransactionAuditEntry>> getAuditHistory(String transactionId) async => [];
+
+  @override
+  Future<List<TransactionAuditEntry>> getAllAuditLogs(String userId) async => [];
 
   @override
   Future<void> saveServerTransactions(List<Transaction> transactions) async {
@@ -109,12 +183,37 @@ class MockPocketRepository implements IPocketRepository {
   }
 
   @override
-  Future<void> deletePocketWithOutbox(String id, String userId, SyncOutboxItem outboxItem) async {
+  Future<void> deletePocketWithOutbox(String id, String userId, SyncOutboxItem? outboxItem) async {
+    pockets.removeWhere((p) => p.id == id);
+  }
+
+  @override
+  Future<void> deletePocket(String id, String userId) async {
     pockets.removeWhere((p) => p.id == id);
   }
 
   @override
   Future<List<Subpocket>> getSubpockets(String pocketId) async => subpockets[pocketId] ?? [];
+
+  @override
+  Future<List<Subpocket>> getAllSubpockets() async {
+    final list = <Subpocket>[];
+    for (final s in subpockets.values) {
+      list.addAll(s);
+    }
+    return list;
+  }
+
+  @override
+  Future<List<Subpocket>> getOrphanSubpockets(List<String> validPocketIds) async {
+    final list = <Subpocket>[];
+    for (final entry in subpockets.entries) {
+      if (!validPocketIds.contains(entry.key)) {
+        list.addAll(entry.value);
+      }
+    }
+    return list;
+  }
 
   @override
   Future<void> saveSubpocket(Subpocket subpocket) async {
@@ -140,6 +239,13 @@ class MockPocketRepository implements IPocketRepository {
   Future<void> deleteSubpocket(String id) async {
     for (final list in subpockets.values) {
       list.removeWhere((s) => s.id == id);
+    }
+  }
+
+  @override
+  Future<void> deleteSubpockets(List<String> ids) async {
+    for (final list in subpockets.values) {
+      list.removeWhere((s) => ids.contains(s.id));
     }
   }
 }

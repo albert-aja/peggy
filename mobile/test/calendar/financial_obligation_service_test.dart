@@ -108,6 +108,76 @@ void main() {
       expect(updated.isSkipped, true);
     });
 
+    test('snoozeObligation postpones single occurrence without corrupting recurring series', () async {
+      const rule = RecurrenceRule(freq: RecurrenceFreq.monthly, count: 3);
+
+      final primary = await service.createObligation(
+        title: 'Spotify Family',
+        type: ObligationType.subscription,
+        amount: 86900.0,
+        dueDate: DateTime(2026, 10, 10),
+        recurrenceRule: rule,
+      );
+
+      // Fetch occurrences
+      var all = await service.getAllObligations();
+      expect(all.length, 3);
+      expect(all[0].dueDate, '2026-10-10');
+      expect(all[1].dueDate, '2026-11-10');
+      expect(all[2].dueDate, '2026-12-10');
+
+      // Snooze the first occurrence by 5 days
+      final snoozed = await service.snoozeObligation(
+        primary.id,
+        DateTime(2026, 10, 15),
+      );
+
+      expect(snoozed.dueDate, '2026-10-15');
+      expect(snoozed.originalDueDate, '2026-10-10');
+      expect(snoozed.isSnoozed, isTrue);
+      expect(snoozed.status, ObligationStatus.snoozed);
+
+      // Verify that occurrences 2 and 3 remain untouched!
+      all = await service.getAllObligations();
+      expect(all[0].dueDate, '2026-10-15');
+      expect(all[1].dueDate, '2026-11-10'); // Untouched
+      expect(all[1].status, ObligationStatus.pending);
+      expect(all[2].dueDate, '2026-12-10'); // Untouched
+      expect(all[2].status, ObligationStatus.pending);
+
+      // Unsnooze and verify restoration
+      final unsnoozed = await service.unsnoozeObligation(primary.id);
+      expect(unsnoozed.dueDate, '2026-10-10');
+      expect(unsnoozed.originalDueDate, isNull);
+      expect(unsnoozed.status, ObligationStatus.pending);
+      expect(unsnoozed.isSnoozed, isFalse);
+    });
+
+    test('skipping an occurrence in a recurring series preserves other occurrences', () async {
+      const rule = RecurrenceRule(freq: RecurrenceFreq.monthly, count: 3);
+
+      final primary = await service.createObligation(
+        title: 'Netflix Plan',
+        type: ObligationType.subscription,
+        amount: 186000.0,
+        dueDate: DateTime(2026, 10, 1),
+        recurrenceRule: rule,
+      );
+
+      var all = await service.getAllObligations();
+      expect(all.length, 3);
+
+      // Skip second occurrence (November)
+      final secondId = all[1].id;
+      await service.skipObligation(secondId);
+
+      all = await service.getAllObligations();
+      expect(all[0].status, ObligationStatus.pending);
+      expect(all[1].status, ObligationStatus.skipped);
+      expect(all[1].isSkipped, isTrue);
+      expect(all[2].status, ObligationStatus.pending);
+    });
+
     test('can delete an obligation or an entire series', () async {
       const rule = RecurrenceRule(freq: RecurrenceFreq.monthly, count: 4);
 

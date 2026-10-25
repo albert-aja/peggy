@@ -31,7 +31,7 @@ class AppDatabase {
       return await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
-          version: 13,
+          version: 20,
           onCreate: _onCreate,
           onUpgrade: _onUpgrade,
         ),
@@ -43,7 +43,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 13,
+      version: 20,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -69,7 +69,8 @@ class AppDatabase {
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         attachment_url TEXT,
-        institution TEXT
+        institution TEXT,
+        splits_json TEXT
       )
     ''');
 
@@ -115,6 +116,12 @@ class AppDatabase {
     await _createGoalTables(db);
     await _createSupportTables(db);
     await _createHolidayTables(db);
+    await _createBillSplitTables(db);
+    await _createConflictTables(db);
+    await _createReclaimerTables(db);
+    await _createReceiptAttestationTables(db);
+    await _createTransactionSplitTables(db);
+    await _createInvestmentTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -166,6 +173,32 @@ class AppDatabase {
     }
     if (oldVersion < 13) {
       await _createHolidayTables(db);
+    }
+    if (oldVersion < 14) {
+      await _createBillSplitTables(db);
+    }
+    if (oldVersion < 15) {
+      await _createConflictTables(db);
+    }
+    if (oldVersion < 16) {
+      await _createReclaimerTables(db);
+    }
+    if (oldVersion < 17) {
+      await _createReceiptAttestationTables(db);
+    }
+    if (oldVersion < 18) {
+      try {
+        await db.execute('ALTER TABLE local_financial_obligations ADD COLUMN original_due_date TEXT;');
+      } catch (_) {}
+    }
+    if (oldVersion < 19) {
+      try {
+        await db.execute('ALTER TABLE local_transactions ADD COLUMN splits_json TEXT;');
+      } catch (_) {}
+      await _createTransactionSplitTables(db);
+    }
+    if (oldVersion < 20) {
+      await _createInvestmentTables(db);
     }
   }
 
@@ -454,6 +487,7 @@ class AppDatabase {
         fulfilled_at TEXT,
         reminder_days_before INTEGER NOT NULL DEFAULT 1,
         notes TEXT,
+        original_due_date TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
@@ -564,6 +598,217 @@ class AppDatabase {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_holidays_country_year_date
       ON local_public_holidays(country_code, year, date ASC)
+    ''');
+  }
+
+  Future<void> _createBillSplitTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_bill_splits (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        date TEXT NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'IDR',
+        merchant_name TEXT,
+        host_name TEXT NOT NULL,
+        payee_nmid TEXT,
+        acquirer_code TEXT NOT NULL DEFAULT 'BCA',
+        merchant_city TEXT NOT NULL DEFAULT 'JAKARTA',
+        postal_code TEXT NOT NULL DEFAULT '10310',
+        pocket_id TEXT,
+        split_method TEXT NOT NULL DEFAULT 'itemized',
+        tax_config TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        participants_json TEXT NOT NULL,
+        shares_json TEXT,
+        debts_json TEXT,
+        subtotal REAL NOT NULL DEFAULT 0.0,
+        tax_total REAL NOT NULL DEFAULT 0.0,
+        service_total REAL NOT NULL DEFAULT 0.0,
+        tip_total REAL NOT NULL DEFAULT 0.0,
+        discount_total REAL NOT NULL DEFAULT 0.0,
+        grand_total REAL NOT NULL DEFAULT 0.0,
+        is_archived INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_bill_splits_user_date
+      ON local_bill_splits(user_id, date DESC)
+    ''');
+  }
+
+  Future<void> _createConflictTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_conflicts (
+        id TEXT PRIMARY KEY,
+        operation_id TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        server_transaction_id INTEGER,
+        entity_type TEXT NOT NULL DEFAULT 'transaction',
+        local_payload TEXT,
+        server_payload TEXT,
+        conflicting_fields TEXT,
+        allowed_resolutions TEXT,
+        conflict_reason TEXT,
+        server_version INTEGER NOT NULL DEFAULT 1,
+        local_version INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'UNRESOLVED',
+        resolution_type TEXT,
+        created_at TEXT NOT NULL,
+        resolved_at TEXT
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_conflicts_status 
+      ON sync_conflicts(status, created_at DESC)
+    ''');
+  }
+
+  Future<void> _createReclaimerTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_reclaimer_audit_logs (
+        id TEXT PRIMARY KEY,
+        timestamp TEXT NOT NULL,
+        reclaimed_subpockets_count INTEGER NOT NULL DEFAULT 0,
+        reclaimed_goals_count INTEGER NOT NULL DEFAULT 0,
+        total_funds_reclaimed REAL NOT NULL DEFAULT 0.0,
+        destination_pocket_id TEXT NOT NULL,
+        destination_pocket_name TEXT NOT NULL,
+        details_json TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_reclaimer_audit_time 
+      ON local_reclaimer_audit_logs(timestamp DESC)
+    ''');
+  }
+
+  Future<void> _createReceiptAttestationTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_receipt_attestations (
+        id TEXT PRIMARY KEY,
+        receipt_id TEXT NOT NULL,
+        transaction_id TEXT,
+        user_id TEXT NOT NULL,
+        sha256_hash TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        file_name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        captured_at TEXT NOT NULL,
+        attestation_timestamp TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        signature TEXT NOT NULL,
+        key_id TEXT NOT NULL,
+        provenance_status TEXT NOT NULL,
+        metadata_json TEXT,
+        burn_in_applied INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_receipt_attest_receipt_id 
+      ON local_receipt_attestations(receipt_id)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_receipt_attest_tx_id 
+      ON local_receipt_attestations(transaction_id)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_receipt_attest_user 
+      ON local_receipt_attestations(user_id, created_at DESC)
+    ''');
+  }
+
+  Future<void> _createTransactionSplitTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_transaction_splits (
+        id TEXT PRIMARY KEY,
+        transaction_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT,
+        subcategory_id TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_tx_splits_tx_id 
+      ON local_transaction_splits(transaction_id)
+    ''');
+  }
+
+  Future<void> _createInvestmentTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_investment_holdings (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        name TEXT NOT NULL,
+        asset_type TEXT NOT NULL,
+        shares_quantity REAL NOT NULL,
+        avg_buy_price REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'IDR',
+        pocket_id INTEGER,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_inv_holdings_user
+      ON local_investment_holdings(user_id)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_investment_transactions (
+        id TEXT PRIMARY KEY,
+        holding_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        date TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        price_per_unit REAL NOT NULL,
+        fee REAL NOT NULL DEFAULT 0.0,
+        notes TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_inv_tx_holding
+      ON local_investment_transactions(holding_id, date DESC)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_investment_watchlist (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        name TEXT NOT NULL,
+        asset_type TEXT NOT NULL,
+        target_buy_price REAL,
+        target_sell_price REAL,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        alert_triggered INTEGER NOT NULL DEFAULT 0,
+        notes TEXT,
+        currency TEXT NOT NULL DEFAULT 'IDR',
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_inv_watchlist_user
+      ON local_investment_watchlist(user_id)
     ''');
   }
 

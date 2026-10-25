@@ -3,14 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../stores/authStore";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
-import { AlertCircle, Eye, EyeOff, Sun, Moon } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import logo from "../assets/logo/logo.png";
-import { useThemeStore } from "../stores/themeStore";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function Login() {
   const { t, i18n } = useTranslation();
   const signIn = useAuthStore((s) => s.signIn);
-  const { theme, toggle: toggleTheme } = useThemeStore();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -47,14 +46,7 @@ export function Login() {
           <option value="id">Bahasa Indonesia</option>
         </select>
 
-        <button
-          type="button"
-          onClick={() => toggleTheme()}
-          className="p-2 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-          aria-label="Toggle theme"
-        >
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
+        <ThemeToggle variant="compact" />
       </div>
 
       <div className="w-full max-w-3xl mx-auto flex flex-col items-center gap-6 mt-12">

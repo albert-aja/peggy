@@ -10,6 +10,7 @@ class StatementRow {
   final double? balance; // running balance if available in statement
   final String? referenceNo;
   final String rawLine;
+  final String? rawDescription; // Original uncleaned bank statement description
   String categoryId; // auto-suggested or user-modified category id
   bool isSelected; // whether this row will be imported
   bool isDuplicate; // whether it matches an existing transaction
@@ -20,6 +21,7 @@ class StatementRow {
     required this.id,
     required this.date,
     required this.description,
+    this.rawDescription,
     required this.amount,
     required this.type,
     this.balance,
@@ -32,10 +34,17 @@ class StatementRow {
     this.matchedTransaction,
   });
 
+  /// Check whether Smart Merchant Normalizer modified the bank text
+  bool get wasCleaned => rawDescription != null && rawDescription!.trim() != description.trim();
+
+  /// Returns original description before smart normalization
+  String get originalDescription => rawDescription ?? description;
+
   StatementRow copyWith({
     String? id,
     DateTime? date,
     String? description,
+    String? rawDescription,
     double? amount,
     TransactionType? type,
     double? balance,
@@ -51,6 +60,7 @@ class StatementRow {
       id: id ?? this.id,
       date: date ?? this.date,
       description: description ?? this.description,
+      rawDescription: rawDescription ?? this.rawDescription,
       amount: amount ?? this.amount,
       type: type ?? this.type,
       balance: balance ?? this.balance,

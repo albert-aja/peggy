@@ -390,8 +390,43 @@ class FinancialObligationService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Skip / Cancel / Delete
+  // Snooze / Skip / Cancel / Delete
   // ─────────────────────────────────────────────────────────────────────────
+
+  /// Snoozes a scheduled occurrence to a new due date without deleting or corrupting
+  /// the overarching recurring series or altering other occurrences.
+  Future<FinancialObligation> snoozeObligation(String id, DateTime newDueDate) async {
+    final ob = await _repo.getObligationById(id);
+    if (ob == null) {
+      throw StateError('Obligation not found: $id');
+    }
+    final newDueDateStr = DateFormat('yyyy-MM-dd').format(newDueDate);
+    final updated = ob.copyWith(
+      originalDueDate: ob.originalDueDate ?? ob.dueDate,
+      dueDate: newDueDateStr,
+      status: ObligationStatus.snoozed,
+      updatedAt: DateTime.now(),
+    );
+    await _repo.updateObligation(updated);
+    return updated;
+  }
+
+  /// Cancels snooze on an obligation and restores its original due date and pending status.
+  Future<FinancialObligation> unsnoozeObligation(String id) async {
+    final ob = await _repo.getObligationById(id);
+    if (ob == null) {
+      throw StateError('Obligation not found: $id');
+    }
+    final restoredDueDate = ob.originalDueDate ?? ob.dueDate;
+    final updated = ob.copyWith(
+      dueDate: restoredDueDate,
+      originalDueDate: null,
+      status: ObligationStatus.pending,
+      updatedAt: DateTime.now(),
+    );
+    await _repo.updateObligation(updated);
+    return updated;
+  }
 
   Future<void> skipObligation(String id) async {
     final ob = await _repo.getObligationById(id);

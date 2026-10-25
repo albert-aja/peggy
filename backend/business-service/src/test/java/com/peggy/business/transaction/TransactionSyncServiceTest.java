@@ -399,4 +399,138 @@ class TransactionSyncServiceTest {
 		// Re-applying expense (75000) is -75000:
 		verify(pocketService).adjustBalance(pocketId, new BigDecimal("-75000.00"));
 	}
+
+	@Test
+	@DisplayName("Conflict classification detects field discrepancies and suggests resolutions")
+	void testConflictClassificationFields() {
+		String clientId = "tx-client-uuid-conflict-fields";
+		Transaction existing = new Transaction();
+		existing.setId(303L);
+		existing.setUserId(userId);
+		existing.setPocketId(pocketId);
+		existing.setClientId(clientId);
+		existing.setAmount(new BigDecimal("40000.00"));
+		existing.setType("expense");
+		existing.setMerchantName("Server Merchant");
+		existing.setVersion(2); // Server version is 2
+
+		doReturn(existing).when(transactionService).findByClientId(userId, clientId);
+
+		TransactionBatchSyncRequest request = TransactionBatchSyncRequest.builder()
+				.operations(List.of(
+						TransactionSyncOperationDTO.builder()
+								.operationId("op-conflict-01")
+								.type("UPDATE")
+								.clientId(clientId)
+								.amount(new BigDecimal("60000.00")) // different amount
+								.merchantName("Local Merchant")     // different merchant
+								.version(1)                         // client version is 1
+								.build()
+				))
+				.build();
+
+		TransactionBatchSyncResponse response = transactionService.syncBatch(userId, request);
+		assertNotNull(response);
+		TransactionSyncResultDTO result = response.getResults().get(0);
+		assertEquals("CONFLICT", result.getStatus());
+		assertEquals("VERSION_MISMATCH", result.getConflictReason());
+		assertNotNull(result.getConflictingFields());
+		assertTrue(result.getConflictingFields().contains("amount"));
+		assertTrue(result.getConflictingFields().contains("merchantName"));
+		assertNotNull(result.getAllowedResolutions());
+		assertTrue(result.getAllowedResolutions().contains("KEEP_LOCAL"));
+		assertTrue(result.getAllowedResolutions().contains("KEEP_SERVER"));
+	}
+
+	@Test
+	@DisplayName("resolveConflict: KEEP_SERVER returns current server data without mutating balance")
+	void testResolveConflict_KeepServer() {
+		Transaction existing = new Transaction();
+		existing.setId(404L);
+		existing.setUserId(userId);
+		existing.setPocketId(pocketId);
+		existing.setClientId("tx-resolve-ks");
+		existing.setAmount(new BigDecimal("50000.00"));
+		existing.setType("expense");
+		existing.setVersion(2);
+
+		doReturn(existing).when(transactionService).getById(404L);
+
+		SyncConflictResolutionRequest req = SyncConflictResolutionRequest.builder()
+				.operationId("op-res-1")
+				.clientId("tx-resolve-ks")
+				.serverTransactionId(404L)
+				.resolutionType("KEEP_SERVER")
+				.expectedServerVersion(2)
+				.build();
+
+		TransactionSyncResultDTO res = transactionService.resolveConflict(userId, req);
+		assertEquals("SYNCED", res.getStatus());
+		assertEquals("Server version retained", res.getMessage());
+		assertEquals(2, res.getServerVersion());
+		verify(transactionService, never()).updateById(any());
+	}
+
+	@Test
+	@DisplayName("resolveConflict: KEEP_LOCAL reverses old balance, applies local amount, increments version")
+	void testResolveConflict_KeepLocal() {
+		Transaction existing = new Transaction();
+		existing.setId(505L);
+		existing.setUserId(userId);
+		existing.setPocketId(pocketId);
+		existing.setClientId("tx-resolve-kl");
+		existing.setAmount(new BigDecimal("50000.00"));
+		existing.setType("expense");
+		existing.setStatus("completed");
+		existing.setVersion(2);
+
+		doReturn(existing).when(transactionService).getById(505L);
+		doReturn(true).when(transactionService).updateById(any(Transaction.class));
+
+		SyncConflictResolutionRequest req = SyncConflictResolutionRequest.builder()
+				.operationId("op-res-2")
+				.clientId("tx-resolve-kl")
+				.serverTransactionId(505L)
+				.resolutionType("KEEP_LOCAL")
+				.expectedServerVersion(2)
+				.localData(TransactionSyncOperationDTO.builder()
+						.amount(new BigDecimal("70000.00")) // new amount
+						.merchantName("New Local Merchant")
+						.build())
+				.build();
+
+		TransactionSyncResultDTO res = transactionService.resolveConflict(userId, req);
+		assertEquals("SYNCED", res.getStatus());
+		assertEquals(3, res.getServerVersion()); // incremented to 3
+		assertEquals(new BigDecimal("70000.00"), existing.getAmount());
+		// Old expense reversed (+50000), new expense applied (-70000)
+		verify(pocketService).adjustBalance(pocketId, new BigDecimal("50000.00"));
+		verify(pocketService).adjustBalance(pocketId, new BigDecimal("-70000.00"));
+	}
+
+	@Test
+	@DisplayName("resolveConflict: STALE_PREVIEW rejects if server version changed after preview")
+	void testResolveConflict_StalePreview() {
+		Transaction existing = new Transaction();
+		existing.setId(606L);
+		existing.setUserId(userId);
+		existing.setPocketId(pocketId);
+		existing.setClientId("tx-resolve-stale");
+		existing.setVersion(3); // Server is now at 3
+
+		doReturn(existing).when(transactionService).getById(606L);
+
+		SyncConflictResolutionRequest req = SyncConflictResolutionRequest.builder()
+				.operationId("op-res-3")
+				.clientId("tx-resolve-stale")
+				.serverTransactionId(606L)
+				.resolutionType("KEEP_LOCAL")
+				.expectedServerVersion(2) // Client expected version 2
+				.build();
+
+		TransactionSyncResultDTO res = transactionService.resolveConflict(userId, req);
+		assertEquals("CONFLICT", res.getStatus());
+		assertEquals("STALE_PREVIEW", res.getConflictReason());
+		assertEquals(3, res.getServerVersion());
+	}
 }

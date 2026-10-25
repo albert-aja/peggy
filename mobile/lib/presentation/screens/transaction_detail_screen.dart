@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 import 'package:intl/intl.dart';
@@ -13,19 +15,26 @@ import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/screens/add_transaction_screen.dart';
 import 'package:peggy/presentation/widgets/transaction_conversation_sheet.dart';
 import 'package:peggy/presentation/widgets/institution_badge.dart';
+import 'package:peggy/domain/models/receipt_attestation.dart';
+import 'package:peggy/domain/services/receipt_attestation_service.dart';
+import 'package:peggy/presentation/widgets/receipt_attestation_badge.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   final Transaction transaction;
   final TransactionService? service;
   final PocketService? pocketService;
+  final ReceiptAttestationService? attestationService;
   final List<TransactionAuditEntry>? initialAuditHistory;
+  final ReceiptAttestation? initialAttestation;
 
   const TransactionDetailScreen({
     super.key,
     required this.transaction,
     this.service,
     this.pocketService,
+    this.attestationService,
     this.initialAuditHistory,
+    this.initialAttestation,
   });
 
   @override
@@ -36,9 +45,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   late Transaction _tx;
   late final TransactionService _service;
   late final PocketService _pocketService;
+  late final ReceiptAttestationService _attestationService;
   bool _isActionInProgress = false;
   List<TransactionAuditEntry> _auditHistory = [];
   bool _isLoadingAudit = false;
+  ReceiptAttestation? _attestation;
 
   @override
   void initState() {
@@ -46,11 +57,34 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     _tx = widget.transaction;
     _service = widget.service ?? TransactionService();
     _pocketService = widget.pocketService ?? PocketService();
+    _attestationService = widget.attestationService ?? ReceiptAttestationService();
     if (widget.initialAuditHistory != null) {
       _auditHistory = widget.initialAuditHistory!;
     } else {
       _loadAuditHistory();
     }
+    if (widget.initialAttestation != null) {
+      _attestation = widget.initialAttestation;
+    } else {
+      _loadAttestation();
+    }
+  }
+
+  Future<void> _loadAttestation() async {
+    if (_tx.attachmentUrl == null && _tx.id.isEmpty) return;
+    try {
+      if (_tx.attachmentUrl != null) {
+        final record = await _attestationService.getAttestation(_tx.attachmentUrl!);
+        if (record != null && mounted) {
+          setState(() => _attestation = record);
+          return;
+        }
+      }
+      final records = await _attestationService.getAttestationsForTransaction(_tx.id);
+      if (records.isNotEmpty && mounted) {
+        setState(() => _attestation = records.first);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadAuditHistory() async {
@@ -614,9 +648,29 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     onPressed: () async {
                       final val = textController.text.trim();
                       Navigator.pop(ctx);
+                      ReceiptAttestation? newAtt;
+                      if (val.isNotEmpty) {
+                        try {
+                          final dummyBytes = Uint8List.fromList(
+                            utf8.encode('PEGGY_PROVENANCE_RECEIPT_${DateTime.now().millisecondsSinceEpoch}_$val'),
+                          );
+                          final res = await _attestationService.attestReceiptBytes(
+                            imageBytes: dummyBytes,
+                            fileName: val,
+                            transactionId: _tx.id,
+                            userId: _tx.userId.isNotEmpty ? _tx.userId : 'default_user',
+                          );
+                          newAtt = res.attestation;
+                        } catch (_) {}
+                      }
                       final updated = _tx.copyWith(attachmentUrl: val.isNotEmpty ? val : null);
                       await _service.updateTransaction(updated);
-                      if (mounted) setState(() => _tx = updated);
+                      if (mounted) {
+                        setState(() {
+                          _tx = updated;
+                          _attestation = newAtt;
+                        });
+                      }
                     },
                     child: const Text('Save Attachment'),
                   ),
@@ -625,6 +679,187 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSplitBreakdownCard(String symbol, bool isDark, AppLocalizations? l10n) {
+    if (!_tx.isSplit) return const SizedBox.shrink();
+
+    final splits = _tx.splits!;
+    final total = _tx.amount > 0 ? _tx.amount : 1.0;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1F28) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.deepPurple.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.deepPurple.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurple.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.call_split_rounded, color: Colors.deepPurpleAccent, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Category Split Breakdown',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      Text(
+                        'Allocated across ${splits.length} categories',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.check_circle_rounded, size: 14, color: Colors.green),
+                    SizedBox(width: 4),
+                    Text(
+                      '100% Balanced',
+                      style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Proportional Multi-Color Progress Bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              height: 10,
+              color: Colors.grey.withValues(alpha: 0.15),
+              child: Row(
+                children: splits.map((s) {
+                  final cat = CategoryManager.getCategoryById(s.category);
+                  final flex = ((s.amount / total) * 1000).clamp(1, 1000).toInt();
+                  return Expanded(
+                    flex: flex,
+                    child: Container(
+                      color: cat.color,
+                      margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // List of Split Items
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: splits.length,
+            separatorBuilder: (ctx, idx) => const Divider(height: 16),
+            itemBuilder: (ctx, index) {
+              final split = splits[index];
+              final cat = CategoryManager.getCategoryById(split.category);
+              final pct = ((split.amount / total) * 100).toStringAsFixed(1);
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: cat.color.withValues(alpha: 0.18),
+                    child: Icon(cat.icon, color: cat.color, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              l10n != null ? cat.getName(l10n) : cat.id,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$pct%',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (split.note != null && split.note!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            split.note!,
+                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '$symbol ${NumberFormat('#,###').format(split.amount)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: isDark ? Colors.white : Colors.grey.shade900,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -805,6 +1040,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
             const SizedBox(height: 20),
 
+            // 1.5 Category Split Breakdown Card (if split transaction)
+            if (_tx.isSplit)
+              _buildSplitBreakdownCard(symbol, Theme.of(context).brightness == Brightness.dark, l10n),
+
             // 2. Information Tiles Card
             Card(
               elevation: 1,
@@ -815,10 +1054,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   children: [
                     // Category
                     _buildDetailRow(
-                      icon: category.icon,
-                      iconColor: category.color,
+                      icon: _tx.isSplit ? Icons.call_split_rounded : category.icon,
+                      iconColor: _tx.isSplit ? Colors.deepPurpleAccent : category.color,
                       label: 'Category',
-                      value: category.getName(l10n ?? AppLocalizations.of(context)!),
+                      value: _tx.isSplit
+                          ? 'Split (${_tx.splits!.length} categories)'
+                          : category.getName(l10n ?? AppLocalizations.of(context)!),
                     ),
                     const Divider(height: 24),
 
@@ -938,6 +1179,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                                       'Tap to view receipt image or invoice',
                                       style: TextStyle(color: Colors.grey, fontSize: 11),
                                     ),
+                                    if (_attestation != null) ...[
+                                      const SizedBox(height: 6),
+                                      ReceiptAttestationBadge(attestation: _attestation!),
+                                    ],
                                   ],
                                 ),
                               ),

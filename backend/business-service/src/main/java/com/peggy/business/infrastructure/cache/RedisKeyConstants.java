@@ -16,4 +16,5 @@ public final class RedisKeyConstants {
 	public static final String USER_POCKETS_CACHE = "CACHE:USER_POCKETS:%s";
 	public static final String EXCHANGE_RATES_CACHE = "CACHE:RATES:%s";
 	public static final String COMMODITY_PRICE_CACHE = "CACHE:COMMODITY:%s:%s";
+	public static final String SYNC_BATCH_LOCK = "SYNC:BATCH:LOCK:%s";
 }

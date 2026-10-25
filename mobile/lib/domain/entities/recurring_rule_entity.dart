@@ -12,6 +12,8 @@ class RecurringRuleEntity {
   final DateTime nextExecutionDate;
   final String? description;
   final bool isActive;
+  final DateTime? snoozedUntil;
+  final DateTime? lastSkippedDate;
 
   const RecurringRuleEntity({
     required this.id,
@@ -24,18 +26,22 @@ class RecurringRuleEntity {
     required this.nextExecutionDate,
     this.description,
     this.isActive = true,
+    this.snoozedUntil,
+    this.lastSkippedDate,
   });
 
   /// Business rules
   bool get isIncome => type == 'income';
   bool get isExpense => type == 'expense';
-  bool get isDue => isActive && !nextExecutionDate.isAfter(DateTime.now());
+  bool get isSnoozed => snoozedUntil != null;
+  DateTime get effectiveNextExecutionDate => snoozedUntil ?? nextExecutionDate;
+  bool get isDue => isActive && !effectiveNextExecutionDate.isAfter(DateTime.now());
 
   bool isDueWithinHours(int hours) {
     if (!isActive) return false;
     final now = DateTime.now();
     final threshold = now.add(Duration(hours: hours));
-    return nextExecutionDate.isAfter(now) && !nextExecutionDate.isAfter(threshold);
+    return effectiveNextExecutionDate.isAfter(now) && !effectiveNextExecutionDate.isAfter(threshold);
   }
 
   RecurringTransaction toModel() {
@@ -50,6 +56,8 @@ class RecurringRuleEntity {
       nextExecutionDate: nextExecutionDate,
       description: description,
       isActive: isActive,
+      snoozedUntil: snoozedUntil,
+      lastSkippedDate: lastSkippedDate,
     );
   }
 
@@ -65,6 +73,8 @@ class RecurringRuleEntity {
       nextExecutionDate: model.nextExecutionDate,
       description: model.description,
       isActive: model.isActive,
+      snoozedUntil: model.snoozedUntil,
+      lastSkippedDate: model.lastSkippedDate,
     );
   }
 
@@ -79,6 +89,9 @@ class RecurringRuleEntity {
     DateTime? nextExecutionDate,
     String? description,
     bool? isActive,
+    DateTime? snoozedUntil,
+    bool clearSnooze = false,
+    DateTime? lastSkippedDate,
   }) {
     return RecurringRuleEntity(
       id: id ?? this.id,
@@ -91,6 +104,8 @@ class RecurringRuleEntity {
       nextExecutionDate: nextExecutionDate ?? this.nextExecutionDate,
       description: description ?? this.description,
       isActive: isActive ?? this.isActive,
+      snoozedUntil: clearSnooze ? null : (snoozedUntil ?? this.snoozedUntil),
+      lastSkippedDate: lastSkippedDate ?? this.lastSkippedDate,
     );
   }
 }

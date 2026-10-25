@@ -95,11 +95,12 @@ class LocalPocketRepository implements IPocketRepository {
     });
   }
 
-  /// Atomically soft-delete a pocket and append a DELETE outbox item
+  /// Atomically soft-delete a pocket and append a DELETE outbox item (if provided)
+  @override
   Future<void> deletePocketWithOutbox(
     String id,
     String userId,
-    SyncOutboxItem outboxItem,
+    SyncOutboxItem? outboxItem,
   ) async {
     final db = await _db;
     await db.transaction((txn) async {
@@ -113,17 +114,36 @@ class LocalPocketRepository implements IPocketRepository {
         where: 'id = ? AND user_id = ?',
         whereArgs: [id, userId],
       );
-      await txn.insert(
-        'sync_outbox',
-        outboxItem.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      if (outboxItem != null) {
+        await txn.insert(
+          'sync_outbox',
+          outboxItem.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
     });
+  }
+
+  /// Simple soft-delete for a pocket without outbox item
+  @override
+  Future<void> deletePocket(String id, String userId) async {
+    final db = await _db;
+    await db.update(
+      'local_pockets',
+      {
+        'is_deleted': 1,
+        'sync_status': 'pending',
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [id, userId],
+    );
   }
 
   // ============ SUBPOCKET OPERATIONS ============
 
   /// Retrieve all active subpockets for a pocket
+  @override
   Future<List<Subpocket>> getSubpockets(String pocketId) async {
     final db = await _db;
     final List<Map<String, dynamic>> maps = await db.query(
@@ -135,7 +155,42 @@ class LocalPocketRepository implements IPocketRepository {
     return maps.map((m) => Subpocket.fromMap(m)).toList();
   }
 
+  /// Retrieve all active subpockets across all pockets
+  @override
+  Future<List<Subpocket>> getAllSubpockets() async {
+    final db = await _db;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_subpockets',
+      where: 'is_deleted = 0',
+      orderBy: 'created_at ASC',
+    );
+    return maps.map((m) => Subpocket.fromMap(m)).toList();
+  }
+
+  /// Retrieve all subpockets whose parent pocket_id is NOT in the list of valid pocket IDs
+  @override
+  Future<List<Subpocket>> getOrphanSubpockets(List<String> validPocketIds) async {
+    final db = await _db;
+    if (validPocketIds.isEmpty) {
+      final List<Map<String, dynamic>> maps = await db.query(
+        'local_subpockets',
+        where: 'is_deleted = 0',
+        orderBy: 'created_at ASC',
+      );
+      return maps.map((m) => Subpocket.fromMap(m)).toList();
+    }
+    final placeholders = List.filled(validPocketIds.length, '?').join(',');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_subpockets',
+      where: 'is_deleted = 0 AND pocket_id NOT IN ($placeholders)',
+      whereArgs: validPocketIds,
+      orderBy: 'created_at ASC',
+    );
+    return maps.map((m) => Subpocket.fromMap(m)).toList();
+  }
+
   /// Save or replace a subpocket
+  @override
   Future<void> saveSubpocket(Subpocket subpocket) async {
     final db = await _db;
     await db.insert(
@@ -146,6 +201,7 @@ class LocalPocketRepository implements IPocketRepository {
   }
 
   /// Batch overwrite subpockets for a pocket from server sync
+  @override
   Future<void> saveAllSubpockets(List<Subpocket> subpockets, String pocketId) async {
     final db = await _db;
     await db.transaction((txn) async {
@@ -160,6 +216,7 @@ class LocalPocketRepository implements IPocketRepository {
   }
 
   /// Update a subpocket
+  @override
   Future<void> updateSubpocket(Subpocket subpocket) async {
     final db = await _db;
     await db.update(
@@ -171,6 +228,7 @@ class LocalPocketRepository implements IPocketRepository {
   }
 
   /// Soft delete a subpocket
+  @override
   Future<void> deleteSubpocket(String id) async {
     final db = await _db;
     await db.update(
@@ -181,6 +239,23 @@ class LocalPocketRepository implements IPocketRepository {
       },
       where: 'id = ?',
       whereArgs: [id],
+    );
+  }
+
+  /// Soft delete multiple subpockets
+  @override
+  Future<void> deleteSubpockets(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.update(
+      'local_subpockets',
+      {
+        'is_deleted': 1,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
     );
   }
 }

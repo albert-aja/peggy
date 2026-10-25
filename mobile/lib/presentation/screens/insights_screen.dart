@@ -12,6 +12,7 @@ import 'package:peggy/domain/services/score_formula/rule_engine.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/screens/what_if_simulation_screen.dart';
 import 'package:peggy/presentation/widgets/ai_diagnostics_card.dart';
+import 'package:peggy/presentation/widgets/credit_score_card.dart';
 import 'package:peggy/domain/services/ai/ai_models.dart';
 
 class InsightsScreen extends StatefulWidget {
@@ -115,6 +116,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     key: ValueKey('ai_diag_${_month.year}_${_month.month}'),
                     financialContext: financialCtx,
                   ),
+
+                  const SizedBox(height: 12),
+
+                  // Simulated Credit Bureau Score Card
+                  const CreditScoreCard(),
 
                   const SizedBox(height: 12),
 
@@ -413,9 +419,11 @@ class _ScoreCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
-            CustomPaint(
-              size: const Size(160, 90),
-              painter: _GaugePainter(score: score, color: _levelColor),
+            RepaintBoundary(
+              child: CustomPaint(
+                size: const Size(160, 90),
+                painter: _GaugePainter(score: score, color: _levelColor),
+              ),
             ),
             const SizedBox(height: 8),
             Container(

@@ -140,9 +140,16 @@ class CategoryBudgetService {
     // Sum actual spending per category
     final Map<String, double> actualSpentMap = {};
     for (final tx in allMonthTxs) {
-      if (tx.type == TransactionType.expense && !tx.isDeleted) {
-        final key = tx.category.toLowerCase();
-        actualSpentMap[key] = (actualSpentMap[key] ?? 0.0) + tx.amount;
+      if (tx.type == TransactionType.expense && !tx.isDeleted && !tx.isVoided) {
+        if (tx.isSplit) {
+          for (final split in tx.splits!) {
+            final key = split.category.toLowerCase();
+            actualSpentMap[key] = (actualSpentMap[key] ?? 0.0) + split.amount;
+          }
+        } else {
+          final key = tx.category.toLowerCase();
+          actualSpentMap[key] = (actualSpentMap[key] ?? 0.0) + tx.amount;
+        }
       }
     }
 
@@ -156,9 +163,16 @@ class CategoryBudgetService {
     final prevMonth = DateTime(targetMonth.year, targetMonth.month - 1);
     final prevMonthTxs = _txService.getMonthTransactions(prevMonth);
     for (final tx in prevMonthTxs) {
-      if (tx.type == TransactionType.expense && !tx.isDeleted) {
-        final key = tx.category.toLowerCase();
-        prevSpentMap[key] = (prevSpentMap[key] ?? 0.0) + tx.amount;
+      if (tx.type == TransactionType.expense && !tx.isDeleted && !tx.isVoided) {
+        if (tx.isSplit) {
+          for (final split in tx.splits!) {
+            final key = split.category.toLowerCase();
+            prevSpentMap[key] = (prevSpentMap[key] ?? 0.0) + split.amount;
+          }
+        } else {
+          final key = tx.category.toLowerCase();
+          prevSpentMap[key] = (prevSpentMap[key] ?? 0.0) + tx.amount;
+        }
       }
     }
 

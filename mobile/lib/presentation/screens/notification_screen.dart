@@ -5,6 +5,8 @@ import 'package:peggy/presentation/providers/notification_provider.dart';
 import 'package:peggy/presentation/screens/budgets_goals_screen.dart';
 import 'package:peggy/presentation/screens/contacts_screen.dart';
 import 'package:peggy/presentation/screens/pocket_screen.dart';
+import 'package:peggy/domain/services/notification_preferences_service.dart';
+import 'package:peggy/presentation/widgets/snooze_digest_modal_sheet.dart';
 import 'package:provider/provider.dart';
 
 /// Screen displaying the Notification Center with category filters, unread status, and actions.
@@ -26,6 +28,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
     _CategoryFilter(key: 'TRANSACTION', label: 'Transfers', icon: Icons.receipt_long_outlined),
     _CategoryFilter(key: 'BUDGET', label: 'Budgets', icon: Icons.pie_chart_outline),
     _CategoryFilter(key: 'SOCIAL', label: 'Social & Pockets', icon: Icons.people_outline),
+    _CategoryFilter(key: 'MARKET', label: 'Market', icon: Icons.show_chart),
     _CategoryFilter(key: 'SYSTEM', label: 'System', icon: Icons.info_outline),
   ];
 
@@ -45,9 +48,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
     context.read<NotificationProvider>().markAsRead(item.id);
 
     final refType = item.referenceType?.toUpperCase();
+    final notifType = item.notificationType.toUpperCase();
     final cat = item.category.toUpperCase();
 
-    if (refType == 'POCKET' || cat == 'POCKET') {
+    if (refType == 'SNOOZE_DIGEST' || notifType == 'SNOOZE_DIGEST') {
+      SnoozeDigestModalSheet.show(context);
+    } else if (refType == 'POCKET' || cat == 'POCKET') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const PocketScreen()),
@@ -63,6 +69,120 @@ class _NotificationScreenState extends State<NotificationScreen> {
         MaterialPageRoute(builder: (_) => const BudgetGoalScreen()),
       );
     }
+  }
+
+
+  Future<void> _showSettingsSheet() async {
+    final prefs = NotificationPreferencesService();
+    await prefs.load();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          void refresh() => setSheet(() {});
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Notification Settings',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  const Text('Do Not Disturb', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<DndMode>(
+                    segments: [
+                      for (final m in DndMode.values)
+                        ButtonSegment(value: m, label: Text(m.label)),
+                    ],
+                    selected: {prefs.dndMode.value},
+                    onSelectionChanged: (s) async {
+                      await prefs.setDndMode(s.first);
+                      refresh();
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    prefs.dndMode.value == DndMode.silent
+                        ? 'No alerts. Everything still lands in this center.'
+                        : prefs.dndMode.value == DndMode.priority
+                            ? 'Only high-priority alerts will notify you.'
+                            : 'All alerts notify you.',
+                    style: const TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Tone / Mood', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<NotificationMood>(
+                    segments: [
+                      for (final m in NotificationMood.values)
+                        ButtonSegment(value: m, label: Text(m.label)),
+                    ],
+                    selected: {prefs.mood.value},
+                    onSelectionChanged: (s) async {
+                      await prefs.setMood(s.first);
+                      refresh();
+                    },
+                  ),
+                  const Divider(height: 28),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('FX rate alerts'),
+                    subtitle: Text('Notify on moves ≥ ${prefs.fxThresholdPercent.toStringAsFixed(1)}%'),
+                    value: prefs.fxAlertsEnabled,
+                    onChanged: (v) async {
+                      await prefs.setFxAlertsEnabled(v);
+                      refresh();
+                    },
+                  ),
+                  Slider(
+                    min: 0.5,
+                    max: 10,
+                    divisions: 19,
+                    value: prefs.fxThresholdPercent.clamp(0.5, 10.0),
+                    label: '${prefs.fxThresholdPercent.toStringAsFixed(1)}%',
+                    onChanged: prefs.fxAlertsEnabled
+                        ? (v) async {
+                            await prefs.setFxThresholdPercent(v);
+                            refresh();
+                          }
+                        : null,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Price spike alerts'),
+                    subtitle: Text('Notify on rises ≥ ${prefs.priceSpikePercent.toStringAsFixed(1)}%'),
+                    value: prefs.priceAlertsEnabled,
+                    onChanged: (v) async {
+                      await prefs.setPriceAlertsEnabled(v);
+                      refresh();
+                    },
+                  ),
+                  Slider(
+                    min: 1,
+                    max: 20,
+                    divisions: 19,
+                    value: prefs.priceSpikePercent.clamp(1.0, 20.0),
+                    label: '${prefs.priceSpikePercent.toStringAsFixed(1)}%',
+                    onChanged: prefs.priceAlertsEnabled
+                        ? (v) async {
+                            await prefs.setPriceSpikePercent(v);
+                            refresh();
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -89,6 +209,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     ),
                   ),
                 ),
+              IconButton(
+                tooltip: 'Notification settings',
+                icon: const Icon(Icons.tune),
+                onPressed: _showSettingsSheet,
+              ),
               IconButton(
                 tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh),
@@ -250,8 +375,18 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: item.categoryColor.withOpacity(0.12),
-                      child: Icon(item.categoryIcon, color: item.categoryColor, size: 20),
+                      backgroundColor: item.notificationType == 'SNOOZE_DIGEST'
+                          ? const Color(0xFFFEF3C7)
+                          : item.categoryColor.withOpacity(0.12),
+                      child: Icon(
+                        item.notificationType == 'SNOOZE_DIGEST'
+                            ? Icons.wb_sunny_rounded
+                            : item.categoryIcon,
+                        color: item.notificationType == 'SNOOZE_DIGEST'
+                            ? const Color(0xFFD97706)
+                            : item.categoryColor,
+                        size: 20,
+                      ),
                     ),
                     if (isUnread)
                       Positioned(
@@ -415,13 +550,23 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   bool _hasActionButton(NotificationItem item) {
     final refType = item.referenceType?.toUpperCase();
+    final notifType = item.notificationType.toUpperCase();
     final cat = item.category.toUpperCase();
-    return refType == 'POCKET' || cat == 'POCKET' || cat == 'SOCIAL' || cat == 'BUDGET';
+    return refType == 'SNOOZE_DIGEST' ||
+        notifType == 'SNOOZE_DIGEST' ||
+        refType == 'POCKET' ||
+        cat == 'POCKET' ||
+        cat == 'SOCIAL' ||
+        cat == 'BUDGET';
   }
 
   String _actionButtonLabel(NotificationItem item) {
     final refType = item.referenceType?.toUpperCase();
+    final notifType = item.notificationType.toUpperCase();
     final cat = item.category.toUpperCase();
+    if (refType == 'SNOOZE_DIGEST' || notifType == 'SNOOZE_DIGEST') {
+      return 'Review Snooze Digest';
+    }
     if (refType == 'POCKET' || cat == 'POCKET') return 'Open Shared Pocket';
     if (cat == 'SOCIAL') return 'View Contacts';
     if (cat == 'BUDGET') return 'Check Budgets';

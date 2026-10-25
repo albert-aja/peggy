@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/commodity_price_item.dart';
 import 'package:peggy/domain/services/commodity_price_service.dart';
+import 'package:peggy/domain/services/notification_service.dart';
+import 'package:peggy/presentation/widgets/commodity_trend_chart.dart';
 
 class DailyItemPriceScreen extends StatefulWidget {
   final String? initialCountryCode;
@@ -33,6 +35,12 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
   bool _isLoading = true;
   List<CommodityPriceItem> _items = [];
   List<CommodityPriceItem> _topMovers = [];
+
+  // Price Spike Alerts & Sparkline Cache
+  double _spikeThreshold = 3.0;
+  bool _spikeAlertsEnabled = true;
+  List<CommodityPriceItem> _spikingItems = [];
+  final Map<String, List<CommodityPriceHistoryPoint>> _sparklines = {};
 
   @override
   void initState() {
@@ -71,13 +79,61 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
       limit: 4,
     );
 
+    final threshold = await _service.getSpikeThreshold();
+    final alertsEnabled = await _service.isSpikeAlertsEnabled();
+    final spiking = items.where((i) => i.priceChangePercent >= threshold).toList();
+
+    // Trigger local push notification check if alerts enabled
+    if (alertsEnabled && spiking.isNotEmpty) {
+      unawaited(NotificationService().checkPriceSpikes(spiking));
+    }
+
+    // Preload sparkline points for all displayed items
+    for (final item in items) {
+      if (!_sparklines.containsKey(item.id)) {
+        _sparklines[item.id] = await _service.getPriceHistory(item, days: 7);
+      }
+    }
+    for (final mover in topMovers) {
+      if (!_sparklines.containsKey(mover.id)) {
+        _sparklines[mover.id] = await _service.getPriceHistory(mover, days: 7);
+      }
+    }
+
     if (mounted) {
       setState(() {
         _items = _onlyWatchlist ? items.where((i) => i.isBookmarked).toList() : items;
         _topMovers = topMovers;
+        _spikeThreshold = threshold;
+        _spikeAlertsEnabled = alertsEnabled;
+        _spikingItems = spiking;
         _isLoading = false;
       });
     }
+  }
+
+  void _openPriceSpikeSettingsModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF141E30),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _PriceSpikeSettingsSheet(
+        service: _service,
+        currentThreshold: _spikeThreshold,
+        alertsEnabled: _spikeAlertsEnabled,
+        spikingCount: _spikingItems.length,
+        onSettingsChanged: (threshold, enabled) {
+          setState(() {
+            _spikeThreshold = threshold;
+            _spikeAlertsEnabled = enabled;
+            _spikingItems = _items.where((i) => i.priceChangePercent >= threshold).toList();
+          });
+        },
+      ),
+    );
   }
 
   void _onCountryChanged(CommodityCountry country) {
@@ -126,8 +182,6 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       backgroundColor: const Color(0xFF0C131F),
       appBar: AppBar(
@@ -182,6 +236,34 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 }
               });
             },
+          ),
+          IconButton(
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_active_rounded, color: Colors.amberAccent),
+                if (_spikingItems.isNotEmpty)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                      child: Text(
+                        '${_spikingItems.length}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            tooltip: 'Price Spike Alerts',
+            onPressed: _openPriceSpikeSettingsModal,
           ),
           IconButton(
             icon: const Icon(Icons.compare_arrows_rounded, color: Colors.tealAccent),
@@ -244,6 +326,9 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
 
               // 2. Category Filter Chips
               _buildCategoryChips(),
+
+              // 2.5 Price Spike Alerts Banner (if items exceeding threshold)
+              if (_spikingItems.isNotEmpty) _buildSpikeAlertBanner(),
 
               // 3. Top Price Movers Carousel
               if (_searchQuery.isEmpty && _topMovers.isNotEmpty) ...[
@@ -370,7 +455,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -512,9 +597,114 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     );
   }
 
-  Widget _buildTopMoverCard(CommodityPriceItem item) {
+  Widget _buildSpikeAlertBanner() {
     return Container(
-      width: 175,
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.redAccent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '🚨 Price Spike Alert Active',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${_spikingItems.length} items spiked over +${_spikeThreshold.toStringAsFixed(1)}% threshold',
+                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              InkWell(
+                onTap: _openPriceSpikeSettingsModal,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white10,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.tune, color: Colors.white70, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Tune',
+                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _spikingItems.take(4).map((item) {
+              return InkWell(
+                onTap: () => _openItemDetail(item),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.name,
+                        style: GoogleFonts.inter(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        item.changeFormatted,
+                        style: GoogleFonts.inter(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopMoverCard(CommodityPriceItem item) {
+    final sparklinePoints = _sparklines[item.id] ?? [];
+
+    return Container(
+      width: 180,
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -522,79 +712,113 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: item.isIncrease
-              ? Colors.redAccent.withOpacity(0.3)
+              ? Colors.redAccent.withValues(alpha: 0.3)
               : item.isDecrease
-                  ? Colors.greenAccent.withOpacity(0.3)
+                  ? Colors.greenAccent.withValues(alpha: 0.3)
                   : Colors.white12,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openItemDetail(item),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              Icon(item.trendIcon, color: item.trendColor, size: 16),
-            ],
-          ),
-          Text(
-            '${item.formattedPrice} / ${item.unit}',
-            style: GoogleFonts.inter(
-              color: Colors.tealAccent,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
+                Icon(item.trendIcon, color: item.trendColor, size: 16),
+              ],
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                item.regionName,
-                style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: item.trendColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  item.changeFormatted,
-                  style: GoogleFonts.inter(
-                    color: item.trendColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${item.formattedPrice} / ${item.unit}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      color: Colors.tealAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                if (sparklinePoints.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  CommoditySparkline(
+                    points: sparklinePoints,
+                    color: item.trendColor,
+                    width: 44,
+                    height: 18,
+                  ),
+                ],
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    item.regionName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: item.trendColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    item.changeFormatted,
+                    style: GoogleFonts.inter(
+                      color: item.trendColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildItemCard(CommodityPriceItem item) {
+    final sparklinePoints = _sparklines[item.id] ?? [];
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: const Color(0xFF141E30),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: item.isFallback ? Colors.amber.withOpacity(0.3) : Colors.white10,
+          color: item.priceChangePercent >= _spikeThreshold
+              ? Colors.redAccent.withValues(alpha: 0.5)
+              : item.isFallback
+                  ? Colors.amber.withValues(alpha: 0.3)
+                  : Colors.white10,
         ),
       ),
       child: InkWell(
@@ -612,7 +836,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: item.category.color.withOpacity(0.15),
+                      color: item.category.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(item.category.icon, color: item.category.color, size: 22),
@@ -634,13 +858,32 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                                 ),
                               ),
                             ),
+                            if (item.priceChangePercent >= _spikeThreshold) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.redAccent.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                                ),
+                                child: Text(
+                                  'SPIKE',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.redAccent,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
                             if (item.isSubsidized) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.blueAccent.withOpacity(0.2),
+                                  color: Colors.blueAccent.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.blueAccent.withOpacity(0.4)),
+                                  border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.4)),
                                 ),
                                 child: Text(
                                   'Subsidi',
@@ -712,13 +955,20 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                       ],
                     ],
                   ),
+                  if (sparklinePoints.isNotEmpty)
+                    CommoditySparkline(
+                      points: sparklinePoints,
+                      color: item.trendColor,
+                      width: 72,
+                      height: 26,
+                    ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: item.trendColor.withOpacity(0.15),
+                          color: item.trendColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -1026,88 +1276,214 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
   }
 }
 
-/// Item Detail Bottom Sheet
-class _ItemDetailSheet extends StatelessWidget {
+/// Item Detail Bottom Sheet with Trend Line Chart & Spike Callout
+class _ItemDetailSheet extends StatefulWidget {
   final CommodityPriceItem item;
 
   const _ItemDetailSheet({required this.item});
 
   @override
+  State<_ItemDetailSheet> createState() => _ItemDetailSheetState();
+}
+
+class _ItemDetailSheetState extends State<_ItemDetailSheet> {
+  final CommodityPriceService _service = CommodityPriceService();
+  int _selectedDays = 14;
+  List<CommodityPriceHistoryPoint> _historyPoints = [];
+  bool _isLoadingHistory = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() => _isLoadingHistory = true);
+    final points = await _service.getPriceHistory(widget.item, days: _selectedDays);
+    if (mounted) {
+      setState(() {
+        _historyPoints = points;
+        _isLoadingHistory = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+
     return Container(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Drag handle
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: item.category.color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(item.category.icon, color: item.category.color, size: 26),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      '${item.regionName} • ${item.category.displayName}',
-                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
-                    ),
-                  ],
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0C131F),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white10),
             ),
-            child: Column(
+
+            // Header info
+            Row(
               children: [
-                _buildRow('Current Price', '${item.formattedPrice} / ${item.unit}', isHighlight: true),
-                if (item.previousPrice != null)
-                  _buildRow('Previous Price', '${item.currencySymbol} ${item.previousPrice!.toStringAsFixed(0)} / ${item.unit}'),
-                _buildRow('24h Change', item.changeFormatted, color: item.trendColor),
-                _buildRow('Subsidy Status', item.isSubsidized ? 'Government Subsidized' : 'Non-Subsidized Market Rate'),
-                _buildRow('Data Source', item.sourceProvider),
-                if (item.isFallback)
-                  _buildRow('Source Status', 'Fallback CMS Backup', color: Colors.amberAccent),
-                if (item.normalizedPricePerLiter != null)
-                  _buildRow('Metric Normalization', '\$${item.normalizedPricePerLiter!.toStringAsFixed(2)} / Liter'),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: item.category.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(item.category.icon, color: item.category.color, size: 26),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: GoogleFonts.inter(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '${item.regionName} • ${item.category.displayName}',
+                        style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: item.trendColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(item.trendIcon, color: item.trendColor, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        item.changeFormatted,
+                        style: GoogleFonts.inter(
+                          color: item.trendColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.check, size: 18),
-              label: const Text('Done'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.tealAccent,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            const SizedBox(height: 18),
+
+            // Trend Line Chart Section
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C131F),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white10),
               ),
-              onPressed: () => Navigator.pop(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.show_chart_rounded, color: Colors.tealAccent, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Price Movement Trend',
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'Interactive Chart',
+                        style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_isLoadingHistory)
+                    Container(
+                      height: 140,
+                      alignment: Alignment.center,
+                      child: const CircularProgressIndicator(color: Colors.tealAccent),
+                    )
+                  else
+                    CommodityTrendLineChart(
+                      item: item,
+                      points: _historyPoints,
+                      selectedDays: _selectedDays,
+                      onDaysChanged: (days) {
+                        setState(() => _selectedDays = days);
+                        _loadHistory();
+                      },
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+
+            const SizedBox(height: 14),
+
+            // Price Details Breakdown
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C131F),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Column(
+                children: [
+                  _buildRow('Current Price', '${item.formattedPrice} / ${item.unit}', isHighlight: true),
+                  if (item.previousPrice != null)
+                    _buildRow('Previous Price', '${item.currencySymbol} ${item.previousPrice!.toStringAsFixed(0)} / ${item.unit}'),
+                  _buildRow('24h Change', item.changeFormatted, color: item.trendColor),
+                  _buildRow('Subsidy Status', item.isSubsidized ? 'Government Subsidized' : 'Non-Subsidized Market Rate'),
+                  _buildRow('Data Source', item.sourceProvider),
+                  if (item.isFallback)
+                    _buildRow('Source Status', 'Fallback CMS Backup', color: Colors.amberAccent),
+                  if (item.normalizedPricePerLiter != null)
+                    _buildRow('Metric Normalization', '\$${item.normalizedPricePerLiter!.toStringAsFixed(2)} / Liter'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.check, size: 18),
+                label: const Text('Close'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.tealAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1126,6 +1502,220 @@ class _ItemDetailSheet extends StatelessWidget {
               fontSize: isHighlight ? 15 : 12,
               fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Price Spike Alerts Settings Sheet
+class _PriceSpikeSettingsSheet extends StatefulWidget {
+  final CommodityPriceService service;
+  final double currentThreshold;
+  final bool alertsEnabled;
+  final int spikingCount;
+  final Function(double, bool) onSettingsChanged;
+
+  const _PriceSpikeSettingsSheet({
+    required this.service,
+    required this.currentThreshold,
+    required this.alertsEnabled,
+    required this.spikingCount,
+    required this.onSettingsChanged,
+  });
+
+  @override
+  State<_PriceSpikeSettingsSheet> createState() => _PriceSpikeSettingsSheetState();
+}
+
+class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
+  late double _threshold;
+  late bool _enabled;
+  bool _isSendingTest = false;
+
+  static const List<double> _thresholdPresets = [2.0, 3.0, 5.0, 8.0, 10.0];
+
+  @override
+  void initState() {
+    super.initState();
+    _threshold = widget.currentThreshold;
+    _enabled = widget.alertsEnabled;
+  }
+
+  Future<void> _updateThreshold(double val) async {
+    setState(() => _threshold = val);
+    await widget.service.setSpikeThreshold(val);
+    widget.onSettingsChanged(_threshold, _enabled);
+  }
+
+  Future<void> _updateEnabled(bool val) async {
+    setState(() => _enabled = val);
+    await widget.service.setSpikeAlertsEnabled(val);
+    widget.onSettingsChanged(_threshold, _enabled);
+  }
+
+  Future<void> _sendTestAlert() async {
+    setState(() => _isSendingTest = true);
+    final notificationService = NotificationService();
+    notificationService.dispatchPriceSpikeAlert(
+      itemName: 'Pertamax Turbo (RON 98)',
+      formattedPrice: 'Rp 14,400',
+      changePercent: _threshold + 2.5,
+    );
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (mounted) {
+      setState(() => _isSendingTest = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Test price spike alert (+${(_threshold + 2.5).toStringAsFixed(1)}%) dispatched to notification tray!'),
+          backgroundColor: Colors.teal,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.amberAccent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.notifications_active_rounded, color: Colors.amberAccent, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Price Spike Alert Intelligence',
+                      style: GoogleFonts.inter(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Get notified when fuel, gas, or staples surge',
+                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Enable toggle
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0C131F),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Enable Spike Alerts',
+                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'In-app banner & push alerts on major price increases',
+                      style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                    ),
+                  ],
+                ),
+                Switch(
+                  value: _enabled,
+                  activeThumbColor: Colors.tealAccent,
+                  onChanged: _updateEnabled,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Sensitivity Preset Chips
+          Text(
+            'Alert Sensitivity Threshold',
+            style: GoogleFonts.inter(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _thresholdPresets.map((preset) {
+              final isSelected = (_threshold - preset).abs() < 0.1;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _updateThreshold(preset),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? Colors.tealAccent.withValues(alpha: 0.2) : const Color(0xFF0C131F),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isSelected ? Colors.tealAccent : Colors.white12,
+                    ),
+                  ),
+                  child: Text(
+                    '+${preset.toStringAsFixed(0)}% Surge',
+                    style: GoogleFonts.inter(
+                      color: isSelected ? Colors.tealAccent : Colors.white70,
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Status & Test Alert Row
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: _isSendingTest
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.tealAccent))
+                      : const Icon(Icons.send_rounded, size: 16, color: Colors.tealAccent),
+                  label: Text('Send Test Alert', style: GoogleFonts.inter(color: Colors.tealAccent, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.tealAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: _isSendingTest ? null : _sendTestAlert,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.tealAccent,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Save & Close', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
           ),
         ],
       ),

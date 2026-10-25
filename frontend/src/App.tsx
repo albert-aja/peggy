@@ -32,17 +32,33 @@ import { Settings } from "./pages/Settings";
 import { ImportExport } from "./pages/ImportExport";
 import { Logs } from "./pages/Logs";
 import { HistoricalBalanceMonitor } from "./pages/HistoricalBalanceMonitor";
+import { RedisCacheInspector } from "./pages/RedisCacheInspector";
+import { WebSocketTelemetry } from "./pages/WebSocketTelemetry";
+import { ScheduledJobsConsole } from "./pages/ScheduledJobsConsole";
+import { MockBankingSimulator } from "./pages/MockBankingSimulator";
+import { SlaProbeMonitor } from "./pages/SlaProbeMonitor";
+import { DataQualityCenter } from "./pages/DataQualityCenter";
+import { RbacMatrix } from "./pages/RbacMatrix";
+import { FeatureFlagsHub } from "./pages/FeatureFlagsHub";
 import { Login } from "./pages/Login";
 import { ApiPlayground } from "./pages/integrations/ApiPlayground";
 import { useAuthStore } from "./stores/authStore";
 import { useThemeStore } from "./stores/themeStore";
+import { useMaintenanceStore } from "./stores/maintenanceStore";
 import { ToastProvider } from "./components/Toast";
+import { TopBar } from "./components/TopBar";
+import { AlertTriangle, Power } from "lucide-react";
 import "./App.css";
 
 function App() {
   const [route, setRoute] = useState<string>(window.location.hash || "#/");
   const { token, admin, loading, init, signOut } = useAuthStore();
   const { init: initTheme } = useThemeStore();
+  const {
+    state: maintenanceState,
+    toggle: toggleMaintenance,
+    fetchStatus: fetchMaintenanceStatus,
+  } = useMaintenanceStore();
 
   useEffect(() => {
     initTheme();
@@ -51,6 +67,7 @@ function App() {
 
   useEffect(() => {
     init();
+    fetchMaintenanceStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -153,6 +170,30 @@ function App() {
       case "#/historical-balances":
       case "#/system-tools/historical-balances":
         return <HistoricalBalanceMonitor />;
+      case "#/redis-cache":
+      case "#/system-tools/redis-cache":
+        return <RedisCacheInspector />;
+      case "#/websocket-telemetry":
+      case "#/system-tools/websocket-telemetry":
+        return <WebSocketTelemetry />;
+      case "#/scheduled-jobs":
+      case "#/system-tools/scheduled-jobs":
+        return <ScheduledJobsConsole />;
+      case "#/mock-banking-simulator":
+      case "#/system-tools/mock-banking-simulator":
+        return <MockBankingSimulator />;
+      case "#/sla-probes":
+      case "#/system-tools/sla-probes":
+        return <SlaProbeMonitor />;
+      case "#/data-quality":
+      case "#/system-tools/data-quality":
+        return <DataQualityCenter />;
+      case "#/rbac-matrix":
+      case "#/security/rbac-matrix":
+        return <RbacMatrix />;
+      case "#/feature-flags":
+      case "#/system-tools/feature-flags":
+        return <FeatureFlagsHub />;
       case "#/":
       default:
         return <Dashboard />;
@@ -164,8 +205,27 @@ function App() {
       <div className="flex h-screen bg-background">
         <Sidebar onSignOut={signOut} admin={admin} />
 
-        <main className="flex-1 overflow-auto lg:ml-64">
-          <div className="p-8">{renderPage()}</div>
+        <main className="flex-1 overflow-auto lg:ml-64 flex flex-col">
+          <TopBar admin={admin} onSignOut={signOut} route={route} />
+          {maintenanceState.enabled && (
+            <div className="bg-red-600 text-white px-6 py-2 flex items-center justify-between text-xs font-semibold shadow-md shrink-0">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 animate-bounce" />
+                <span>
+                  <strong>Global Maintenance Mode Active:</strong> Mobile gateway is returning HTTP 503 to consumer traffic ({maintenanceState.title}).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleMaintenance(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white text-red-700 hover:bg-red-50 text-xs font-bold transition-all shadow-xs cursor-pointer"
+              >
+                <Power className="h-3.5 w-3.5" />
+                Disable Maintenance (1-Tap)
+              </button>
+            </div>
+          )}
+          <div className="p-8 flex-1">{renderPage()}</div>
         </main>
       </div>
     </ToastProvider>

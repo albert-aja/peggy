@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:peggy/domain/services/deep_link_service.dart';
 import 'package:peggy/domain/services/push_notification_service.dart';
 import 'package:peggy/domain/services/scheduler_service.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
@@ -16,6 +17,8 @@ import 'package:peggy/presentation/screens/home_screen.dart';
 import 'package:peggy/presentation/screens/notification_screen.dart';
 import 'package:peggy/presentation/screens/splash_screen.dart';
 import 'package:peggy/presentation/screens/advanced_search_screen.dart';
+import 'package:peggy/presentation/screens/deep_link_playground_screen.dart';
+import 'package:peggy/core/services/background_connectivity_listener.dart';
 import 'package:peggy/presentation/widgets/skeleton_loader.dart';
 import 'package:peggy/presentation/widgets/app_lock_gate.dart';
 import 'package:peggy/supabase_options.dart';
@@ -71,6 +74,7 @@ class MyApp extends StatelessWidget {
       child: Consumer<ThemeProvider>(
         builder: (context, provider, _) {
           return MaterialApp(
+            navigatorKey: DeepLinkService.navigatorKey,
             title: 'Peggy',
             theme: provider.getLightTheme(),
             darkTheme: provider.getDarkTheme(),
@@ -95,6 +99,7 @@ class MyApp extends StatelessWidget {
                   const ForgotPasswordScreen(isRecoverySession: true),
               '/notifications': (context) => const NotificationScreen(),
               '/search': (context) => const AdvancedSearchScreen(),
+              '/deeplink': (context) => const DeepLinkPlaygroundScreen(),
             },
           );
         },
@@ -168,8 +173,14 @@ class _HomeWithSchedulerState extends State<_HomeWithScheduler> {
   @override
   void initState() {
     super.initState();
+    BackgroundConnectivityListener().initialize();
     _schedulerFuture = _runSchedulerWithTimeout();
     _initPushNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        DeepLinkService().flushPendingAction(context);
+      }
+    });
   }
 
   void _initPushNotifications() {
@@ -184,7 +195,7 @@ class _HomeWithSchedulerState extends State<_HomeWithScheduler> {
         if (mounted) {
           final deepLink = data['deepLink'] as String?;
           if (deepLink != null && deepLink.isNotEmpty) {
-            Navigator.of(context).pushNamed(deepLink);
+            DeepLinkService().handleUriString(deepLink, context: context);
           } else {
             Navigator.of(context).pushNamed('/notifications');
           }

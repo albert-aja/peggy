@@ -5,6 +5,7 @@ import 'package:peggy/data/models/historical_balance.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/domain/services/historical_balance_service.dart';
 import 'package:peggy/presentation/screens/calendar_screen.dart';
+import 'package:peggy/presentation/widgets/historical_balance_chart.dart';
 
 class HistoricalBalanceScreen extends StatefulWidget {
   final Pocket? initialPocket;
@@ -564,18 +565,16 @@ class _HistoricalBalanceScreenState extends State<HistoricalBalanceScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: GestureDetector(
-              onTapDown: (details) => _handleChartTouch(details.localPosition, points),
-              onHorizontalDragUpdate: (details) => _handleChartTouch(details.localPosition, points),
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _HistoricalBalanceChartPainter(
-                  points: points,
-                  selectedPoint: _selectedPoint,
-                  lineColor: AppColors.darkBg,
-                  accentColor: AppColors.accent,
-                ),
-              ),
+            child: HistoricalBalanceChart(
+              points: points,
+              selectedPoint: _selectedPoint,
+              lineColor: AppColors.darkBg,
+              accentColor: AppColors.accent,
+              onPointSelected: (point) {
+                setState(() {
+                  _selectedPoint = point;
+                });
+              },
             ),
           ),
           const SizedBox(height: 8),
@@ -804,108 +803,5 @@ class _HistoricalBalanceScreenState extends State<HistoricalBalanceScreen> {
   }
 }
 
-/// Custom painter rendering smooth historical balance curves with gradient fill and scrubber highlights.
-class _HistoricalBalanceChartPainter extends CustomPainter {
-  final List<HistoricalBalancePoint> points;
-  final HistoricalBalancePoint? selectedPoint;
-  final Color lineColor;
-  final Color accentColor;
+typedef _HistoricalBalanceChartPainter = HistoricalBalanceChartPainter;
 
-  _HistoricalBalanceChartPainter({
-    required this.points,
-    this.selectedPoint,
-    required this.lineColor,
-    required this.accentColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) return;
-
-    final double minBal = points.map((p) => p.balance).reduce((a, b) => a < b ? a : b);
-    final double maxBal = points.map((p) => p.balance).reduce((a, b) => a > b ? a : b);
-    final double range = (maxBal - minBal == 0) ? 1.0 : (maxBal - minBal);
-
-    // Draw subtle grid lines
-    final gridPaint = Paint()
-      ..color = Colors.grey[200]!
-      ..strokeWidth = 1.0;
-
-    for (int i = 1; i <= 3; i++) {
-      final y = size.height * (i / 4.0);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    final path = Path();
-    final fillPath = Path();
-
-    final stepX = points.length > 1 ? size.width / (points.length - 1) : 0.0;
-
-    for (int i = 0; i < points.length; i++) {
-      final p = points[i];
-      final x = i * stepX;
-      final normalizedY = (p.balance - minBal) / range;
-      final y = size.height - (normalizedY * (size.height - 30) + 15);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-        fillPath.moveTo(x, size.height);
-        fillPath.lineTo(x, y);
-      } else {
-        path.lineTo(x, y);
-        fillPath.lineTo(x, y);
-      }
-    }
-
-    fillPath.lineTo(size.width, size.height);
-    fillPath.close();
-
-    // Gradient fill under curve
-    final gradient = LinearGradient(
-      colors: [lineColor.withValues(alpha: 0.2), lineColor.withValues(alpha: 0.0)],
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-    );
-    final fillPaint = Paint()
-      ..shader = gradient.createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawPath(fillPath, fillPaint);
-
-    // Stroke line
-    final linePaint = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(path, linePaint);
-
-    // Highlight selected point
-    if (selectedPoint != null) {
-      final index = points.indexOf(selectedPoint!);
-      if (index >= 0) {
-        final x = index * stepX;
-        final normalizedY = (selectedPoint!.balance - minBal) / range;
-        final y = size.height - (normalizedY * (size.height - 30) + 15);
-
-        // Vertical indicator line
-        final scrubberPaint = Paint()
-          ..color = accentColor.withValues(alpha: 0.5)
-          ..strokeWidth = 1.5;
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), scrubberPaint);
-
-        // Outer glow
-        final glowPaint = Paint()..color = accentColor.withValues(alpha: 0.3);
-        canvas.drawCircle(Offset(x, y), 8, glowPaint);
-
-        // Core dot
-        final dotPaint = Paint()..color = accentColor;
-        canvas.drawCircle(Offset(x, y), 4, dotPaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HistoricalBalanceChartPainter oldDelegate) {
-    return oldDelegate.points != points || oldDelegate.selectedPoint != selectedPoint;
-  }
-}

@@ -54,6 +54,8 @@ class Category {
         return localizations.categoryGifts;
       case 'travel':
         return localizations.categoryTravel;
+      case 'split':
+        return 'Split (Multiple Categories)';
       case 'other':
         return localizations.categoryOther;
       default:
@@ -232,6 +234,13 @@ class CategoryManager {
   static List<Category> _defaultCategories() {
     return [
       Category(
+        id: 'split',
+        icon: Icons.call_split_rounded,
+        color: Colors.deepPurple,
+        type: 'expense',
+        label: 'Split (Multiple Categories)',
+      ),
+      Category(
         id: 'food',
         icon: Icons.restaurant,
         color: Colors.orange,
@@ -363,6 +372,8 @@ IconData _iconForId(String id) {
     case 'pet':
     case 'pets':
       return Icons.pets;
+    case 'split':
+      return Icons.call_split_rounded;
     default:
       return Icons.category;
   }
@@ -390,6 +401,8 @@ Color _colorForId(String id) {
       return Colors.indigo;
     case 'travel':
       return Colors.cyan;
+    case 'split':
+      return Colors.deepPurple;
     default:
       return Colors.blueGrey;
   }

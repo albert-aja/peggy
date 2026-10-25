@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:peggy/supabase_options.dart';
+import 'package:peggy/core/security/device_identity.dart';
+import 'package:peggy/core/network/maintenance_interceptor.dart';
+
+import 'package:peggy/core/services/timezone_service.dart';
 
 /// HTTP client for the Peggy Go backend.
 ///
@@ -25,13 +29,22 @@ class ApiClient {
       ),
     );
 
+    _dio.interceptors.add(MaintenanceInterceptor());
     _dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) {
-          final session = Supabase.instance.client.auth.currentSession;
-          if (session != null) {
-            options.headers['Authorization'] = 'Bearer ${session.accessToken}';
-          }
+        onRequest: (options, handler) async {
+          try {
+            final session = Supabase.instance.client.auth.currentSession;
+            if (session != null) {
+              options.headers['Authorization'] = 'Bearer ${session.accessToken}';
+            }
+          } catch (_) {}
+          try {
+            options.headers['X-Device-Id'] = await DeviceIdentity().load();
+          } catch (_) {}
+          try {
+            options.headers['X-Timezone'] = await TimezoneService().getTimezone();
+          } catch (_) {}
           handler.next(options);
         },
         onError: (DioException err, handler) {

@@ -163,4 +163,57 @@ public class RedisService {
 		String key = String.format(RedisKeyConstants.REVOKED_USER, userId);
 		return exists(key);
 	}
+
+	public void hashPut(String key, String field, Object value) {
+		try {
+			redisTemplate.opsForHash().put(key, field, value);
+		} catch (Exception e) {
+			log.warn("Redis hashPut failed for key '{}': {}", key, e.getMessage());
+		}
+	}
+
+	public Object hashGet(String key, String field) {
+		try {
+			return redisTemplate.opsForHash().get(key, field);
+		} catch (Exception e) {
+			log.warn("Redis hashGet failed for key '{}': {}", key, e.getMessage());
+			return null;
+		}
+	}
+
+	public java.util.Map<Object, Object> hashGetAll(String key) {
+		try {
+			return redisTemplate.opsForHash().entries(key);
+		} catch (Exception e) {
+			log.warn("Redis hashGetAll failed for key '{}': {}", key, e.getMessage());
+			return java.util.Map.of();
+		}
+	}
+
+	public void hashDelete(String key, String field) {
+		try {
+			redisTemplate.opsForHash().delete(key, field);
+		} catch (Exception e) {
+			log.warn("Redis hashDelete failed for key '{}': {}", key, e.getMessage());
+		}
+	}
+
+	/**
+	 * Revoke every token issued to a device up to {@code revokedAtMillis}.
+	 * Tokens issued after that instant (fresh login) remain valid.
+	 */
+	public void revokeDevice(Long userId, String deviceId, long revokedAtMillis, long expireSeconds) {
+		if (userId == null || deviceId == null) return;
+		String key = String.format(RedisKeyConstants.REVOKED_DEVICE, userId, deviceId);
+		setWithTtl(key, revokedAtMillis, expireSeconds, TimeUnit.SECONDS);
+	}
+
+	/**
+	 * @return epoch millis at which the device was revoked, or null if not revoked.
+	 */
+	public Long getDeviceRevokedAt(Long userId, String deviceId) {
+		if (userId == null || deviceId == null) return null;
+		Object v = get(String.format(RedisKeyConstants.REVOKED_DEVICE, userId, deviceId));
+		return v instanceof Number n ? n.longValue() : null;
+	}
 }

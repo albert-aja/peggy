@@ -8,6 +8,8 @@ class ObligationCard extends StatelessWidget {
   final FinancialObligation obligation;
   final VoidCallback? onSettle;
   final VoidCallback? onSkip;
+  final VoidCallback? onSnooze;
+  final VoidCallback? onUnsnooze;
   final VoidCallback? onDelete;
   final VoidCallback? onTap;
 
@@ -16,6 +18,8 @@ class ObligationCard extends StatelessWidget {
     required this.obligation,
     this.onSettle,
     this.onSkip,
+    this.onSnooze,
+    this.onUnsnooze,
     this.onDelete,
     this.onTap,
   });
@@ -32,6 +36,7 @@ class ObligationCard extends StatelessWidget {
     final typeColor = obligation.type.color;
     final isFulfilled = obligation.isFulfilled;
     final isSkipped = obligation.isSkipped;
+    final isSnoozed = obligation.isSnoozed;
     final isOverdue = obligation.isOverdueAt(DateTime.now());
     final isDueToday = obligation.isDueOn(DateTime.now());
 
@@ -53,8 +58,10 @@ class ObligationCard extends StatelessWidget {
                 ? const Color(0xFF10B981).withValues(alpha: 0.3)
                 : (isOverdue
                     ? const Color(0xFFEF4444).withValues(alpha: 0.5)
-                    : typeColor.withValues(alpha: isDark ? 0.35 : 0.2)),
-            width: isOverdue ? 1.5 : 1.2,
+                    : (isSnoozed
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
+                        : typeColor.withValues(alpha: isDark ? 0.35 : 0.2))),
+            width: (isOverdue || isSnoozed) ? 1.5 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
@@ -117,7 +124,7 @@ class ObligationCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
 
-                            // Overdue or Due Today badge
+                            // Overdue, Due Today, or Snoozed badge
                             if (isOverdue && !isFulfilled)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -156,6 +163,34 @@ class ObligationCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                            if (isSnoozed && !isFulfilled) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: const [
+                                    Icon(Icons.snooze, size: 9, color: Color(0xFFF59E0B)),
+                                    SizedBox(width: 2),
+                                    Text(
+                                      'SNOOZED',
+                                      style: TextStyle(
+                                        color: Color(0xFFF59E0B),
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -201,6 +236,11 @@ class ObligationCard extends StatelessWidget {
                                 icon: Icons.help_outline,
                                 label: 'Est.',
                               ),
+                            if (obligation.originalDueDate != null)
+                              _MiniChip(
+                                icon: Icons.schedule,
+                                label: 'Orig: ${obligation.originalDueDate}',
+                              ),
                           ],
                         ),
                       ],
@@ -231,6 +271,10 @@ class ObligationCard extends StatelessWidget {
                         onSelected: (val) {
                           if (val == 'settle') {
                             onSettle?.call();
+                          } else if (val == 'snooze') {
+                            onSnooze?.call();
+                          } else if (val == 'unsnooze') {
+                            onUnsnooze?.call();
                           } else if (val == 'skip') {
                             onSkip?.call();
                           } else if (val == 'delete') {
@@ -261,12 +305,34 @@ class ObligationCard extends StatelessWidget {
                             ),
                           if (!isFulfilled && !isSkipped)
                             const PopupMenuItem(
+                              value: 'snooze',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.snooze, size: 16, color: Colors.amber),
+                                  SizedBox(width: 8),
+                                  Text('Snooze occurrence...'),
+                                ],
+                              ),
+                            ),
+                          if (isSnoozed && !isFulfilled)
+                            const PopupMenuItem(
+                              value: 'unsnooze',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.restore, size: 16, color: Colors.blueGrey),
+                                  SizedBox(width: 8),
+                                  Text('Cancel snooze (Restore date)'),
+                                ],
+                              ),
+                            ),
+                          if (!isFulfilled && !isSkipped)
+                            const PopupMenuItem(
                               value: 'skip',
                               child: Row(
                                 children: [
                                   Icon(Icons.skip_next, size: 16, color: Colors.grey),
                                   SizedBox(width: 8),
-                                  Text('Skip this cycle'),
+                                  Text('Skip this occurrence'),
                                 ],
                               ),
                             ),

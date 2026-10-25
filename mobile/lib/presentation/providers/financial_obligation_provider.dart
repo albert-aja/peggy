@@ -5,14 +5,19 @@ import 'package:peggy/data/models/cash_flow_summary.dart';
 import 'package:peggy/data/models/financial_obligation.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/services/financial_obligation_service.dart';
+import 'package:peggy/domain/services/payday_proximity_service.dart';
 
 /// Provider managing state for the Financial Obligations Calendar & Cash-Flow Planner.
 class FinancialObligationProvider extends ChangeNotifier {
   final FinancialObligationService _service;
+  final PaydayProximityService _paydayService;
 
   DateTime _selectedDate = DateTime.now();
   DateTime _focusedMonth = DateTime.now();
   String _activeFilter = 'all'; // 'all', 'bill', 'subscription', 'salary', 'credit_card', 'deposit'
+  double? _minAmount;
+  double? _maxAmount;
+  String? _amountFilterLabel;
   bool _isLoading = false;
 
   List<FinancialObligation> _monthObligations = [];
@@ -23,49 +28,97 @@ class FinancialObligationProvider extends ChangeNotifier {
   final Set<String> _datesWithCreditCards = {};
   final Set<String> _datesWithDeposits = {};
 
-  FinancialObligationProvider({FinancialObligationService? service})
-      : _service = service ?? FinancialObligationService();
+  FinancialObligationProvider({
+    FinancialObligationService? service,
+    PaydayProximityService? paydayService,
+  })  : _service = service ?? FinancialObligationService(),
+        _paydayService = paydayService ?? const PaydayProximityService();
 
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
   String get activeFilter => _activeFilter;
+  double? get minAmount => _minAmount;
+  double? get maxAmount => _maxAmount;
+  String? get amountFilterLabel => _amountFilterLabel;
+  bool get hasAmountFilter => _minAmount != null || _maxAmount != null;
   bool get isLoading => _isLoading;
   CashFlowSummary? get cashFlowSummary => _cashFlowSummary;
+
+  /// Returns proximity countdown and cash runway details relative to today.
+  PaydayProximityInfo get paydayProximityInfo {
+    return _paydayService.computeProximity(
+      referenceDate: DateTime.now(),
+      obligations: _monthObligations,
+      safeToSpend: _cashFlowSummary?.safeToSpend,
+    );
+  }
+
+  /// Calculates payday proximity from an arbitrary reference date (e.g. selectedDate).
+  PaydayProximityInfo computePaydayProximity({DateTime? referenceDate}) {
+    return _paydayService.computeProximity(
+      referenceDate: referenceDate ?? DateTime.now(),
+      obligations: _monthObligations,
+      safeToSpend: _cashFlowSummary?.safeToSpend,
+    );
+  }
 
   Set<String> get datesWithInflows => _datesWithInflows;
   Set<String> get datesWithOutflows => _datesWithOutflows;
   Set<String> get datesWithCreditCards => _datesWithCreditCards;
   Set<String> get datesWithDeposits => _datesWithDeposits;
 
-  /// Returns obligations for the selected day filtered by activeFilter.
+  /// Returns obligations for the selected day filtered by activeFilter and amount range.
   List<FinancialObligation> get obligationsForSelectedDay {
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
     final dayList = _monthObligations.where((ob) => ob.dueDate == dateStr);
     return _applyFilter(dayList.toList());
   }
 
-  /// Returns all obligations for the focused month filtered by activeFilter.
+  /// Returns all obligations for the focused month filtered by activeFilter and amount range.
   List<FinancialObligation> get filteredMonthObligations =>
       _applyFilter(_monthObligations);
 
+  void setAmountFilter(double? min, double? max, {String? label}) {
+    _minAmount = min;
+    _maxAmount = max;
+    _amountFilterLabel = label;
+    notifyListeners();
+  }
+
+  void clearAmountFilter() {
+    _minAmount = null;
+    _maxAmount = null;
+    _amountFilterLabel = null;
+    notifyListeners();
+  }
+
   List<FinancialObligation> _applyFilter(List<FinancialObligation> list) {
-    if (_activeFilter == 'all') return list;
-    return list.where((ob) {
-      switch (_activeFilter) {
-        case 'bill':
-          return ob.type == ObligationType.recurringBill;
-        case 'subscription':
-          return ob.type == ObligationType.subscription;
-        case 'salary':
-          return ob.type == ObligationType.salary;
-        case 'credit_card':
-          return ob.type == ObligationType.creditCardDue;
-        case 'deposit':
-          return ob.type == ObligationType.depositMaturity;
-        default:
-          return true;
-      }
-    }).toList();
+    var result = list;
+    if (_activeFilter != 'all') {
+      result = result.where((ob) {
+        switch (_activeFilter) {
+          case 'bill':
+            return ob.type == ObligationType.recurringBill;
+          case 'subscription':
+            return ob.type == ObligationType.subscription;
+          case 'salary':
+            return ob.type == ObligationType.salary;
+          case 'credit_card':
+            return ob.type == ObligationType.creditCardDue;
+          case 'deposit':
+            return ob.type == ObligationType.depositMaturity;
+          default:
+            return true;
+        }
+      }).toList();
+    }
+    if (_minAmount != null) {
+      result = result.where((ob) => ob.amount >= _minAmount!).toList();
+    }
+    if (_maxAmount != null) {
+      result = result.where((ob) => ob.amount <= _maxAmount!).toList();
+    }
+    return result;
   }
 
   bool hasInflowOnDate(DateTime date) {
@@ -216,6 +269,18 @@ class FinancialObligationProvider extends ChangeNotifier {
   Future<void> skipObligation(String id) async {
     await _service.skipObligation(id);
     await refresh();
+  }
+
+  Future<FinancialObligation> snoozeObligation(String id, DateTime newDueDate) async {
+    final updated = await _service.snoozeObligation(id, newDueDate);
+    await refresh();
+    return updated;
+  }
+
+  Future<FinancialObligation> unsnoozeObligation(String id) async {
+    final updated = await _service.unsnoozeObligation(id);
+    await refresh();
+    return updated;
   }
 
   Future<void> deleteObligation(String id, {bool deleteSeries = false}) async {

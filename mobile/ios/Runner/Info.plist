@@ -32,8 +32,25 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>io.supabase.peggy</string>
+				<string>peggy</string>
 			</array>
 		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>bca</string>
+		<string>livin</string>
+		<string>brimo</string>
+		<string>wondr</string>
+		<string>bsimobile</string>
+		<string>jago</string>
+		<string>octomobile</string>
+		<string>permatanet</string>
+		<string>gopay</string>
+		<string>ovo</string>
+		<string>dana</string>
+		<string>shopeepay</string>
+		<string>linkaja</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>

@@ -8,6 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/transaction_audit_entry.dart';
+import 'package:peggy/domain/models/receipt_attestation.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/providers/notification_provider.dart';
@@ -58,7 +59,7 @@ void main() {
     syncStatus: SyncStatus.synced,
   );
 
-  Widget buildTestWidget(Transaction tx, {List<TransactionAuditEntry>? auditHistory}) {
+  Widget buildTestWidget(Transaction tx, {List<TransactionAuditEntry>? auditHistory, ReceiptAttestation? attestation}) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<ThemeProvider>.value(value: ThemeProvider()),
@@ -72,6 +73,23 @@ void main() {
         home: TransactionDetailScreen(
           transaction: tx,
           initialAuditHistory: auditHistory ?? const [],
+          initialAttestation: attestation ?? (tx.attachmentUrl != null
+              ? ReceiptAttestation(
+                  id: 'mock_att_1',
+                  receiptId: 'rcpt_1',
+                  userId: 'user_1',
+                  sha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+                  fileSizeBytes: 2048,
+                  fileName: tx.attachmentUrl!,
+                  mimeType: 'image/jpeg',
+                  capturedAt: DateTime.utc(2026, 10, 16),
+                  attestationTimestamp: DateTime.utc(2026, 10, 16),
+                  deviceId: 'PEG-DEV-TEST01',
+                  signature: 'sig_mock',
+                  keyId: 'peggy_attest_v1',
+                  createdAt: DateTime.utc(2026, 10, 16),
+                )
+              : null),
         ),
       ),
     );

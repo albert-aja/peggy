@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:peggy/data/models/statement_row.dart';
 import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/domain/services/smart_merchant_normalizer.dart';
 
 /// Robust parser for Indonesian and International Bank Mutasi / E-Statements.
 /// Supports CSV, TSV, and freeform text copy-pasted from m-banking apps (KlikBCA, myBCA, Livin', BRImo, etc.).
@@ -232,6 +233,7 @@ class EStatementParserService {
         id: const Uuid().v4(),
         date: date,
         description: _cleanDescription(desc),
+        rawDescription: desc.trim(),
         amount: amount,
         type: type,
         balance: balance,
@@ -344,6 +346,7 @@ class EStatementParserService {
         id: const Uuid().v4(),
         date: date,
         description: _cleanDescription(desc),
+        rawDescription: desc.trim(),
         amount: amount,
         type: type,
         balance: balance,
@@ -482,15 +485,19 @@ class EStatementParserService {
 
   String _cleanDescription(String desc) {
     var d = desc.trim();
-    // Remove repeated spaces
-    d = d.replaceAll(RegExp(r'\s+'), ' ');
-    // Remove leading/trailing dashes, slashes or commas
-    d = d.replaceAll(RegExp(r'^[-/,: ]+|[-/,: ]+$'), '');
-    return d.isNotEmpty ? d : 'Bank Transaction';
+    if (d.isEmpty) return 'Bank Transaction';
+    final cleaned = SmartMerchantNormalizer.clean(d);
+    return cleaned.isNotEmpty ? cleaned : 'Bank Transaction';
   }
 
   /// Automatically suggests a category ID based on transaction description and type
   String suggestCategory(String description, TransactionType type) {
+    // 1. Check SmartMerchantNormalizer category inference first
+    final norm = SmartMerchantNormalizer.normalize(description);
+    if (norm.categoryId != null && norm.categoryId != 'other') {
+      return norm.categoryId!;
+    }
+
     final lower = description.toLowerCase();
 
     if (type == TransactionType.income) {

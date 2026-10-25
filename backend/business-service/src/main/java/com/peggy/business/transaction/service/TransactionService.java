@@ -47,4 +47,11 @@ public interface TransactionService extends IService<Transaction> {
 	com.peggy.business.transaction.dto.TransactionBatchSyncResponse syncBatch(
 			Long userId,
 			com.peggy.business.transaction.dto.TransactionBatchSyncRequest request);
+
+	/**
+	 * Resolves an offline synchronization conflict with server-side optimistic revalidation.
+	 */
+	com.peggy.business.transaction.dto.TransactionSyncResultDTO resolveConflict(
+			Long userId,
+			com.peggy.business.transaction.dto.SyncConflictResolutionRequest request);
 }

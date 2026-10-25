@@ -5,6 +5,7 @@ import com.peggy.business.common.exception.BusinessException;
 import com.peggy.business.pocket.entity.Pocket;
 import com.peggy.business.pocket.service.PocketService;
 import com.peggy.business.transaction.converter.TransactionConverter;
+import com.peggy.business.transaction.dto.SyncConflictResolutionRequest;
 import com.peggy.business.transaction.dto.TransactionBatchSyncRequest;
 import com.peggy.business.transaction.dto.TransactionBatchSyncResponse;
 import com.peggy.business.transaction.dto.TransactionSyncOperationDTO;
@@ -292,6 +293,37 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			result.setServerVersion(serverVersion);
 			result.setMessage("Version conflict: server version " + serverVersion + " != client version " + clientVersion);
 			result.setCurrentServerData(transactionConverter.toDto(existing));
+			result.setConflictReason("VERSION_MISMATCH");
+
+			List<String> conflicts = new java.util.ArrayList<>();
+			if (op.getAmount() != null && existing.getAmount() != null && op.getAmount().compareTo(existing.getAmount()) != 0) {
+				conflicts.add("amount");
+			}
+			if (op.getPocketId() != null && !op.getPocketId().equals(existing.getPocketId())) {
+				conflicts.add("pocketId");
+			}
+			if (op.getTransactionType() != null && !op.getTransactionType().equalsIgnoreCase(existing.getType())) {
+				conflicts.add("type");
+			}
+			if (op.getCategoryId() != null && !op.getCategoryId().equals(existing.getCategoryId())) {
+				conflicts.add("category");
+			}
+			if (op.getMerchantName() != null && !op.getMerchantName().equals(existing.getMerchantName())) {
+				conflicts.add("merchantName");
+			}
+			if (op.getTransactionTime() != null && existing.getTransactionTime() != null && !op.getTransactionTime().isEqual(existing.getTransactionTime())) {
+				conflicts.add("transactionTime");
+			}
+			result.setConflictingFields(conflicts);
+
+			List<String> allowed = new java.util.ArrayList<>();
+			allowed.add("KEEP_LOCAL");
+			allowed.add("KEEP_SERVER");
+			if (!conflicts.contains("amount") && !conflicts.contains("pocketId") && !conflicts.contains("type")) {
+				allowed.add("MERGE_COMPATIBLE");
+			}
+			allowed.add("RECREATE_NEW");
+			result.setAllowedResolutions(allowed);
 			return;
 		}
 
@@ -506,6 +538,165 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			invalidateSnapshotHistory(userId, existing.getPocketId(), existing.getTransactionTime());
 		}
 		return existing;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public TransactionSyncResultDTO resolveConflict(Long userId, SyncConflictResolutionRequest request) {
+		if (request == null) {
+			throw new BusinessException("INVALID_REQUEST", "Conflict resolution request cannot be null");
+		}
+
+		TransactionSyncResultDTO result = new TransactionSyncResultDTO();
+		result.setOperationId(request.getOperationId());
+		result.setClientId(request.getClientId());
+
+		Transaction existing = null;
+		if (request.getServerTransactionId() != null) {
+			existing = getById(request.getServerTransactionId());
+		}
+		if (existing == null && request.getClientId() != null) {
+			existing = findByClientId(userId, request.getClientId());
+		}
+
+		String resType = request.getResolutionType() != null ? request.getResolutionType().toUpperCase() : "KEEP_SERVER";
+
+		if ("RECREATE_NEW".equals(resType)) {
+			TransactionSyncOperationDTO localData = request.getLocalData();
+			if (localData == null) {
+				throw new BusinessException("INVALID_PAYLOAD", "Local data payload required to recreate transaction");
+			}
+			String newClientId = (localData.getClientId() != null ? localData.getClientId() : java.util.UUID.randomUUID().toString())
+					+ "-recreated-" + System.currentTimeMillis();
+			localData.setClientId(newClientId);
+			handleSyncCreate(userId, localData, result);
+			result.setMessage("Transaction recreated successfully as new transaction");
+			return result;
+		}
+
+		if (existing == null) {
+			result.setStatus("FAILED");
+			result.setMessage("Transaction record not found on server");
+			return result;
+		}
+
+		if (!existing.getUserId().equals(userId)) {
+			result.setStatus("FAILED");
+			result.setMessage("Unauthorized: transaction does not belong to user");
+			return result;
+		}
+
+		// Re-validate optimistic lock: did server state change since preview?
+		Integer currentVersion = existing.getVersion() != null ? existing.getVersion() : 1;
+		if (request.getExpectedServerVersion() != null && !request.getExpectedServerVersion().equals(currentVersion)) {
+			result.setStatus("CONFLICT");
+			result.setServerTransactionId(existing.getId());
+			result.setServerVersion(currentVersion);
+			result.setMessage("Server state changed after preview was generated (version " + currentVersion + "). Please review updated state.");
+			result.setCurrentServerData(transactionConverter.toDto(existing));
+			result.setConflictReason("STALE_PREVIEW");
+			result.setAllowedResolutions(List.of("KEEP_LOCAL", "KEEP_SERVER", "RECREATE_NEW"));
+			return result;
+		}
+
+		switch (resType) {
+			case "KEEP_SERVER" -> {
+				result.setStatus("SYNCED");
+				result.setServerTransactionId(existing.getId());
+				result.setServerVersion(currentVersion);
+				result.setMessage("Server version retained");
+				result.setCurrentServerData(transactionConverter.toDto(existing));
+			}
+			case "KEEP_LOCAL" -> {
+				TransactionSyncOperationDTO localData = request.getLocalData();
+				if (localData == null) {
+					throw new BusinessException("INVALID_PAYLOAD", "Local data payload required for KEEP_LOCAL");
+				}
+
+				// Reverse old balance effect
+				if (existing.getPocketId() != null) {
+					BigDecimal oldDelta = calculateBalanceDelta(existing);
+					if (oldDelta.compareTo(BigDecimal.ZERO) != 0) {
+						pocketService.adjustBalance(existing.getPocketId(), oldDelta.negate());
+					}
+				}
+
+				// Apply local changes
+				if (localData.getPocketId() != null) {
+					validatePocketOwned(userId, localData.getPocketId());
+					existing.setPocketId(localData.getPocketId());
+				}
+				if (localData.getAmount() != null) {
+					existing.setAmount(localData.getAmount());
+				}
+				if (localData.getTransactionType() != null) {
+					existing.setType(localData.getTransactionType());
+				}
+				if (localData.getMerchantName() != null) {
+					existing.setMerchantName(localData.getMerchantName());
+				}
+				if (localData.getCategoryId() != null) {
+					existing.setCategoryId(localData.getCategoryId());
+				}
+				if (localData.getTransactionTime() != null) {
+					existing.setTransactionTime(localData.getTransactionTime());
+				}
+				if (localData.getMetadata() != null) {
+					existing.setMetadata(localData.getMetadata());
+				}
+
+				int nextVersion = currentVersion + 1;
+				existing.setVersion(nextVersion);
+				updateById(existing);
+
+				// Apply new balance effect
+				if (existing.getPocketId() != null) {
+					BigDecimal newDelta = calculateBalanceDelta(existing);
+					if (newDelta.compareTo(BigDecimal.ZERO) != 0) {
+						pocketService.adjustBalance(existing.getPocketId(), newDelta);
+					}
+					invalidateSnapshotHistory(userId, existing.getPocketId(), existing.getTransactionTime());
+				}
+
+				result.setStatus("SYNCED");
+				result.setServerTransactionId(existing.getId());
+				result.setServerVersion(nextVersion);
+				result.setMessage("Local version applied successfully");
+				result.setCurrentServerData(transactionConverter.toDto(existing));
+			}
+			case "MERGE_COMPATIBLE" -> {
+				TransactionSyncOperationDTO localData = request.getLocalData();
+				if (localData == null) {
+					throw new BusinessException("INVALID_PAYLOAD", "Local data payload required for MERGE_COMPATIBLE");
+				}
+
+				if (localData.getMerchantName() != null) {
+					existing.setMerchantName(localData.getMerchantName());
+				}
+				if (localData.getCategoryId() != null) {
+					existing.setCategoryId(localData.getCategoryId());
+				}
+				if (localData.getMetadata() != null) {
+					existing.setMetadata(localData.getMetadata());
+				}
+
+				int nextVersion = currentVersion + 1;
+				existing.setVersion(nextVersion);
+				updateById(existing);
+
+				result.setStatus("SYNCED");
+				result.setServerTransactionId(existing.getId());
+				result.setServerVersion(nextVersion);
+				result.setMessage("Compatible fields merged successfully");
+				result.setCurrentServerData(transactionConverter.toDto(existing));
+			}
+			default -> {
+				result.setStatus("FAILED");
+				result.setMessage("Unknown resolution type: " + resType);
+			}
+		}
+
+		return result;
 	}
 
 	private Transaction requireOwned(Long userId, Long id) {

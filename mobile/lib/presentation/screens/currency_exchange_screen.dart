@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:peggy/data/models/currency_history_models.dart';
 import 'package:peggy/data/models/exchange_rate_data.dart';
 import 'package:peggy/domain/services/currency_exchange_service.dart';
-import 'package:peggy/presentation/providers/theme_provider.dart';
+import 'package:peggy/presentation/screens/currency_detail_screen.dart';
 
 class CurrencyExchangeScreen extends StatefulWidget {
   final String? initialFrom;
@@ -34,6 +34,7 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
   ExchangeRateData? _ratesData;
   bool _isLoading = true;
   String _searchQuery = '';
+  SmartBaseCurrencyResult? _smartBaseResult;
 
   @override
   void initState() {
@@ -46,6 +47,19 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
 
     _amountController.addListener(_recalculate);
     _loadRates();
+    _detectSmartBase();
+  }
+
+  Future<void> _detectSmartBase() async {
+    final result = await _exchangeService.detectSmartBaseCurrency();
+    if (mounted) {
+      setState(() {
+        _smartBaseResult = result;
+        if (widget.initialFrom == null && widget.initialTo == null) {
+          _boardBaseCurrency = result.currency;
+        }
+      });
+    }
   }
 
   @override
@@ -102,8 +116,6 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Currency & Exchange'),
@@ -317,6 +329,28 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            // View Currency Detail Page Action Button
+            OutlinedButton.icon(
+              icon: const Icon(Icons.show_chart, size: 18),
+              label: Text('View Historical Chart & Trend Analysis ($_fromCurrency / $_toCurrency)'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CurrencyDetailScreen(
+                      currencyCode: _fromCurrency,
+                      baseCurrency: _toCurrency,
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -443,137 +477,326 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
   // ================= TAB 2: LIVE RATES BOARD =================
 
   Widget _buildLiveRatesTab() {
-    final baseInfo = _exchangeService.getCurrencyInfo(_boardBaseCurrency);
     final currencies = CurrencyExchangeService.supportedCurrencies.where((c) {
       if (_searchQuery.isEmpty) return true;
       final q = _searchQuery.toLowerCase();
       return c.code.toLowerCase().contains(q) || c.name.toLowerCase().contains(q);
     }).toList();
 
-    return Column(
-      children: [
-        // Top Filter Bar: Base Currency & Search
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: Column(
-            children: [
-              Row(
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: _exchangeService.favoritesNotifier,
+      builder: (context, favorites, _) {
+        return Column(
+          children: [
+            // Top Filter Bar: Base Currency, Smart Detection & Search
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: Column(
                 children: [
-                  const Text('Base Currency: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _boardBaseCurrency,
-                        isDense: true,
-                        items: CurrencyExchangeService.supportedCurrencies.map((c) {
-                          return DropdownMenuItem<String>(
-                            value: c.code,
-                            child: Row(
-                              children: [
-                                Text(c.flag),
-                                const SizedBox(width: 6),
-                                Text('${c.code} (${c.name})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              ],
+                  // Smart Base Currency Indicator Banner
+                  if (_smartBaseResult != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.15)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.auto_awesome, size: 14, color: Colors.amber),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Smart Base: ${_smartBaseResult!.currency} • ${_smartBaseResult!.description}',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _boardBaseCurrency = val);
-                        },
+                          ),
+                          InkWell(
+                            onTap: _detectSmartBase,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(Icons.refresh, size: 14, color: Colors.grey),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+
+                  Row(
+                    children: [
+                      const Text('Base Currency: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _boardBaseCurrency,
+                            isDense: true,
+                            items: CurrencyExchangeService.supportedCurrencies.map((c) {
+                              return DropdownMenuItem<String>(
+                                value: c.code,
+                                child: Row(
+                                  children: [
+                                    Text(c.flag),
+                                    const SizedBox(width: 6),
+                                    Text('${c.code} (${c.name})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) setState(() => _boardBaseCurrency = val);
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Search currency (e.g. USD, Yen, Euro)...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      isDense: true,
+                      filled: true,
+                      fillColor: Colors.grey.withValues(alpha: 0.08),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    onChanged: (val) => setState(() => _searchQuery = val),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              TextField(
-                decoration: InputDecoration(
-                  hintText: 'Search currency (e.g. USD, Yen, Euro)...',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  isDense: true,
-                  filled: true,
-                  fillColor: Colors.grey.withValues(alpha: 0.08),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            const Divider(height: 1),
+
+            // Pinned Watchlist Carousel (if active and not filtering heavily)
+            if (_searchQuery.isEmpty && favorites.isNotEmpty)
+              _buildPinnedWatchlistSection(favorites),
+
+            // Live Rates List
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () => _loadRates(forceRefresh: true),
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemCount: currencies.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 64),
+                  itemBuilder: (context, index) {
+                    final curr = currencies[index];
+                    final isSelf = curr.code == _boardBaseCurrency;
+                    final rate = _ratesData?.getRate(_boardBaseCurrency, curr.code) ?? 0.0;
+                    final inverse = _ratesData?.getRate(curr.code, _boardBaseCurrency) ?? 0.0;
+                    final isFav = favorites.contains(curr.code);
+
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.grey.withValues(alpha: 0.12),
+                        child: Text(curr.flag, style: const TextStyle(fontSize: 20)),
+                      ),
+                      title: Row(
+                        children: [
+                          Text(curr.code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          const SizedBox(width: 8),
+                          Text(curr.symbol, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                        ],
+                      ),
+                      subtitle: Text(curr.name, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                isSelf ? '1.0000' : _formatRate(rate),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: isSelf ? Colors.grey : Theme.of(context).primaryColor,
+                                ),
+                              ),
+                              if (!isSelf)
+                                Text(
+                                  '1 ${curr.code} = ${_formatRate(inverse)} $_boardBaseCurrency',
+                                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: Icon(
+                              isFav ? Icons.star : Icons.star_border,
+                              color: isFav ? Colors.amber : Colors.grey.shade400,
+                              size: 20,
+                            ),
+                            tooltip: isFav ? 'Unpin' : 'Pin to Watchlist',
+                            onPressed: () => _exchangeService.toggleFavorite(curr.code),
+                          ),
+                        ],
+                      ),
+                      onTap: () async {
+                        final result = await Navigator.push<Map<String, String>>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CurrencyDetailScreen(
+                              currencyCode: curr.code,
+                              baseCurrency: _boardBaseCurrency,
+                            ),
+                          ),
+                        );
+                        if (result != null && mounted) {
+                          setState(() {
+                            _fromCurrency = result['from'] ?? _fromCurrency;
+                            _toCurrency = result['to'] ?? _toCurrency;
+                            _tabController.index = 0;
+                          });
+                          _recalculate();
+                        }
+                      },
+                    );
+                  },
                 ),
-                onChanged: (val) => setState(() => _searchQuery = val),
               ),
-            ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPinnedWatchlistSection(List<String> favorites) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.grey.withValues(alpha: 0.04),
+        border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.15))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.star, size: 16, color: Colors.amber),
+                    SizedBox(width: 6),
+                    Text(
+                      'Pinned Watchlist',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${favorites.length} pinned',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
-
-        // Live Rates List
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _loadRates(forceRefresh: true),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 78,
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: currencies.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 64),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: favorites.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
-                final curr = currencies[index];
-                final isSelf = curr.code == _boardBaseCurrency;
-                final rate = _ratesData?.getRate(_boardBaseCurrency, curr.code) ?? 0.0;
-                final inverse = _ratesData?.getRate(curr.code, _boardBaseCurrency) ?? 0.0;
+                final code = favorites[index];
+                final info = _exchangeService.getCurrencyInfo(code);
+                final rate = _ratesData?.getRate(_boardBaseCurrency, code) ??
+                    _exchangeService.getExchangeRate(_boardBaseCurrency, code);
 
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.grey.withValues(alpha: 0.12),
-                    child: Text(curr.flag, style: const TextStyle(fontSize: 20)),
-                  ),
-                  title: Row(
-                    children: [
-                      Text(curr.code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(width: 8),
-                      Text(curr.symbol, style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                    ],
-                  ),
-                  subtitle: Text(curr.name, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        isSelf ? '1.0000' : _formatRate(rate),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: isSelf ? Colors.grey : Theme.of(context).primaryColor,
+                return InkWell(
+                  onTap: () async {
+                    final result = await Navigator.push<Map<String, String>>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CurrencyDetailScreen(
+                          currencyCode: code,
+                          baseCurrency: _boardBaseCurrency,
                         ),
                       ),
-                      if (!isSelf)
+                    );
+                    if (result != null && mounted) {
+                      setState(() {
+                        _fromCurrency = result['from'] ?? _fromCurrency;
+                        _toCurrency = result['to'] ?? _toCurrency;
+                        _tabController.index = 0;
+                      });
+                      _recalculate();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 140,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Text(info.flag, style: const TextStyle(fontSize: 14)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  code,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                            InkWell(
+                              onTap: () => _exchangeService.toggleFavorite(code),
+                              child: const Icon(Icons.star, size: 14, color: Colors.amber),
+                            ),
+                          ],
+                        ),
                         Text(
-                          '1 ${curr.code} = ${_formatRate(inverse)} ${_boardBaseCurrency}',
+                          _formatRate(rate),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).primaryColor,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'vs $_boardBaseCurrency',
                           style: const TextStyle(fontSize: 10, color: Colors.grey),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
-                  onTap: () {
-                    // Open in Calculator tab with this currency selected
-                    setState(() {
-                      _fromCurrency = _boardBaseCurrency;
-                      _toCurrency = curr.code;
-                      _tabController.index = 0;
-                    });
-                    _recalculate();
-                  },
                 );
               },
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

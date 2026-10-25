@@ -127,5 +127,76 @@ void main() {
       expect(notif.notificationType, 'REMINDER');
       expect(notif.content, contains('Internet Fiber Bill'));
     });
+
+    test('snoozeRule postpones execution and prevents premature triggering', () async {
+      final scheduler = SchedulerService();
+
+      // Rule originally due 2 days ago
+      final pastDate = DateTime.now().subtract(const Duration(days: 2));
+      final rule = RecurringTransaction(
+        id: 'rule-snooze-test',
+        title: 'Electricity Token',
+        amount: 250000,
+        type: 'expense',
+        category: 'utilities',
+        frequency: RecurringFrequency.monthly,
+        startDate: pastDate,
+        nextExecutionDate: pastDate,
+      );
+
+      scheduler.addRuleForTesting(rule);
+      expect(scheduler.getDueRulesCount(), 1);
+
+      // Snooze by 3 days into future
+      final futureSnooze = DateTime.now().add(const Duration(days: 3));
+      final snoozed = await scheduler.snoozeRule('rule-snooze-test', futureSnooze);
+
+      expect(snoozed.isSnoozed, isTrue);
+      expect(snoozed.snoozedUntil, futureSnooze);
+      expect(snoozed.effectiveNextExecutionDate, futureSnooze);
+      expect(snoozed.nextExecutionDate, pastDate); // Cadence base preserved
+
+      // Now rule should NOT be due!
+      expect(scheduler.getDueRulesCount(), 0);
+
+      // Executing should create 0 transactions
+      final executed = await scheduler.executeScheduledTransactions(bypassAuth: true);
+      expect(executed, 0);
+
+      // Unsnooze restores due state
+      final unsnoozed = await scheduler.unsnoozeRule('rule-snooze-test');
+      expect(unsnoozed.isSnoozed, isFalse);
+      expect(scheduler.getDueRulesCount(), 1);
+    });
+
+    test('skipRuleOccurrence advances cycle without creating transaction', () async {
+      final scheduler = SchedulerService();
+      final txService = TransactionService();
+
+      final baseDate = DateTime(2026, 10, 15);
+      final rule = RecurringTransaction(
+        id: 'rule-skip-test',
+        title: 'Water Utility PDAM',
+        amount: 120000,
+        type: 'expense',
+        category: 'utilities',
+        frequency: RecurringFrequency.monthly,
+        startDate: baseDate,
+        nextExecutionDate: baseDate,
+      );
+
+      scheduler.addRuleForTesting(rule);
+
+      final initialTxCount = txService.getAllTransactions().length;
+
+      // Skip the current occurrence
+      final updated = await scheduler.skipRuleOccurrence('rule-skip-test');
+
+      expect(updated.isActive, isTrue); // Overarching rule remains active
+      expect(updated.lastSkippedDate, isNotNull);
+      expect(updated.nextExecutionDate.isAfter(DateTime.now()), isTrue);
+      // Ensure zero transactions were written to ledger
+      expect(txService.getAllTransactions().length, initialTxCount);
+    });
   });
 }

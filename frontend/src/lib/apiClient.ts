@@ -5,6 +5,8 @@
 // const token = session?.data?.session?.access_token
 // const data = await apiFetch('/api/protected/me', { token })
 
+import { getClientTimezone } from './dateUtils'
+
 export interface ApiError extends Error {
   status?: number
 }
@@ -18,6 +20,9 @@ export interface ApiFetchOptions {
 export async function apiFetch(path: string, { method = 'GET', body, token }: ApiFetchOptions = {}): Promise<unknown> {
   const base = import.meta.env.VITE_PROXY_TARGET || ''
   const headers = new Headers()
+
+  // Attach client browser timezone for timezone-aware server operations
+  headers.set('X-Timezone', getClientTimezone())
 
   // Use the provided token, or fall back to the stored admin token
   const authToken = token ?? localStorage.getItem('admin_token')

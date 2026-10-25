@@ -9,6 +9,7 @@ abstract class IGoalRepository {
   Future<void> saveAllGoals(List<Goal> goals, String userId);
   Future<void> deleteGoal(String id, String userId);
   Future<void> updateGoalAllocation(String id, double newAllocated, String userId);
+  Future<List<Goal>> getOrphanGoals(List<String> validPocketIds, String userId) async => [];
 }
 
 class LocalGoalRepository implements IGoalRepository {
@@ -95,5 +96,27 @@ class LocalGoalRepository implements IGoalRepository {
       where: 'id = ? AND user_id = ?',
       whereArgs: [id, userId],
     );
+  }
+
+  @override
+  Future<List<Goal>> getOrphanGoals(List<String> validPocketIds, String userId) async {
+    final db = await _db;
+    if (validPocketIds.isEmpty) {
+      final List<Map<String, dynamic>> maps = await db.query(
+        'local_goals',
+        where: "user_id = ? AND is_deleted = 0 AND pocket_id IS NOT NULL AND pocket_id != ''",
+        whereArgs: [userId],
+        orderBy: 'created_at DESC',
+      );
+      return maps.map((m) => Goal.fromMap(m)).toList();
+    }
+    final placeholders = List.filled(validPocketIds.length, '?').join(',');
+    final List<Map<String, dynamic>> maps = await db.query(
+      'local_goals',
+      where: "user_id = ? AND is_deleted = 0 AND pocket_id IS NOT NULL AND pocket_id != '' AND pocket_id NOT IN ($placeholders)",
+      whereArgs: [userId, ...validPocketIds],
+      orderBy: 'created_at DESC',
+    );
+    return maps.map((m) => Goal.fromMap(m)).toList();
   }
 }
