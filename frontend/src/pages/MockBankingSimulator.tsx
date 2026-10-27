@@ -34,6 +34,7 @@ import {
   CardContent,
   CardDescription,
 } from "../components/Card";
+import { CopyButton, CopyableId } from "../components/CopyButton";
 import { useToast } from "../components/Toast";
 import { apiFetch } from "../lib/apiClient";
 import { cn } from "../lib/utils";
@@ -596,8 +597,9 @@ export function MockBankingSimulator() {
                     <div className="text-[11px] font-semibold text-slate-700">
                       {generatedQris.merchantName}
                     </div>
-                    <div className="text-[10px] text-slate-500 mb-2">
-                      NMID: {generatedQris.nmid}
+                    <div className="text-[10px] text-slate-500 mb-2 flex items-center justify-center gap-1">
+                      <span>NMID: {generatedQris.nmid}</span>
+                      <CopyButton value={generatedQris.nmid} label="NMID" />
                     </div>
 
                     <div className="relative p-2 bg-white rounded-lg border border-slate-200">
@@ -1023,7 +1025,7 @@ export function MockBankingSimulator() {
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b">
                 <span className="text-muted-foreground">Event ID:</span>
-                <span className="font-mono font-semibold">{selectedEvent.id}</span>
+                <CopyableId value={selectedEvent.id} label="event ID" className="font-semibold text-foreground" />
               </div>
               <div className="flex justify-between py-1 border-b">
                 <span className="text-muted-foreground">Bank & Type:</span>

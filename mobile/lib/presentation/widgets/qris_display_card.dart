@@ -7,6 +7,7 @@ import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/bill_split.dart';
 import 'package:peggy/domain/services/bank_launcher_service.dart';
 import 'package:peggy/domain/services/dynamic_qris_generator_service.dart';
+import 'package:peggy/presentation/widgets/ewallet_pay_sheet.dart';
 
 /// Highly authentic Indonesian ASPI QRIS 2.0 Display Card
 /// Conforms to Bank Indonesia EMVCo aesthetic and technical standards.
@@ -21,6 +22,7 @@ class QrisDisplayCard extends StatelessWidget {
   final SettlementDebt? settlementDebt;
   final VoidCallback? onToggleSettled;
   final String? whatsAppShareText;
+  final String? recipientPhone;
 
   const QrisDisplayCard({
     super.key,
@@ -34,6 +36,7 @@ class QrisDisplayCard extends StatelessWidget {
     this.settlementDebt,
     this.onToggleSettled,
     this.whatsAppShareText,
+    this.recipientPhone,
   });
 
   String get _formattedAmount {
@@ -654,6 +657,29 @@ class QrisDisplayCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
+
+                if (settlementDebt != null && !isSettled && currency == 'IDR') ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('ewallet_direct_pay_button'),
+                      icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+                      label: const Text('Pay via GoPay / OVO / DANA / ShopeePay'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => EWalletPaySheet.show(
+                        context,
+                        amount: amount,
+                        payeeName: settlementDebt!.toName,
+                        initialRecipient: recipientPhone,
+                        note: billNumber,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
 
                 Row(
                   children: [

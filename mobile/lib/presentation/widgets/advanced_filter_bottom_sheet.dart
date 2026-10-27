@@ -15,18 +15,21 @@ class AdvancedFilterBottomSheet extends StatefulWidget {
   final TransactionSearchFilter initialFilter;
   final Function(TransactionSearchFilter) onApply;
   final Function(TransactionSearchFilter)? onSaveSearch;
+  final ValueChanged<TransactionSearchFilter>? onReset;
 
   const AdvancedFilterBottomSheet({
     super.key,
     required this.initialFilter,
     required this.onApply,
     this.onSaveSearch,
+    this.onReset,
   });
 
   static Future<TransactionSearchFilter?> show(
     BuildContext context, {
     required TransactionSearchFilter initialFilter,
     Function(TransactionSearchFilter)? onSaveSearch,
+    ValueChanged<TransactionSearchFilter>? onReset,
   }) {
     return showModalBottomSheet<TransactionSearchFilter>(
       context: context,
@@ -36,12 +39,14 @@ class AdvancedFilterBottomSheet extends StatefulWidget {
         initialFilter: initialFilter,
         onApply: (filter) => Navigator.of(ctx).pop(filter),
         onSaveSearch: onSaveSearch,
+        onReset: onReset,
       ),
     );
   }
 
   @override
-  State<AdvancedFilterBottomSheet> createState() => _AdvancedFilterBottomSheetState();
+  State<AdvancedFilterBottomSheet> createState() =>
+      _AdvancedFilterBottomSheetState();
 }
 
 class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
@@ -98,8 +103,12 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
   TransactionSearchFilter _buildCurrentFilter() {
     final merchant = _merchantController.text.trim();
     final notes = _notesController.text.trim();
-    final minAmount = double.tryParse(_minAmountController.text.trim().replaceAll(',', ''));
-    final maxAmount = double.tryParse(_maxAmountController.text.trim().replaceAll(',', ''));
+    final minAmount = double.tryParse(
+      _minAmountController.text.trim().replaceAll(',', ''),
+    );
+    final maxAmount = double.tryParse(
+      _maxAmountController.text.trim().replaceAll(',', ''),
+    );
 
     return widget.initialFilter.copyWith(
       merchant: merchant.isNotEmpty ? merchant : null,
@@ -127,6 +136,12 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
   }
 
   void _resetAll() {
+    final previousFilter = _buildCurrentFilter();
+    if (previousFilter.isActive ||
+        previousFilter.sortBy != SearchSortOption.dateDesc) {
+      widget.onReset?.call(previousFilter);
+    }
+
     setState(() {
       _merchantController.clear();
       _notesController.clear();
@@ -222,11 +237,21 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
     final presets = CurrencyAmountHelper.getPresetRanges(currency);
     final sliderConfig = CurrencyAmountHelper.getSliderConfig(currency);
 
-    final currentMin = double.tryParse(_minAmountController.text.trim().replaceAll(',', ''));
-    final currentMax = double.tryParse(_maxAmountController.text.trim().replaceAll(',', ''));
+    final currentMin = double.tryParse(
+      _minAmountController.text.trim().replaceAll(',', ''),
+    );
+    final currentMax = double.tryParse(
+      _maxAmountController.text.trim().replaceAll(',', ''),
+    );
 
-    final sMin = (currentMin ?? sliderConfig.min).clamp(sliderConfig.min, sliderConfig.max);
-    final sMax = (currentMax ?? sliderConfig.max).clamp(sliderConfig.min, sliderConfig.max);
+    final sMin = (currentMin ?? sliderConfig.min).clamp(
+      sliderConfig.min,
+      sliderConfig.max,
+    );
+    final sMax = (currentMax ?? sliderConfig.max).clamp(
+      sliderConfig.min,
+      sliderConfig.max,
+    );
     final activeSliderRange = RangeValues(
       sMin <= sMax ? sMin : sliderConfig.min,
       sMax >= sMin ? sMax : sliderConfig.max,
@@ -277,7 +302,11 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                         color: theme.primaryColor.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.tune, color: theme.primaryColor, size: 20),
+                      child: Icon(
+                        Icons.tune,
+                        color: theme.primaryColor,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -322,12 +351,18 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       suffixIcon: _merchantController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () => setState(() => _merchantController.clear()),
+                              onPressed: () =>
+                                  setState(() => _merchantController.clear()),
                             )
                           : null,
                       filled: true,
-                      fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      fillColor: isDark
+                          ? Colors.grey.shade900
+                          : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -338,7 +373,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                   const SizedBox(height: 20),
 
                   // 2. Notes / Memo search
-                  _buildSectionHeader('Notes & Description', Icons.description_outlined),
+                  _buildSectionHeader(
+                    'Notes & Description',
+                    Icons.description_outlined,
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     key: const ValueKey('filter_notes_input'),
@@ -349,12 +387,18 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       suffixIcon: _notesController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () => setState(() => _notesController.clear()),
+                              onPressed: () =>
+                                  setState(() => _notesController.clear()),
                             )
                           : null,
                       filled: true,
-                      fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      fillColor: isDark
+                          ? Colors.grey.shade900
+                          : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -365,7 +409,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                   const SizedBox(height: 20),
 
                   // 3. Amount Range
-                  _buildSectionHeader('Amount Range ($symbol • $currency)', Icons.attach_money),
+                  _buildSectionHeader(
+                    'Amount Range ($symbol • $currency)',
+                    Icons.attach_money,
+                  ),
                   const SizedBox(height: 8),
                   RangeSlider(
                     key: const ValueKey('advanced_filter_amount_slider'),
@@ -374,14 +421,23 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     max: sliderConfig.max,
                     divisions: sliderConfig.divisions,
                     labels: RangeLabels(
-                      CurrencyAmountHelper.formatAmount(activeSliderRange.start, currency, compact: true),
-                      CurrencyAmountHelper.formatAmount(activeSliderRange.end, currency, compact: true),
+                      CurrencyAmountHelper.formatAmount(
+                        activeSliderRange.start,
+                        currency,
+                        compact: true,
+                      ),
+                      CurrencyAmountHelper.formatAmount(
+                        activeSliderRange.end,
+                        currency,
+                        compact: true,
+                      ),
                     ),
                     activeColor: theme.primaryColor,
                     inactiveColor: theme.primaryColor.withOpacity(0.15),
                     onChanged: (vals) {
                       setState(() {
-                        _minAmountController.text = vals.start > sliderConfig.min
+                        _minAmountController.text =
+                            vals.start > sliderConfig.min
                             ? vals.start.toStringAsFixed(0)
                             : '';
                         _maxAmountController.text = vals.end < sliderConfig.max
@@ -403,8 +459,13 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                             hintText: '0',
                             prefixText: '$symbol ',
                             filled: true,
-                            fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            fillColor: isDark
+                                ? Colors.grey.shade900
+                                : Colors.grey.shade100,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide.none,
@@ -414,7 +475,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text('–', style: TextStyle(fontSize: 20, color: Colors.grey)),
+                        child: Text(
+                          '–',
+                          style: TextStyle(fontSize: 20, color: Colors.grey),
+                        ),
                       ),
                       Expanded(
                         child: TextField(
@@ -426,8 +490,13 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                             hintText: 'No limit',
                             prefixText: '$symbol ',
                             filled: true,
-                            fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            fillColor: isDark
+                                ? Colors.grey.shade900
+                                : Colors.grey.shade100,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide.none,
@@ -443,8 +512,16 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _buildPresetChip('Any', () => _setAmountPreset(null, null)),
-                        ...presets.map((p) => _buildPresetChip(p.label, () => _setAmountPreset(p.min, p.max))),
+                        _buildPresetChip(
+                          'Any',
+                          () => _setAmountPreset(null, null),
+                        ),
+                        ...presets.map(
+                          (p) => _buildPresetChip(
+                            p.label,
+                            () => _setAmountPreset(p.min, p.max),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -452,16 +529,24 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                   const SizedBox(height: 20),
 
                   // 4. Date Range
-                  _buildSectionHeader('Date Range', Icons.calendar_today_outlined),
+                  _buildSectionHeader(
+                    'Date Range',
+                    Icons.calendar_today_outlined,
+                  ),
                   const SizedBox(height: 8),
                   InkWell(
                     key: const ValueKey('filter_date_range_button'),
                     onTap: _pickDateRange,
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                        color: isDark
+                            ? Colors.grey.shade900
+                            : Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: (_startDate != null || _endDate != null)
@@ -484,10 +569,11 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                               (_startDate != null && _endDate != null)
                                   ? '${DateFormat('MMM dd, yyyy').format(_startDate!)} – ${DateFormat('MMM dd, yyyy').format(_endDate!)}'
                                   : (_startDate != null
-                                      ? 'From ${DateFormat('MMM dd, yyyy').format(_startDate!)}'
-                                      : 'All time date range'),
+                                        ? 'From ${DateFormat('MMM dd, yyyy').format(_startDate!)}'
+                                        : 'All time date range'),
                               style: TextStyle(
-                                fontWeight: (_startDate != null || _endDate != null)
+                                fontWeight:
+                                    (_startDate != null || _endDate != null)
                                     ? FontWeight.w600
                                     : FontWeight.normal,
                                 color: (_startDate != null || _endDate != null)
@@ -507,7 +593,11 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                               }),
                             )
                           else
-                            const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: Colors.grey,
+                            ),
                         ],
                       ),
                     ),
@@ -518,11 +608,26 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _buildPresetChip('All Time', () => _setDatePreset('all')),
-                        _buildPresetChip('Today', () => _setDatePreset('today')),
-                        _buildPresetChip('This Week', () => _setDatePreset('week')),
-                        _buildPresetChip('This Month', () => _setDatePreset('month')),
-                        _buildPresetChip('Last Month', () => _setDatePreset('last_month')),
+                        _buildPresetChip(
+                          'All Time',
+                          () => _setDatePreset('all'),
+                        ),
+                        _buildPresetChip(
+                          'Today',
+                          () => _setDatePreset('today'),
+                        ),
+                        _buildPresetChip(
+                          'This Week',
+                          () => _setDatePreset('week'),
+                        ),
+                        _buildPresetChip(
+                          'This Month',
+                          () => _setDatePreset('month'),
+                        ),
+                        _buildPresetChip(
+                          'Last Month',
+                          () => _setDatePreset('last_month'),
+                        ),
                       ],
                     ),
                   ),
@@ -548,7 +653,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                           icon: Icons.arrow_downward,
                           activeColor: Colors.green,
                           isSelected: _type == TransactionType.income,
-                          onTap: () => setState(() => _type = TransactionType.income),
+                          onTap: () =>
+                              setState(() => _type = TransactionType.income),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -558,7 +664,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                           icon: Icons.arrow_upward,
                           activeColor: Colors.red,
                           isSelected: _type == TransactionType.expense,
-                          onTap: () => setState(() => _type = TransactionType.expense),
+                          onTap: () =>
+                              setState(() => _type = TransactionType.expense),
                         ),
                       ),
                     ],
@@ -567,7 +674,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                   const SizedBox(height: 20),
 
                   // 6. Status (Reconciliation & Support)
-                  _buildSectionHeader('Status (Reconciliation & Audit)', Icons.verified_outlined),
+                  _buildSectionHeader(
+                    'Status (Reconciliation & Audit)',
+                    Icons.verified_outlined,
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -606,7 +716,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
 
                   // 7. Pocket Filter
                   if (_pockets.isNotEmpty) ...[
-                    _buildSectionHeader('Pocket / Account', Icons.wallet_outlined),
+                    _buildSectionHeader(
+                      'Pocket / Account',
+                      Icons.wallet_outlined,
+                    ),
                     const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -615,7 +728,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                           FilterChip(
                             label: const Text('All Pockets'),
                             selected: _selectedPocketId == null,
-                            onSelected: (_) => setState(() => _selectedPocketId = null),
+                            onSelected: (_) =>
+                                setState(() => _selectedPocketId = null),
                           ),
                           const SizedBox(width: 8),
                           ..._pockets.map((p) {
@@ -627,9 +741,13 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                                 avatar: Icon(
                                   p.type == PocketType.cash
                                       ? Icons.payments
-                                      : (p.type == PocketType.bank ? Icons.account_balance : Icons.smartphone),
+                                      : (p.type == PocketType.bank
+                                            ? Icons.account_balance
+                                            : Icons.smartphone),
                                   size: 16,
-                                  color: isSelected ? Colors.white : Colors.grey.shade700,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.grey.shade700,
                                 ),
                                 label: Text(p.name),
                                 selected: isSelected,
@@ -655,13 +773,20 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       FilterChip(
                         label: const Text('All Categories'),
                         selected: _selectedCategories.isEmpty,
-                        onSelected: (_) => setState(() => _selectedCategories.clear()),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategories.clear()),
                       ),
                       ..._allCategories.map((cat) {
                         final isSelected = _selectedCategories.contains(cat.id);
                         return FilterChip(
-                          avatar: Icon(cat.icon, size: 16, color: isSelected ? Colors.white : cat.color),
-                          label: Text(l10n != null ? cat.getName(l10n) : cat.id),
+                          avatar: Icon(
+                            cat.icon,
+                            size: 16,
+                            color: isSelected ? Colors.white : cat.color,
+                          ),
+                          label: Text(
+                            l10n != null ? cat.getName(l10n) : cat.id,
+                          ),
                           selected: isSelected,
                           onSelected: (val) {
                             setState(() {
@@ -686,8 +811,13 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     value: _sortBy,
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      fillColor: isDark
+                          ? Colors.grey.shade900
+                          : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -715,7 +845,9 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             decoration: BoxDecoration(
               color: theme.cardColor,
-              border: Border(top: BorderSide(color: Colors.grey.withOpacity(0.2))),
+              border: Border(
+                top: BorderSide(color: Colors.grey.withOpacity(0.2)),
+              ),
             ),
             child: Row(
               children: [
@@ -731,7 +863,9 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       label: const Text('Save Search'),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -748,9 +882,17 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       backgroundColor: theme.primaryColor,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Apply Filters', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: const Text(
+                      'Apply Filters',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -806,7 +948,9 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.12) : Colors.grey.withOpacity(0.08),
+          color: isSelected
+              ? color.withOpacity(0.12)
+              : Colors.grey.withOpacity(0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? color : Colors.transparent,

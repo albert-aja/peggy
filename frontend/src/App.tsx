@@ -38,6 +38,7 @@ import { ScheduledJobsConsole } from "./pages/ScheduledJobsConsole";
 import { MockBankingSimulator } from "./pages/MockBankingSimulator";
 import { SlaProbeMonitor } from "./pages/SlaProbeMonitor";
 import { DataQualityCenter } from "./pages/DataQualityCenter";
+import { BehavioralFraudReviewCenter } from "./pages/BehavioralFraudReviewCenter";
 import { RbacMatrix } from "./pages/RbacMatrix";
 import { FeatureFlagsHub } from "./pages/FeatureFlagsHub";
 import { Login } from "./pages/Login";
@@ -188,6 +189,10 @@ function App() {
       case "#/data-quality":
       case "#/system-tools/data-quality":
         return <DataQualityCenter />;
+      case "#/fraud-review":
+      case "#/system-tools/fraud-review":
+      case "#/security/fraud-review":
+        return <BehavioralFraudReviewCenter />;
       case "#/rbac-matrix":
       case "#/security/rbac-matrix":
         return <RbacMatrix />;

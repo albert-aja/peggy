@@ -6,6 +6,8 @@ import 'package:peggy/core/services/offline_sync_service.dart';
 import 'package:peggy/data/datasources/local/local_transaction_repository.dart';
 import 'package:peggy/domain/repositories/transaction_repository.dart';
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
+import 'package:peggy/data/models/pocket.dart';
+import 'package:peggy/data/models/tag_summary.dart';
 import 'package:peggy/data/models/sync_outbox_item.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/transaction_category_split.dart';
@@ -193,10 +195,31 @@ class TransactionService {
     return sorted.take(limit).toList();
   }
 
+  /// Aggregated spending per `#tag`, optionally limited to [start]..[end] (inclusive days).
+  List<TagSummary> getTagSummaries({DateTime? start, DateTime? end}) {
+    final startDay = start == null ? null : DateTime(start.year, start.month, start.day);
+    final endDay = end == null ? null : DateTime(end.year, end.month, end.day, 23, 59, 59, 999);
+    return TagSummary.aggregate(_cachedTransactions.where((t) {
+      if (startDay != null && t.date.isBefore(startDay)) return false;
+      if (endDay != null && t.date.isAfter(endDay)) return false;
+      return true;
+    }));
+  }
+
+  /// Every distinct tag used on active transactions, most used first.
+  List<String> getAllTags() {
+    final summaries = getTagSummaries()..sort((a, b) {
+      final byCount = b.count.compareTo(a.count);
+      return byCount != 0 ? byCount : a.tag.compareTo(b.tag);
+    });
+    return summaries.map((s) => s.tag).toList();
+  }
+
   /// Advanced search across transactions with combined filters & custom sorting.
   List<Transaction> searchTransactions(
     TransactionSearchFilter filter, {
     Map<int, String>? pocketNames,
+    Map<int, PocketType>? pocketTypes,
   }) {
     // If status is explicitly specified (e.g. 'voided', 'pending', 'all'), inspect all cached.
     // Otherwise by default look across active (non-voided, non-deleted) transactions.
@@ -205,7 +228,9 @@ class TransactionService {
         ? _cachedTransactions.toList()
         : _cachedTransactions.where((t) => !t.isDeleted && !t.isVoided).toList();
 
-    final results = source.where((t) => filter.matches(t, pocketNames: pocketNames)).toList();
+    final results = source
+        .where((t) => filter.matches(t, pocketNames: pocketNames, pocketTypes: pocketTypes))
+        .toList();
 
     switch (filter.sortBy) {
       case SearchSortOption.dateDesc:

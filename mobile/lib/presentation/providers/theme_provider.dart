@@ -25,12 +25,18 @@ class ThemeProvider extends ChangeNotifier {
 
   String get currencySymbol {
     switch (_currency) {
-      case 'USD': return r'$';
-      case 'EUR': return '€';
-      case 'SGD': return 'S\$';
-      case 'MYR': return 'RM';
-      case 'JPY': return '¥';
-      default: return 'Rp';
+      case 'USD':
+        return r'$';
+      case 'EUR':
+        return '€';
+      case 'SGD':
+        return 'S\$';
+      case 'MYR':
+        return 'RM';
+      case 'JPY':
+        return '¥';
+      default:
+        return 'Rp';
     }
   }
 
@@ -82,6 +88,8 @@ class ThemeProvider extends ChangeNotifier {
       useMaterial3: true,
       textTheme: GoogleFonts.interTextTheme(),
       brightness: Brightness.light,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
       colorScheme: const ColorScheme.light(
         primary: Color(0xFF0E323B),
         secondary: Color(0xFFE6C07B),
@@ -91,6 +99,30 @@ class ThemeProvider extends ChangeNotifier {
         backgroundColor: Color(0xFF0E323B),
         foregroundColor: Colors.white,
       ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
     );
   }
 
@@ -99,6 +131,8 @@ class ThemeProvider extends ChangeNotifier {
       useMaterial3: true,
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       brightness: Brightness.dark,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
       colorScheme: const ColorScheme.dark(
         primary: Color(0xFF0E323B),
         secondary: Color(0xFFE6C07B),
@@ -107,6 +141,30 @@ class ThemeProvider extends ChangeNotifier {
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFF0E323B),
         foregroundColor: Colors.white,
+      ),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
       ),
     );
   }

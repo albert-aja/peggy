@@ -21,7 +21,8 @@ class ActivityCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final statusColor = _statusColor(activity.status);
-    final isCancelledOrSkipped = activity.status == ActivityStatus.cancelled ||
+    final isCancelledOrSkipped =
+        activity.status == ActivityStatus.cancelled ||
         activity.status == ActivityStatus.skipped;
 
     return GestureDetector(
@@ -83,6 +84,20 @@ class ActivityCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (activity.note?.trim().isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          activity.note!.trim(),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.textTheme.bodySmall?.color?.withValues(
+                              alpha: 0.75,
+                            ),
+                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
@@ -99,10 +114,7 @@ class ActivityCard extends StatelessWidget {
                             label: 'Budget: Rp ${_fmt(activity.budget!)}',
                           ),
                         if (activity.isRecurring)
-                          _Chip(
-                            icon: Icons.repeat,
-                            label: 'Recurring',
-                          ),
+                          _Chip(icon: Icons.repeat, label: 'Recurring'),
                       ],
                     ),
                   ],
@@ -117,20 +129,20 @@ class ActivityCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _StatusBadge(status: activity.status),
-                  if (activity.status == ActivityStatus.upcoming && onSkip != null)
-                    GestureDetector(
-                      onTap: onSkip,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Skip',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey[500],
-                            decoration: TextDecoration.underline,
-                          ),
+                  if (activity.status == ActivityStatus.upcoming &&
+                      onSkip != null)
+                    TextButton(
+                      onPressed: onSkip,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: Colors.grey[600],
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          decoration: TextDecoration.underline,
                         ),
                       ),
+                      child: const Text('Skip'),
                     ),
                 ],
               ),
@@ -194,9 +206,13 @@ class _Chip extends StatelessWidget {
       children: [
         Icon(icon, size: 11, color: Colors.grey[500]),
         const SizedBox(width: 2),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );
@@ -211,11 +227,12 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
       ActivityStatus.upcoming => ('Upcoming', AppColors.darkBg),
-      ActivityStatus.awaitingReview =>
-        ('Pending review', const Color(0xFFE6A817)),
+      ActivityStatus.awaitingReview => (
+        'Pending review',
+        const Color(0xFFE6A817),
+      ),
       ActivityStatus.reviewedRecorded => ('Recorded', const Color(0xFF22C55E)),
-      ActivityStatus.reviewedNoSpend =>
-        ('No spend', const Color(0xFF6B7280)),
+      ActivityStatus.reviewedNoSpend => ('No spend', const Color(0xFF6B7280)),
       ActivityStatus.skipped => ('Skipped', Colors.grey),
       ActivityStatus.cancelled => ('Cancelled', Colors.red.shade300),
     };

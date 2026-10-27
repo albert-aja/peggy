@@ -8,6 +8,7 @@ import {
   CardDescription,
 } from "../components/Card";
 import { Column } from "../components/DataTable";
+import { CopyButton } from "../components/CopyButton";
 import { VirtualDataTable } from "../components/VirtualDataTable";
 import { SearchBar } from "../components/SearchBar";
 import { Input } from "../components/Input";
@@ -271,7 +272,12 @@ export function HistoricalBalanceMonitor() {
       key: "id",
       label: "Job ID",
       sortable: true,
-      render: (_val, job) => <span className="font-mono text-xs font-semibold">#{job.id.toLocaleString()}</span>,
+      render: (_val, job) => (
+        <span className="inline-flex items-center gap-1">
+          <span className="font-mono text-xs font-semibold">#{job.id.toLocaleString()}</span>
+          <CopyButton value={String(job.id)} label="job ID" />
+        </span>
+      ),
     },
     {
       key: "jobType",

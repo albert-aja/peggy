@@ -12,6 +12,7 @@ import {
   CardDescription,
 } from "../../components/Card";
 import { DataTable, Column } from "../../components/DataTable";
+import { CopyButton, CopyableId } from "../../components/CopyButton";
 import { SearchBar } from "../../components/SearchBar";
 import { Modal } from "../../components/Modal";
 import {
@@ -162,6 +163,7 @@ export function MasterDataRequests() {
           <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-secondary text-secondary-foreground border border-border">
             {r.ticketCode}
           </span>
+          <CopyButton value={r.ticketCode} label="ticket code" />
         </div>
       ),
     },
@@ -211,9 +213,7 @@ export function MasterDataRequests() {
       key: "requesterId",
       label: "Requester",
       render: (_val, r) => (
-        <span className="text-xs font-mono text-muted-foreground truncate max-w-[100px] inline-block">
-          {r.requesterId}
-        </span>
+        <CopyableId value={r.requesterId} label="requester ID" className="max-w-[140px]" />
       ),
     },
     {
@@ -497,6 +497,14 @@ export function MasterDataRequests() {
             {/* Request Summary Card */}
             <div className="p-4 rounded-xl bg-muted/60 border border-border grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
               <div>
+                <span className="text-muted-foreground block mb-0.5">Ticket Code</span>
+                <CopyableId
+                  value={selectedDetail.ticketCode}
+                  label="ticket code"
+                  className="text-foreground font-semibold"
+                />
+              </div>
+              <div>
                 <span className="text-muted-foreground block mb-0.5">Category</span>
                 <span className="font-semibold text-foreground flex items-center gap-1">
                   {selectedDetail.category === "INS" ? (
@@ -519,9 +527,11 @@ export function MasterDataRequests() {
               </div>
               <div>
                 <span className="text-muted-foreground block mb-0.5">Requester ID</span>
-                <span className="font-mono text-foreground truncate block">
-                  {selectedDetail.requesterId}
-                </span>
+                <CopyableId
+                  value={selectedDetail.requesterId}
+                  label="requester ID"
+                  className="text-foreground"
+                />
               </div>
               <div>
                 <span className="text-muted-foreground block mb-0.5">Submitted At</span>

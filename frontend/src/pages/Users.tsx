@@ -9,6 +9,7 @@ import {
 } from "../components/Card";
 import { DataTable, Column } from "../components/DataTable";
 import { SearchBar } from "../components/SearchBar";
+import { CopyableId } from "../components/CopyButton";
 import { apiFetch } from "../lib/apiClient";
 import { Users as UsersIcon, RefreshCw, Shield, CheckCircle, Ban } from "lucide-react";
 
@@ -68,7 +69,12 @@ export function Users() {
   );
 
   const columns: Column<AdminUser>[] = [
-    { key: "id", label: "ID", sortable: true },
+    {
+      key: "id",
+      label: "ID",
+      sortable: true,
+      render: (_val, u) => <CopyableId value={u.id} label="user ID" />,
+    },
     { key: "email", label: "Email", sortable: true },
     {
       key: "fullName",

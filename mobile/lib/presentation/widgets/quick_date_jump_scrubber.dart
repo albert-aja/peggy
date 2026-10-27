@@ -109,7 +109,8 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
 
     if (index != -1) {
       final viewportWidth = _scrollController.position.viewportDimension;
-      final targetOffset = (index * _monthItemWidth) -
+      final targetOffset =
+          (index * _monthItemWidth) -
           (viewportWidth / 2) +
           (_monthItemWidth / 2);
       final clampedOffset = targetOffset.clamp(
@@ -183,15 +184,19 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
     final now = DateTime.now();
     final lastMonth = DateTime(now.year, now.month - 1, 1);
 
-    final isThisMonthActive = widget.focusedDay.year == now.year &&
+    final isThisMonthActive =
+        widget.focusedDay.year == now.year &&
         widget.focusedDay.month == now.month;
-    final isLastMonthActive = widget.focusedDay.year == lastMonth.year &&
+    final isLastMonthActive =
+        widget.focusedDay.year == lastMonth.year &&
         widget.focusedDay.month == lastMonth.month;
-    final isThisYearStartActive = widget.focusedDay.year == now.year &&
+    final isThisYearStartActive =
+        widget.focusedDay.year == now.year &&
         widget.focusedDay.month == 1 &&
         widget.focusedDay.day == 1;
 
-    final computedProximity = widget.proximityInfo ??
+    final computedProximity =
+        widget.proximityInfo ??
         const PaydayProximityService().computeProximity(
           referenceDate: now,
           customPaydayDate: widget.paydayDate,
@@ -325,7 +330,7 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
 
           // ── Horizontal Calendar Scrubber Strip ──
           Container(
-            height: 48,
+            height: 56,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF131D21) : Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -342,7 +347,10 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
                   key: const ValueKey('calendar_scrubber_prev'),
                   icon: const Icon(Icons.chevron_left_rounded, size: 20),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   tooltip: 'Previous Month',
                   color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
                   onPressed: () => _stepMonth(-1),
@@ -391,7 +399,10 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
                   key: const ValueKey('calendar_scrubber_next'),
                   icon: const Icon(Icons.chevron_right_rounded, size: 20),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   tooltip: 'Next Month',
                   color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
                   onPressed: () => _stepMonth(1),
@@ -423,47 +434,53 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
       key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isActive ? activeBg : inactiveBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive
-                ? activeBg
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.black.withValues(alpha: 0.08)),
-          ),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: activeBg.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
+      child: Semantics(
+        button: true,
+        label: label,
+        selected: isActive,
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isActive ? activeBg : inactiveBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isActive
+                      ? activeBg
+                      : (isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : Colors.black.withValues(alpha: 0.08)),
+                ),
+                boxShadow: isActive
+                    ? [
+                        BoxShadow(
+                          color: activeBg.withValues(alpha: 0.3),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: isActive ? activeFg : inactiveFg),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
+                      color: isActive ? activeFg : inactiveFg,
+                    ),
                   ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 13,
-              color: isActive ? activeFg : inactiveFg,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-                color: isActive ? activeFg : inactiveFg,
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -489,65 +506,80 @@ class _QuickDateJumpScrubberState extends State<QuickDateJumpScrubber> {
         key: key,
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: _monthItemWidth - 8,
-          height: 38,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          decoration: BoxDecoration(
-            color: isSelected ? activeBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected
-                  ? activeBg
-                  : (isNow
-                      ? (isDark ? AppColors.accent : AppColors.darkBg)
-                      : Colors.transparent),
-              width: isNow && !isSelected ? 1.2 : 1,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    monthName,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight:
-                          isSelected || isNow ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected
-                          ? activeFg
-                          : (isDark ? Colors.white70 : Colors.black87),
-                    ),
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          label: DateFormat('MMMM yyyy').format(date),
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: _monthItemWidth - 8,
+                constraints: const BoxConstraints(minHeight: 48),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                decoration: BoxDecoration(
+                  color: isSelected ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isSelected
+                        ? activeBg
+                        : (isNow
+                              ? (isDark ? AppColors.accent : AppColors.darkBg)
+                              : Colors.transparent),
+                    width: isNow && !isSelected ? 1.2 : 1,
                   ),
-                  if (isNow && !isSelected) ...[
-                    const SizedBox(width: 2),
-                    Container(
-                      width: 4,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.accent : AppColors.darkBg,
-                        shape: BoxShape.circle,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          monthName,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected || isNow
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? activeFg
+                                : (isDark ? Colors.white70 : Colors.black87),
+                          ),
+                        ),
+                        if (isNow && !isSelected) ...[
+                          const SizedBox(width: 2),
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.accent
+                                  : AppColors.darkBg,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      yearSuffix,
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w500,
+                        color: isSelected
+                            ? activeFg.withValues(alpha: 0.8)
+                            : (isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600),
                       ),
                     ),
                   ],
-                ],
-              ),
-              Text(
-                yearSuffix,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
-                  color: isSelected
-                      ? activeFg.withValues(alpha: 0.8)
-                      : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

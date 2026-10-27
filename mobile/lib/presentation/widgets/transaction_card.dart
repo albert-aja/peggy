@@ -10,6 +10,7 @@ class TransactionCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
   final VoidCallback? onDuplicate;
+  final ValueChanged<String>? onTagTap;
 
   const TransactionCard({
     super.key,
@@ -17,6 +18,7 @@ class TransactionCard extends StatelessWidget {
     this.onTap,
     this.onDelete,
     this.onDuplicate,
+    this.onTagTap,
   });
 
   @override
@@ -27,124 +29,267 @@ class TransactionCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: transaction.isSplit
-              ? Colors.deepPurple.withValues(alpha: 0.2)
-              : category.color.withValues(alpha: 0.2),
-          child: Icon(
-            transaction.isSplit ? Icons.call_split_rounded : category.icon,
-            color: transaction.isSplit ? Colors.deepPurpleAccent : category.color,
-          ),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                transaction.title,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-                overflow: TextOverflow.ellipsis,
-              ),
+      child: InkWell(
+        onTap:
+            onTap ??
+            () => TransactionConversationSheet.show(
+              context,
+              transaction: transaction,
             ),
-            if (transaction.syncStatus == SyncStatus.pending) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: 'Pending synchronization',
-                child: Icon(Icons.schedule, size: 14, color: Colors.orange[700]),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: transaction.isSplit
+                    ? Colors.deepPurple.withValues(alpha: 0.2)
+                    : category.color.withValues(alpha: 0.2),
+                child: Icon(
+                  transaction.isSplit
+                      ? Icons.call_split_rounded
+                      : category.icon,
+                  color: transaction.isSplit
+                      ? Colors.deepPurpleAccent
+                      : category.color,
+                ),
               ),
-            ] else if (transaction.syncStatus == SyncStatus.failed) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: 'Sync issue',
-                child: Icon(Icons.error_outline, size: 14, color: Colors.red[700]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            transaction.title,
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (transaction.syncStatus == SyncStatus.pending) ...[
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: 'Pending synchronization',
+                            child: Icon(
+                              Icons.schedule,
+                              size: 14,
+                              color: Colors.orange[700],
+                            ),
+                          ),
+                        ] else if (transaction.syncStatus ==
+                            SyncStatus.failed) ...[
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: 'Sync issue',
+                            child: Icon(
+                              Icons.error_outline,
+                              size: 14,
+                              color: Colors.red[700],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (transaction.description?.trim().isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          transaction.description!.trim(),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        DateFormat('MMM dd, yyyy').format(transaction.date),
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                    ),
+                    if (transaction.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: [
+                            for (final tag in transaction.tags.take(3))
+                              InkWell(
+                                key: ValueKey('tx_tag_$tag'),
+                                onTap: onTagTap == null
+                                    ? null
+                                    : () => onTagTap!(tag),
+                                borderRadius: BorderRadius.circular(8),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(
+                                          context,
+                                        ).primaryColor.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '#$tag',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context).primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (transaction.tags.length > 3)
+                              Text(
+                                '+${transaction.tags.length - 3}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.grey[500],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: Text(
+                          '${isIncome ? '+' : '-'} ${transaction.amount.toStringAsFixed(0)}',
+                          maxLines: 2,
+                          textAlign: TextAlign.right,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: isIncome ? Colors.green : Colors.red,
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: Text(
+                          transaction.isSplit
+                              ? 'Split (${transaction.splits!.length})'
+                              : category.getName(l10n),
+                          maxLines: 2,
+                          textAlign: TextAlign.right,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: transaction.isSplit
+                                ? Colors.deepPurpleAccent
+                                : Colors.grey[500],
+                            fontSize: 11,
+                            fontWeight: transaction.isSplit
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Transaction actions',
+                    icon: Icon(
+                      Icons.more_vert,
+                      color: Colors.grey[400],
+                      size: 18,
+                    ),
+                    onSelected: (v) {
+                      if (v == 'conversation') {
+                        TransactionConversationSheet.show(
+                          context,
+                          transaction: transaction,
+                        );
+                      }
+                      if (v == 'edit') onTap?.call();
+                      if (v == 'duplicate') onDuplicate?.call();
+                      if (v == 'delete') onDelete?.call();
+                    },
+                    itemBuilder: (ctx) => [
+                      const PopupMenuItem(
+                        value: 'conversation',
+                        child: Row(
+                          children: [
+                            Icon(Icons.chat_bubble_outline, size: 18),
+                            SizedBox(width: 8),
+                            Text('Discussion & Reactions'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.edit, size: 18),
+                            const SizedBox(width: 8),
+                            Text(l10n.edit),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'duplicate',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.copy, size: 18),
+                            const SizedBox(width: 8),
+                            Text(l10n.duplicate),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: Colors.red,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              l10n.delete,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
-          ],
+          ),
         ),
-        subtitle: Text(
-          DateFormat('MMM dd, yyyy').format(transaction.date),
-          style: TextStyle(color: Colors.grey[600], fontSize: 12),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${isIncome ? '+' : '-'} ${transaction.amount.toStringAsFixed(0)}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: isIncome ? Colors.green : Colors.red,
-                  ),
-                ),
-                Text(
-                  transaction.isSplit
-                      ? 'Split (${transaction.splits!.length})'
-                      : category.getName(l10n),
-                  style: TextStyle(
-                    color: transaction.isSplit ? Colors.deepPurpleAccent : Colors.grey[500],
-                    fontSize: 11,
-                    fontWeight: transaction.isSplit ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ],
-            ),
-            IconButton(
-              icon: const Icon(Icons.chat_bubble_outline, color: Colors.grey, size: 18),
-              tooltip: 'Transaction Discussion & Reactions',
-              onPressed: () => TransactionConversationSheet.show(context, transaction: transaction),
-            ),
-            PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert, color: Colors.grey[400], size: 18),
-              onSelected: (v) {
-                if (v == 'conversation') {
-                  TransactionConversationSheet.show(context, transaction: transaction);
-                }
-                if (v == 'edit') onTap?.call();
-                if (v == 'duplicate') onDuplicate?.call();
-                if (v == 'delete') onDelete?.call();
-              },
-              itemBuilder: (ctx) => [
-                const PopupMenuItem(
-                  value: 'conversation',
-                  child: Row(children: [
-                    Icon(Icons.chat_bubble_outline, size: 18),
-                    SizedBox(width: 8),
-                    Text('Discussion & Reactions'),
-                  ]),
-                ),
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Row(children: [
-                    const Icon(Icons.edit, size: 18),
-                    const SizedBox(width: 8),
-                    Text(l10n.edit),
-                  ]),
-                ),
-                PopupMenuItem(
-                  value: 'duplicate',
-                  child: Row(children: [
-                    const Icon(Icons.copy, size: 18),
-                    const SizedBox(width: 8),
-                    Text(l10n.duplicate),
-                  ]),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(children: [
-                    const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                    const SizedBox(width: 8),
-                    Text(l10n.delete, style: const TextStyle(color: Colors.red)),
-                  ]),
-                ),
-              ],
-            ),
-          ],
-        ),
-        onTap: onTap ?? () => TransactionConversationSheet.show(context, transaction: transaction),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peggy/core/utils/currency_amount_helper.dart';
 import 'package:peggy/data/models/exchange_rate_data.dart';
@@ -9,8 +10,27 @@ import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:peggy/data/datasources/local/app_database.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          (MethodCall call) async => null,
+        );
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+  Future<void> settleMemory(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(
+          const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+    }
+  }
   group('CurrencyConversionResult Model Tests', () {
     test('Constructs result properly with note and defaults', () {
       const result = CurrencyConversionResult(
@@ -242,17 +262,19 @@ void main() {
   });
 
   group('AddTransactionScreen Scratchpad Integration Tests', () {
-    setUp(() {
+    setUp(() async {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.platformDispatcher.views.first.physicalSize = const Size(1080, 2400);
       binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
       SharedPreferences.setMockInitialValues({});
+      await AppDatabase().initInMemory();
     });
 
-    tearDown(() {
+    tearDown(() async {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.platformDispatcher.views.first.resetPhysicalSize();
       binding.platformDispatcher.views.first.resetDevicePixelRatio();
+      await AppDatabase().close();
     });
 
     Widget createTestApp() {
@@ -272,6 +294,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('currency_scratchpad_button')), findsOneWidget);
       expect(find.byKey(const ValueKey('fx_scratchpad_pill')), findsOneWidget);
+      await settleMemory(tester);
     });
 
     testWidgets('Tapping currency_scratchpad_button opens scratchpad and applies converted amount', (tester) async {
@@ -309,6 +332,7 @@ void main() {
 
       // SnackBar shows conversion feedback
       expect(find.textContaining('Converted USD 25'), findsOneWidget);
+      await settleMemory(tester);
     });
 
     testWidgets('Foreign receipt OCR scan auto-detects currency and presets Foreign Currency Scratchpad', (tester) async {
@@ -353,6 +377,7 @@ void main() {
 
       // SnackBar shows converted feedback with foreign currency
       expect(find.textContaining('Converted SGD 19.08'), findsOneWidget);
+      await settleMemory(tester);
     });
   });
 }

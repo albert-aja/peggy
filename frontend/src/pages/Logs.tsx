@@ -8,6 +8,7 @@ import {
   CardDescription,
 } from "../components/Card";
 import { Column } from "../components/DataTable";
+import { CopyButton, CopyableId } from "../components/CopyButton";
 import { VirtualDataTable } from "../components/VirtualDataTable";
 import { SearchBar } from "../components/SearchBar";
 import { apiFetch } from "../lib/apiClient";
@@ -211,8 +212,11 @@ export function Logs() {
       label: "Log ID",
       sortable: true,
       render: (_val, l) => (
-        <span className="font-mono text-xs font-semibold text-foreground">
-          #{l.id.toLocaleString()}
+        <span className="inline-flex items-center gap-1">
+          <span className="font-mono text-xs font-semibold text-foreground">
+            #{l.id.toLocaleString()}
+          </span>
+          <CopyButton value={String(l.id)} label="log ID" />
         </span>
       ),
     },
@@ -261,7 +265,7 @@ export function Logs() {
         <span className="text-xs">
           <span className="font-medium text-foreground">{l.resourceType}</span>
           {l.resourceId && (
-            <span className="text-muted-foreground font-mono"> #{l.resourceId}</span>
+            <CopyableId value={l.resourceId} prefix=" #" label="resource ID" className="ml-0.5" />
           )}
         </span>
       ),

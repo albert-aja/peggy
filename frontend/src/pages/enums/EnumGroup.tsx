@@ -12,6 +12,7 @@ import {
 } from "../../components/Card";
 import { DataTable } from "../../components/DataTable";
 import type { Column } from "../../components/DataTable";
+import { CopyableId } from "../../components/CopyButton";
 import { SearchBar } from "../../components/SearchBar";
 import { Modal } from "../../components/Modal";
 import { Input } from "../../components/Input";
@@ -151,11 +152,7 @@ export function EnumGroupPage() {
     {
       key: "id",
       label: "ID",
-      render: (value) => (
-        <span className="text-xs font-mono text-muted-foreground">
-          {String(value).slice(0, 8)}&hellip;
-        </span>
-      ),
+      render: (value) => <CopyableId value={String(value)} truncate={8} label="ID" />,
     },
     { key: "name", label: t("enumGroup.columns.name"), sortable: true },
     {

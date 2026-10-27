@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:peggy/core/constants/app_theme.dart';
+import 'package:peggy/core/utils/undo_snackbar.dart';
 import 'package:peggy/data/models/notification_model.dart';
 import 'package:peggy/presentation/providers/notification_provider.dart';
 import 'package:peggy/presentation/screens/budgets_goals_screen.dart';
@@ -13,10 +14,7 @@ import 'package:provider/provider.dart';
 class NotificationScreen extends StatefulWidget {
   final bool autoFetch;
 
-  const NotificationScreen({
-    super.key,
-    this.autoFetch = true,
-  });
+  const NotificationScreen({super.key, this.autoFetch = true});
 
   @override
   State<NotificationScreen> createState() => _NotificationScreenState();
@@ -25,9 +23,21 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen> {
   final List<_CategoryFilter> _filters = const [
     _CategoryFilter(key: 'ALL', label: 'All', icon: Icons.inbox_outlined),
-    _CategoryFilter(key: 'TRANSACTION', label: 'Transfers', icon: Icons.receipt_long_outlined),
-    _CategoryFilter(key: 'BUDGET', label: 'Budgets', icon: Icons.pie_chart_outline),
-    _CategoryFilter(key: 'SOCIAL', label: 'Social & Pockets', icon: Icons.people_outline),
+    _CategoryFilter(
+      key: 'TRANSACTION',
+      label: 'Transfers',
+      icon: Icons.receipt_long_outlined,
+    ),
+    _CategoryFilter(
+      key: 'BUDGET',
+      label: 'Budgets',
+      icon: Icons.pie_chart_outline,
+    ),
+    _CategoryFilter(
+      key: 'SOCIAL',
+      label: 'Social & Pockets',
+      icon: Icons.people_outline,
+    ),
     _CategoryFilter(key: 'MARKET', label: 'Market', icon: Icons.show_chart),
     _CategoryFilter(key: 'SYSTEM', label: 'System', icon: Icons.info_outline),
   ];
@@ -71,7 +81,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-
   Future<void> _showSettingsSheet() async {
     final prefs = NotificationPreferencesService();
     await prefs.load();
@@ -90,10 +99,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Notification Settings',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Notification Settings',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
-                  const Text('Do Not Disturb', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Do Not Disturb',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 8),
                   SegmentedButton<DndMode>(
                     segments: [
@@ -111,12 +125,18 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     prefs.dndMode.value == DndMode.silent
                         ? 'No alerts. Everything still lands in this center.'
                         : prefs.dndMode.value == DndMode.priority
-                            ? 'Only high-priority alerts will notify you.'
-                            : 'All alerts notify you.',
-                    style: const TextStyle(fontSize: 12, color: AppColors.grey600),
+                        ? 'Only high-priority alerts will notify you.'
+                        : 'All alerts notify you.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.grey600,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Tone / Mood', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Tone / Mood',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 8),
                   SegmentedButton<NotificationMood>(
                     segments: [
@@ -133,7 +153,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('FX rate alerts'),
-                    subtitle: Text('Notify on moves ≥ ${prefs.fxThresholdPercent.toStringAsFixed(1)}%'),
+                    subtitle: Text(
+                      'Notify on moves ≥ ${prefs.fxThresholdPercent.toStringAsFixed(1)}%',
+                    ),
                     value: prefs.fxAlertsEnabled,
                     onChanged: (v) async {
                       await prefs.setFxAlertsEnabled(v);
@@ -156,7 +178,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Price spike alerts'),
-                    subtitle: Text('Notify on rises ≥ ${prefs.priceSpikePercent.toStringAsFixed(1)}%'),
+                    subtitle: Text(
+                      'Notify on rises ≥ ${prefs.priceSpikePercent.toStringAsFixed(1)}%',
+                    ),
                     value: prefs.priceAlertsEnabled,
                     onChanged: (v) async {
                       await prefs.setPriceAlertsEnabled(v);
@@ -199,7 +223,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
               if (unreadTotal > 0)
                 TextButton.icon(
                   onPressed: () => provider.markAllAsRead(),
-                  icon: const Icon(Icons.done_all, color: AppColors.accent, size: 18),
+                  icon: const Icon(
+                    Icons.done_all,
+                    color: AppColors.accent,
+                    size: 18,
+                  ),
                   label: const Text(
                     'Mark all read',
                     style: TextStyle(
@@ -231,20 +259,23 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 child: provider.isLoading && notifications.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : provider.errorMessage != null && notifications.isEmpty
-                        ? _buildErrorView(provider)
-                        : notifications.isEmpty
-                            ? _buildEmptyState(provider.selectedCategory)
-                            : RefreshIndicator(
-                                onRefresh: () => provider.fetchNotifications(),
-                                child: ListView.builder(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  itemCount: notifications.length,
-                                  itemBuilder: (ctx, idx) {
-                                    final item = notifications[idx];
-                                    return _buildNotificationCard(item, provider);
-                                  },
-                                ),
-                              ),
+                    ? _buildErrorView(provider)
+                    : notifications.isEmpty
+                    ? _buildEmptyState(provider.selectedCategory)
+                    : RefreshIndicator(
+                        onRefresh: () => provider.fetchNotifications(),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          itemCount: notifications.length,
+                          itemBuilder: (ctx, idx) {
+                            final item = notifications[idx];
+                            return _buildNotificationCard(item, provider);
+                          },
+                        ),
+                      ),
               ),
             ],
           ),
@@ -297,16 +328,23 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     filter.label,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
                       color: isSelected ? AppColors.white : AppColors.grey700,
                     ),
                   ),
                   if (unreadInCategory > 0) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.accent : AppColors.grey300,
+                        color: isSelected
+                            ? AppColors.accent
+                            : AppColors.grey300,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -314,7 +352,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: isSelected ? AppColors.darkBg : AppColors.grey700,
+                          color: isSelected
+                              ? AppColors.darkBg
+                              : AppColors.grey700,
                         ),
                       ),
                     ),
@@ -328,7 +368,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  Widget _buildNotificationCard(NotificationItem item, NotificationProvider provider) {
+  Widget _buildNotificationCard(
+    NotificationItem item,
+    NotificationProvider provider,
+  ) {
     final isUnread = !item.isRead;
     final isUrgent = item.priority == 'HIGH' || item.priority == 'URGENT';
 
@@ -337,17 +380,26 @@ class _NotificationScreenState extends State<NotificationScreen> {
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
+        padding: const EdgeInsets.only(right: 16),
         decoration: BoxDecoration(
-          color: AppColors.expenseRed,
+          color: AppColors.grey600,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Dismiss', style: TextStyle(color: Colors.white)),
+            SizedBox(width: 8),
+            Icon(Icons.visibility_off_outlined, color: Colors.white),
+          ],
+        ),
       ),
       onDismissed: (_) {
-        provider.deleteNotification(item.id);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Notification dismissed')),
+        provider.dismissForSession(item);
+        showUndoSnackBar(
+          context: context,
+          message: 'Notification dismissed',
+          onUndo: () => provider.undoSessionDismiss(item.id),
         );
       },
       child: Card(
@@ -357,7 +409,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: isUnread ? AppColors.accent.withOpacity(0.4) : AppColors.grey200,
+            color: isUnread
+                ? AppColors.accent.withOpacity(0.4)
+                : AppColors.grey200,
             width: isUnread ? 1.5 : 1,
           ),
         ),
@@ -414,7 +468,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: item.categoryColor.withOpacity(0.08),
                               borderRadius: BorderRadius.circular(4),
@@ -431,7 +488,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           if (isUrgent) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.expenseRed,
                                 borderRadius: BorderRadius.circular(4),
@@ -449,7 +509,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           const Spacer(),
                           Text(
                             item.timeAgo,
-                            style: TextStyle(fontSize: 11, color: AppColors.grey600),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.grey600,
+                            ),
                           ),
                         ],
                       ),
@@ -460,7 +523,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         item.title,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
+                          fontWeight: isUnread
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                           color: AppColors.darkBg,
                         ),
                       ),
@@ -495,7 +560,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.arrow_forward, size: 14, color: AppColors.darkBg),
+                                const Icon(
+                                  Icons.arrow_forward,
+                                  size: 14,
+                                  color: AppColors.darkBg,
+                                ),
                               ],
                             ),
                           ),
@@ -507,7 +576,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
                 // Trailing 3-dots popup
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 18, color: AppColors.grey500),
+                  icon: const Icon(
+                    Icons.more_vert,
+                    size: 18,
+                    color: AppColors.grey500,
+                  ),
                   padding: EdgeInsets.zero,
                   onSelected: (val) {
                     if (val == 'read') {
@@ -532,9 +605,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline, size: 16, color: AppColors.expenseRed),
+                          Icon(
+                            Icons.delete_outline,
+                            size: 16,
+                            color: AppColors.expenseRed,
+                          ),
                           SizedBox(width: 8),
-                          Text('Delete', style: TextStyle(color: AppColors.expenseRed)),
+                          Text(
+                            'Delete',
+                            style: TextStyle(color: AppColors.expenseRed),
+                          ),
                         ],
                       ),
                     ),
@@ -622,7 +702,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.expenseRed),
+            const Icon(
+              Icons.error_outline,
+              size: 48,
+              color: AppColors.expenseRed,
+            ),
             const SizedBox(height: 12),
             Text(
               provider.errorMessage ?? 'Failed to load notifications',

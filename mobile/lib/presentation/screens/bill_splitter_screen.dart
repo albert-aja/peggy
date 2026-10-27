@@ -371,6 +371,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
       ),
     );
 
+    final creditor = _currentSession.participants.where((p) => p.id == debt.toParticipantId).firstOrNull;
+
     final shareText = _qrisService.generateWhatsAppShareText(
       session: _currentSession,
       participant: debtor,
@@ -396,6 +398,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
             currency: _currentSession.currency,
             settlementDebt: debt,
             whatsAppShareText: shareText,
+            recipientPhone: creditor?.phone,
             onToggleSettled: () async {
               Navigator.pop(ctx);
               await _service.toggleDebtSettlement(

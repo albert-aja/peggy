@@ -468,6 +468,9 @@ public class RbacMatrixServiceImpl implements RbacMatrixService {
 					createCap("data_quality:reconcile", "data_quality", "reconcile", "Trigger automated ledger reconciliation routines"),
 					createCap("data_quality:resolve", "data_quality", "resolve", "Mark data anomalies as resolved or dismissed"),
 
+					createCap("fraud:read", "fraud", "read", "Inspect Behavioral Fraud Review Center alerts, score breakdowns, and review history"),
+					createCap("fraud:review", "fraud", "review", "Record fraud review verdicts (confirm, false positive, escalate, reopen)"),
+
 					createCap("security:rbac_manage", "security", "rbac_manage", "Configure role templates and granular capability matrix grants"),
 					createCap("security:simulate_policy", "security", "simulate_policy", "Simulate role authorization and policy checks")
 			);
@@ -509,6 +512,7 @@ public class RbacMatrixServiceImpl implements RbacMatrixService {
 							if (c.getCode().startsWith("reports:")
 									|| c.getCode().startsWith("transactions:")
 									|| c.getCode().startsWith("data_quality:")
+									|| c.getCode().startsWith("fraud:")
 									|| c.getCode().equals("pockets:read")
 									|| c.getCode().equals("audit:read")) {
 								grants.add(createGrant(r.getId(), c.getId()));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peggy/core/utils/amount_expression_parser.dart';
 import 'package:peggy/presentation/widgets/inline_calculator_toolbar.dart';
@@ -7,8 +8,27 @@ import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:peggy/data/datasources/local/app_database.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          (MethodCall call) async => null,
+        );
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+  Future<void> settleMemory(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(
+          const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+    }
+  }
   group('InlineCalculatorPreviewBadge Widget Tests', () {
     testWidgets('Renders calculated preview and triggers onApply', (tester) async {
       double? appliedVal;
@@ -157,17 +177,19 @@ void main() {
   });
 
   group('AddTransactionScreen Inline Calculator Integration Tests', () {
-    setUp(() {
+    setUp(() async {
       SharedPreferences.setMockInitialValues({});
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.platformDispatcher.views.first.physicalSize = const Size(1080, 2400);
       binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
+      await AppDatabase().initInMemory();
     });
 
-    tearDown(() {
+    tearDown(() async {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
       binding.platformDispatcher.views.first.resetPhysicalSize();
       binding.platformDispatcher.views.first.resetDevicePixelRatio();
+      await AppDatabase().close();
     });
 
     Widget createTestApp() {
@@ -204,6 +226,7 @@ void main() {
       // Text field is automatically updated to 80000
       final field = tester.widget<TextField>(amountFinder);
       expect(field.controller?.text, '80000');
+      await settleMemory(tester);
     });
 
     testWidgets('Typing trailing "=" evaluates expression automatically (e.g. 50000 + 15000 * 2 =)', (tester) async {
@@ -219,6 +242,7 @@ void main() {
       // Automatically evaluates and strips '='
       final field = tester.widget<TextField>(amountFinder);
       expect(field.controller?.text, '80000');
+      await settleMemory(tester);
     });
 
     testWidgets('Tapping suffix check/equals button evaluates expression to 80000', (tester) async {
@@ -236,6 +260,7 @@ void main() {
 
       final field = tester.widget<TextField>(amountFinder);
       expect(field.controller?.text, '80000');
+      await settleMemory(tester);
     });
 
     testWidgets('Calc toolbar pill toggles arithmetic operator keyboard strip', (tester) async {
@@ -251,6 +276,7 @@ void main() {
       expect(find.byKey(const ValueKey('inline_calc_operator_bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('calc_op_add')), findsOneWidget);
       expect(find.byKey(const ValueKey('calc_op_mul')), findsOneWidget);
+      await settleMemory(tester);
     });
 
     testWidgets('Form submit with unevaluated expression automatically evaluates and saves 80000', (tester) async {
@@ -279,6 +305,7 @@ void main() {
         final field = tester.widget<TextField>(amountFinder);
         expect(field.controller?.text, '80000');
       }
+      await settleMemory(tester);
     });
   });
 }

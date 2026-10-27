@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -6,15 +7,21 @@ import 'package:collection/collection.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 import 'package:peggy/core/utils/currency_amount_helper.dart';
+import 'package:peggy/core/utils/tag_utils.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/category.dart';
 import 'package:peggy/data/models/institution_model.dart';
+import 'package:peggy/data/models/merchant_model.dart';
 import 'package:peggy/domain/services/category_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/merchant_service.dart';
+import 'package:peggy/domain/services/merchant_category_memory.dart';
+import 'package:peggy/domain/services/entry_preference_memory.dart';
+import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/domain/services/receipt_ocr_service.dart';
 import 'package:peggy/domain/services/ai/gemini_ai_service.dart';
 import 'package:peggy/domain/services/institution_service.dart';
@@ -77,6 +84,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final CategoryService _categoryService = CategoryService();
   final ApiDataService _apiDataService = ApiDataService();
   final MerchantService _merchantService = MerchantService();
+  String? _memoryUserScope = SupabaseAuthService().currentUserId;
+  StreamSubscription<AuthState>? _memoryAuthSubscription;
+  MerchantCategoryMemory get _merchantCategoryMemory =>
+      MerchantCategoryMemory(userScope: SupabaseAuthService().currentUserId);
+  EntryPreferenceMemory get _entryMemory =>
+      EntryPreferenceMemory(userScope: SupabaseAuthService().currentUserId);
+  List<EntrySuggestion> _entrySuggestions = [];
+  final Set<EntryField> _explicitEntryFields = {};
+  final Map<EntryField, Set<String>> _acceptedEntryValues = {};
+  String? _acceptedEntryMerchant;
+  final Map<EntryField, String> _shownEntrySuggestions = {};
+  final Map<EntryField, String> _feedbackShownSuggestions = {};
+  String? _feedbackMerchant;
+  bool _learningEnabled = true;
+  bool _learningSaving = false;
+  BuildContext? _memoryDialogContext;
   final ReceiptOcrService _receiptOcrService = ReceiptOcrService();
   final InstitutionService _institutionService = InstitutionService();
 
@@ -85,10 +108,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   List<InstitutionModel> _institutions = [];
   List<Map<String, dynamic>> _merchantCandidates = [];
   bool _isSearchingMerchants = false;
+  bool _categoryWasManuallySelected = false;
+  bool _categoryMemoryApplied = false;
+  String? _categoryMemoryEvidence;
+  bool _memoryDecayEnabled = false;
+  bool _memoryDecaySaving = false;
+  int _memorySettingsRevision = 0;
+  int _merchantQueryRevision = 0;
   String? _selectedInstitution;
   String? _attachmentUrl;
   ReceiptAttestation? _receiptAttestation;
-  final ReceiptAttestationService _attestationService = ReceiptAttestationService();
+  final ReceiptAttestationService _attestationService =
+      ReceiptAttestationService();
   String _selectedRegion = 'ID'; // 'ID' (Indonesia) or 'GLOBAL'
   String? _selectedSubcategoryId;
   QrisData? _scannedQris;
@@ -105,7 +136,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   String _getActiveCurrency() {
     if (_selectedPocketId != null) {
-      final pocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+      final pocket = _pockets.firstWhereOrNull(
+        (p) => int.tryParse(p.id) == _selectedPocketId,
+      );
       if (pocket != null && pocket.currency.isNotEmpty) {
         return pocket.currency;
       }
@@ -118,7 +151,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  void _markEntryExplicit(EntryField field) {
+    final shown = _shownEntrySuggestions[field];
+    if (shown != null) {
+      _feedbackShownSuggestions[field] = shown;
+    } else {
+      _feedbackShownSuggestions.remove(field);
+    }
+    _feedbackMerchant = EntryPreferenceMemory.merchantKey(
+      _titleController.text,
+    );
+    if (field != EntryField.category) {
+      _explicitEntryFields.add(field);
+    }
+    _acceptedEntryValues.remove(field);
+  }
+
   void _onNominalPillTapped(double pillAmount, {bool forceAdd = false}) {
+    _markEntryExplicit(EntryField.amount);
     HapticFeedback.lightImpact();
     final isAdd = forceAdd || _isAddNominalMode;
     double current = 0.0;
@@ -135,7 +185,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() {
       _amountController.text = isZeroDec
           ? nextAmount.toStringAsFixed(0)
-          : (nextAmount % 1 == 0 ? nextAmount.toInt().toString() : nextAmount.toStringAsFixed(2));
+          : (nextAmount % 1 == 0
+                ? nextAmount.toInt().toString()
+                : nextAmount.toStringAsFixed(2));
       _amountController.selection = TextSelection.fromPosition(
         TextPosition(offset: _amountController.text.length),
       );
@@ -149,23 +201,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     double? initialForeignAmount,
   }) async {
     HapticFeedback.lightImpact();
-    final currentParsed = double.tryParse(_amountController.text.trim().replaceAll(',', ''));
+    final currentParsed = double.tryParse(
+      _amountController.text.trim().replaceAll(',', ''),
+    );
     final result = await CurrencyConversionScratchpadSheet.show(
       context,
       targetCurrency: activeCurrency,
-      initialForeignCurrency: initialForeignCurrency ?? _detectedReceiptCurrency,
-      initialForeignAmount: initialForeignAmount ??
+      initialForeignCurrency:
+          initialForeignCurrency ?? _detectedReceiptCurrency,
+      initialForeignAmount:
+          initialForeignAmount ??
           _detectedReceiptForeignAmount ??
           ((currentParsed != null && currentParsed > 0) ? currentParsed : null),
     );
 
     if (result != null && mounted) {
+      _markEntryExplicit(EntryField.amount);
       final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
       final formattedAmount = isZeroDec
           ? result.convertedAmount.round().toString()
           : (result.convertedAmount % 1 == 0
-              ? result.convertedAmount.toInt().toString()
-              : result.convertedAmount.toStringAsFixed(2));
+                ? result.convertedAmount.toInt().toString()
+                : result.convertedAmount.toStringAsFixed(2));
 
       setState(() {
         _amountController.text = formattedAmount;
@@ -176,7 +233,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         _detectedReceiptForeignAmount = null;
         _detectedReceiptSymbol = null;
 
-        if (result.appendToDescription && result.note != null && result.note!.isNotEmpty) {
+        if (result.appendToDescription &&
+            result.note != null &&
+            result.note!.isNotEmpty) {
           final existingDesc = _descriptionController.text.trim();
           if (existingDesc.isEmpty) {
             _descriptionController.text = result.note!;
@@ -200,7 +259,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
-  Widget _buildNominalPillsRow(BuildContext context, String activeCurrency, String symbol) {
+  Widget _buildNominalPillsRow(
+    BuildContext context,
+    String activeCurrency,
+    String symbol,
+  ) {
     final pills = CurrencyAmountHelper.getNominalPills(activeCurrency);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).primaryColor;
@@ -222,7 +285,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 HapticFeedback.selectionClick();
                 setState(() => _showCalculatorBar = val);
               },
-              backgroundColor: isDark ? const Color(0xFF1E2822) : Colors.green.shade50,
+              backgroundColor: isDark
+                  ? const Color(0xFF1E2822)
+                  : Colors.green.shade50,
               selectedColor: primary.withValues(alpha: 0.2),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -244,7 +309,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               key: const ValueKey('fx_scratchpad_pill'),
               avatar: const Icon(Icons.currency_exchange_rounded, size: 14),
               label: const Text('💱 FX Scratchpad'),
-              backgroundColor: isDark ? const Color(0xFF1B2A32) : Colors.teal.shade50,
+              backgroundColor: isDark
+                  ? const Color(0xFF1B2A32)
+                  : Colors.teal.shade50,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: primary.withValues(alpha: 0.3)),
@@ -268,12 +335,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               padding: const EdgeInsets.only(right: 6),
               child: ActionChip(
                 key: const ValueKey('detected_fx_receipt_pill'),
-                avatar: const Icon(Icons.travel_explore, size: 14, color: Colors.tealAccent),
+                avatar: const Icon(
+                  Icons.travel_explore,
+                  size: 14,
+                  color: Colors.tealAccent,
+                ),
                 label: Text(
                   '💱 ${_detectedReceiptSymbol ?? _detectedReceiptCurrency} ${_detectedReceiptForeignAmount != null ? (CurrencyAmountHelper.isZeroDecimal(_detectedReceiptCurrency!) ? _detectedReceiptForeignAmount!.toStringAsFixed(0) : _detectedReceiptForeignAmount!.toStringAsFixed(2)) : ""} ➔ Convert',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                backgroundColor: isDark ? Colors.teal.shade900 : Colors.teal.shade700,
+                backgroundColor: isDark
+                    ? Colors.teal.shade900
+                    : Colors.teal.shade700,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: const BorderSide(color: Colors.tealAccent, width: 1.2),
@@ -308,20 +381,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               labelStyle: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: _isAddNominalMode ? primary : (isDark ? Colors.grey[300] : Colors.black87),
+                color: _isAddNominalMode
+                    ? primary
+                    : (isDark ? Colors.grey[300] : Colors.black87),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 4),
               visualDensity: VisualDensity.compact,
             ),
           ),
           ...pills.map((amt) {
-            final formatted = CurrencyAmountHelper.formatNominalPill(amt, activeCurrency);
+            final formatted = CurrencyAmountHelper.formatNominalPill(
+              amt,
+              activeCurrency,
+            );
             return Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ActionChip(
                 key: ValueKey('nominal_pill_$formatted'),
                 label: Text(
-                  _isAddNominalMode ? '+$symbol$formatted' : '$symbol$formatted',
+                  _isAddNominalMode
+                      ? '+$symbol$formatted'
+                      : '$symbol$formatted',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -354,7 +434,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
       if (mounted) {
         setState(() {
-          if (widget.initialPocketId == null && recentPocketId != null && _pockets.any((p) => int.tryParse(p.id) == recentPocketId)) {
+          if (widget.initialPocketId == null &&
+              recentPocketId != null &&
+              _pockets.any((p) => int.tryParse(p.id) == recentPocketId)) {
             _selectedPocketId = recentPocketId;
           }
           if (recentCategory != null) {
@@ -368,35 +450,807 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } catch (_) {}
   }
 
-  Future<void> _searchMerchants(String query) async {
-    final trimmed = query.trim();
+  List<Category> _getRecentCategories() {
+    if (widget.transaction != null || _categories.isEmpty) return [];
 
-    // Smart auto-fill / category deduction from merchant keywords
-    final autoCat = _merchantService.inferCategoryForMerchant(trimmed);
-    if (autoCat != null && _categories.any((c) => c.id == autoCat)) {
-      setState(() {
-        _selectedCategory = autoCat;
-      });
+    final categoryById = {
+      for (final category in _categories) category.id: category,
+    };
+    final counts = <String, int>{};
+    final latestUse = <String, DateTime>{};
+    for (final transaction in _service.getAllTransactions()) {
+      final categoryId = transaction.category;
+      if (transaction.type != _selectedType ||
+          transaction.isSplit ||
+          !categoryById.containsKey(categoryId)) {
+        continue;
+      }
+      counts.update(categoryId, (count) => count + 1, ifAbsent: () => 1);
+      final previousUse = latestUse[categoryId];
+      if (previousUse == null || transaction.date.isAfter(previousUse)) {
+        latestUse[categoryId] = transaction.date;
+      }
     }
 
+    final categoryIds = counts.keys.toList()
+      ..sort((left, right) {
+        final byFrequency = counts[right]!.compareTo(counts[left]!);
+        if (byFrequency != 0) return byFrequency;
+        final byRecency = latestUse[right]!.compareTo(latestUse[left]!);
+        return byRecency != 0 ? byRecency : left.compareTo(right);
+      });
+    return categoryIds.take(5).map((id) => categoryById[id]!).toList();
+  }
+
+  List<MerchantModel> _getRecentVerifiedMerchants() {
+    if (widget.transaction != null) return [];
+
+    final categoryIds = _categories.map((category) => category.id).toSet();
+    final merchantsByName = {
+      for (final merchant in _merchantService.getSuggestedMerchants(
+        countryCode: _selectedRegion,
+      ))
+        if (merchant.isVerified && categoryIds.contains(merchant.categoryId))
+          merchant.name.toLowerCase(): merchant,
+    };
+    final counts = <String, int>{};
+    final latestUse = <String, DateTime>{};
+    for (final transaction in _service.getAllTransactions()) {
+      if (transaction.type != _selectedType) continue;
+      final brand = _merchantService
+          .analyzeMerchantText(transaction.title)
+          .matchedBrand;
+      final key = brand?.toLowerCase();
+      if (key == null || !merchantsByName.containsKey(key)) continue;
+
+      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+      final previousUse = latestUse[key];
+      if (previousUse == null || transaction.date.isAfter(previousUse)) {
+        latestUse[key] = transaction.date;
+      }
+    }
+
+    final merchantNames = counts.keys.toList()
+      ..sort((left, right) {
+        final byFrequency = counts[right]!.compareTo(counts[left]!);
+        if (byFrequency != 0) return byFrequency;
+        final byRecency = latestUse[right]!.compareTo(latestUse[left]!);
+        return byRecency != 0 ? byRecency : left.compareTo(right);
+      });
+    return merchantNames.take(5).map((name) => merchantsByName[name]!).toList();
+  }
+
+  Widget _buildRecentCategoryPicks() {
+    final categories = _getRecentCategories();
+    if (categories.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Recent categories',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            key: const ValueKey('recent_category_picks'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: categories.map((category) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    key: ValueKey('recent_category_${category.id}'),
+                    avatar: Icon(
+                      category.icon,
+                      size: 16,
+                      color: category.color,
+                    ),
+                    label: Text(
+                      category.getName(AppLocalizations.of(context)!),
+                    ),
+                    selected: category.id == _selectedCategory,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedCategory = category.id;
+                        _selectedSubcategoryId = null;
+                        _categoryWasManuallySelected = true;
+                        _markEntryExplicit(EntryField.category);
+                        _categoryMemoryApplied = false;
+                      });
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentMerchantPicks() {
+    final merchants = _getRecentVerifiedMerchants();
+    if (merchants.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Recent verified merchants',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            key: const ValueKey('recent_merchant_picks'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: merchants.map((merchant) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    key: ValueKey('recent_merchant_${merchant.id}'),
+                    avatar: const Icon(Icons.verified, size: 14),
+                    label: Text(merchant.name),
+                    onPressed: () async {
+                      setState(() {
+                        _titleController.text = merchant.name;
+                        _merchantCandidates = [];
+                        _selectedCategory = merchant.categoryId;
+                        _selectedSubcategoryId = null;
+                        _categoryWasManuallySelected = false;
+                        _categoryMemoryApplied = false;
+                      });
+                      final revision = ++_merchantQueryRevision;
+                      await _applySavedMerchantCategory(
+                        merchant.name,
+                        revision: revision,
+                      );
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _searchMerchants(String query) async {
+    final trimmed = query.trim();
+    final revision = ++_merchantQueryRevision;
+    setState(() {
+      _entrySuggestions = [];
+      _shownEntrySuggestions.clear();
+      _acceptedEntryValues.clear();
+      _feedbackShownSuggestions.clear();
+    });
+
     if (trimmed.length < 2) {
-      if (_merchantCandidates.isNotEmpty) {
-        setState(() => _merchantCandidates = []);
+      if (mounted) {
+        setState(() {
+          _categoryWasManuallySelected = false;
+          _categoryMemoryApplied = false;
+          _merchantCandidates = [];
+        });
       }
       return;
     }
+
+    final autoCategory = _merchantService.inferCategoryForMerchant(trimmed);
+    setState(() {
+      _categoryWasManuallySelected = false;
+      _categoryMemoryApplied = false;
+      if (autoCategory != null &&
+          _categories.any((category) => category.id == autoCategory)) {
+        _selectedCategory = autoCategory;
+      }
+    });
+
+    await _applySavedMerchantCategory(trimmed, revision: revision);
+
+    if (!mounted || revision != _merchantQueryRevision) return;
     setState(() => _isSearchingMerchants = true);
     try {
-      final results = await _merchantService.searchMerchants(trimmed, countryCode: _selectedRegion);
-      if (mounted) {
+      final results = await _merchantService.searchMerchants(
+        trimmed,
+        countryCode: _selectedRegion,
+      );
+      if (mounted && revision == _merchantQueryRevision) {
         setState(() {
           _merchantCandidates = results;
           _isSearchingMerchants = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isSearchingMerchants = false);
+      if (mounted && revision == _merchantQueryRevision) {
+        setState(() => _isSearchingMerchants = false);
+      }
     }
+  }
+
+  Future<void> _applySavedMerchantCategory(
+    String merchantName, {
+    required int revision,
+  }) async {
+    if (!mounted || revision != _merchantQueryRevision) return;
+    setState(() {
+      _entrySuggestions = [];
+      _shownEntrySuggestions.clear();
+      _categoryMemoryApplied = false;
+      if (_acceptedEntryMerchant !=
+          EntryPreferenceMemory.merchantKey(merchantName)) {
+        _acceptedEntryValues.clear();
+      }
+      if (_feedbackMerchant !=
+          EntryPreferenceMemory.merchantKey(merchantName)) {
+        _feedbackShownSuggestions.clear();
+      }
+    });
+    if (_memoryUserScope != SupabaseAuthService().currentUserId) {
+      _handleMemoryAccountChange();
+      return;
+    }
+    final normalized = _merchantService.analyzeMerchantText(merchantName);
+    final memoryMerchant = normalized.matchedBrand ?? normalized.cleanName;
+    final memory = _entryMemory;
+    try {
+      final type = _selectedType;
+      final currency = _getActiveCurrency();
+      final suggestions = await memory.suggest(
+        merchant: memoryMerchant,
+        type: type,
+        currency: currency,
+        categories: _categories.map((category) => category.id).toSet(),
+        // Shared-pocket roles are not exposed by the current mobile model.
+        pockets: SupabaseAuthService().isAuthenticated
+            ? _pockets
+                  .where((p) => !p.isShared && p.currency == currency)
+                  .map((p) => p.id)
+                  .toSet()
+            : {},
+        tags: _service.getAllTags().toSet(),
+      );
+      final pocketSuggestion = suggestions.firstWhereOrNull(
+        (item) => item.field == EntryField.pocket,
+      );
+      if (pocketSuggestion != null) {
+        suggestions.remove(pocketSuggestion);
+        unawaited(
+          _verifyPocketCandidate(
+            pocketSuggestion,
+            revision,
+            memory.userScope,
+            merchantName,
+            type,
+            currency,
+          ),
+        );
+      }
+      if (!mounted ||
+          revision != _merchantQueryRevision ||
+          memory.userScope != SupabaseAuthService().currentUserId ||
+          _titleController.text.trim() != merchantName.trim() ||
+          type != _selectedType ||
+          currency != _getActiveCurrency()) {
+        return;
+      }
+      setState(() {
+        _entrySuggestions = suggestions;
+        for (final item in suggestions) {
+          if (item.field != EntryField.category) {
+            _shownEntrySuggestions[item.field] = item.value;
+          }
+        }
+      });
+      final suggestion = suggestions
+          .firstWhereOrNull((s) => s.field == EntryField.category)
+          ?.evidence;
+      final preferredCategory = suggestion?.isEligible == true
+          ? suggestion!.valueId
+          : null;
+      if (mounted &&
+          memory.userScope == SupabaseAuthService().currentUserId &&
+          revision == _merchantQueryRevision &&
+          widget.transaction == null &&
+          !_categoryWasManuallySelected &&
+          _titleController.text.trim() == merchantName.trim() &&
+          preferredCategory != null &&
+          _categories.any((category) => category.id == preferredCategory)) {
+        setState(() {
+          _selectedCategory = preferredCategory;
+          _selectedSubcategoryId = null;
+          _categoryMemoryApplied = true;
+          _shownEntrySuggestions[EntryField.category] = preferredCategory;
+          _categoryMemoryEvidence =
+              '${(suggestion!.weightedShare * 100).round()}% weighted preference share '
+              'from ${suggestion.effectiveEvidence.toStringAsFixed(1)} effective corrections. '
+              'Not a probability.';
+        });
+      }
+    } catch (error) {
+      if (mounted && revision == _merchantQueryRevision) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not read local merchant category memory: $error',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _verifyPocketCandidate(
+    EntrySuggestion item,
+    int revision,
+    String? scope,
+    String merchant,
+    TransactionType type,
+    String currency,
+  ) async {
+    bool current() =>
+        mounted &&
+        scope != null &&
+        scope == SupabaseAuthService().currentUserId &&
+        revision == _merchantQueryRevision &&
+        merchant.trim() == _titleController.text.trim() &&
+        type == _selectedType &&
+        currency == _getActiveCurrency() &&
+        _learningEnabled;
+    try {
+      final verified = Pocket.fromJson(
+        await _apiDataService.getOwnedPocket(item.value),
+      );
+      if (!current()) return;
+      if (verified.id != item.value ||
+          verified.currency != currency ||
+          verified.isShared ||
+          !_pockets.any((p) => p.id == item.value)) {
+        throw StateError('Pocket is unavailable');
+      }
+      setState(() {
+        _pockets = [
+          for (final p in _pockets) p.id == verified.id ? verified : p,
+        ];
+        _entrySuggestions = [..._entrySuggestions, item];
+        _shownEntrySuggestions[item.field] = item.value;
+      });
+    } catch (error) {
+      if (mounted && current()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pocket suggestion withheld; access could not be verified: $error',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  void _handleMemoryAccountChange() {
+    final currentScope = SupabaseAuthService().currentUserId;
+    if (!mounted || currentScope == _memoryUserScope) return;
+    final dialog = _memoryDialogContext;
+    if (dialog != null && dialog.mounted) Navigator.of(dialog).pop();
+    _memoryDialogContext = null;
+    setState(() {
+      _memoryUserScope = currentScope;
+      ++_merchantQueryRevision;
+      _categoryMemoryApplied = false;
+      _memoryDecayEnabled = false;
+      _memoryDecaySaving = false;
+      _entrySuggestions = [];
+      _explicitEntryFields.clear();
+      _acceptedEntryValues.clear();
+      _shownEntrySuggestions.clear();
+      _learningEnabled = true;
+      _feedbackShownSuggestions.clear();
+      _learningSaving = false;
+      _pockets = [];
+      _selectedPocketId = null;
+      _categoryWasManuallySelected = false;
+      _selectedSubcategoryId = null;
+      _merchantCandidates = [];
+      _isSearchingMerchants = false;
+      _selectedCategory = _categories.isNotEmpty
+          ? _categories.first.id
+          : 'food';
+    });
+    unawaited(_loadMemoryDecaySetting());
+  }
+
+  Future<void> _loadMemoryDecaySetting() async {
+    final memory = _merchantCategoryMemory;
+    final revision = ++_memorySettingsRevision;
+    try {
+      final enabled = await memory.isDecayEnabled();
+      final learningEnabled = await _entryMemory.isEnabled();
+      if (mounted &&
+          revision == _memorySettingsRevision &&
+          memory.userScope == SupabaseAuthService().currentUserId) {
+        setState(() {
+          _memoryDecayEnabled = enabled;
+          _learningEnabled = learningEnabled;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not read local decay setting: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _setMemoryDecay(bool enabled) async {
+    final memory = _merchantCategoryMemory;
+    final revision = ++_memorySettingsRevision;
+    ++_merchantQueryRevision;
+    setState(() {
+      _memoryDecaySaving = true;
+      _isSearchingMerchants = false;
+    });
+    try {
+      await memory.setDecayEnabled(enabled);
+      if (!mounted ||
+          revision != _memorySettingsRevision ||
+          memory.userScope != SupabaseAuthService().currentUserId) {
+        return;
+      }
+      setState(() {
+        _memoryDecayEnabled = enabled;
+        // Policy changes never rewrite a category already displayed in the form.
+        _categoryMemoryApplied = false;
+        _entrySuggestions = [];
+        _shownEntrySuggestions.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save local decay setting: $error')),
+        );
+      }
+    } finally {
+      if (mounted && revision == _memorySettingsRevision) {
+        setState(() => _memoryDecaySaving = false);
+      }
+    }
+  }
+
+  Future<void> _forgetMerchantPreference({bool resetAll = false}) async {
+    final memory = _entryMemory;
+    final normalized = _merchantService.analyzeMerchantText(
+      _titleController.text,
+    );
+    final merchant = normalized.matchedBrand ?? normalized.cleanName;
+    try {
+      ++_merchantQueryRevision;
+      if (resetAll) {
+        await memory.reset();
+      } else {
+        await memory.forget(merchant);
+      }
+      if (!mounted || memory.userScope != SupabaseAuthService().currentUserId) {
+        return;
+      }
+      setState(() {
+        _categoryMemoryApplied = false;
+        _categoryWasManuallySelected = false;
+        _entrySuggestions = [];
+        _explicitEntryFields.clear();
+        _acceptedEntryValues.clear();
+        _shownEntrySuggestions.clear();
+        _feedbackShownSuggestions.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            resetAll
+                ? 'Local entry memory cleared for this account.'
+                : 'Merchant preference forgotten. Current category unchanged.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not clear local entry memory: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _setLearningEnabled(bool enabled) async {
+    final memory = _entryMemory;
+    final revision = ++_memorySettingsRevision;
+    setState(() => _learningSaving = true);
+    try {
+      await memory.setEnabled(enabled);
+      if (!mounted ||
+          revision != _memorySettingsRevision ||
+          memory.userScope != SupabaseAuthService().currentUserId) {
+        return;
+      }
+      setState(() {
+        ++_merchantQueryRevision;
+        _learningEnabled = enabled;
+        _feedbackShownSuggestions.clear();
+        _categoryMemoryApplied = false;
+        _entrySuggestions = [];
+        _shownEntrySuggestions.clear();
+        _feedbackShownSuggestions.clear();
+        _acceptedEntryValues.clear();
+        _explicitEntryFields.clear();
+        _categoryWasManuallySelected = false;
+        _isSearchingMerchants = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update local learning: $error')),
+        );
+      }
+    } finally {
+      if (mounted && revision == _memorySettingsRevision) {
+        setState(() => _learningSaving = false);
+      }
+    }
+  }
+
+  Future<void> _inspectEntryMemory() async {
+    final memory = _entryMemory;
+    try {
+      final merchants = await memory.inspectMerchants();
+      final details = <String, List<String>>{};
+      for (final merchant in merchants) {
+        details[merchant] = await memory.inspectDetails(merchant);
+      }
+      if (!mounted || memory.userScope != SupabaseAuthService().currentUserId) {
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          _memoryDialogContext = dialogContext;
+          return StatefulBuilder(
+            builder: (context, update) => AlertDialog(
+              title: const Text('Local entry memory'),
+              content: SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Local evidence only. Clearing it never changes transactions or balances.',
+                      ),
+                      if (merchants.isEmpty)
+                        const Text('No learned preferences yet.'),
+                      for (final merchant in merchants)
+                        ExpansionTile(
+                          title: Text(merchant),
+                          children: [
+                            for (final detail in details[merchant]!)
+                              Text(detail),
+                            TextButton(
+                              onPressed: () async {
+                                if (memory.userScope !=
+                                    SupabaseAuthService().currentUserId) {
+                                  return;
+                                }
+                                try {
+                                  await memory.forget(merchant);
+                                  if (!mounted ||
+                                      !dialogContext.mounted ||
+                                      memory.userScope !=
+                                          SupabaseAuthService().currentUserId) {
+                                    return;
+                                  }
+                                  update(() => merchants.remove(merchant));
+                                  setState(() {
+                                    _entrySuggestions = [];
+                                    _categoryMemoryApplied = false;
+                                    _categoryWasManuallySelected = false;
+                                    _explicitEntryFields.clear();
+                                    _acceptedEntryValues.clear();
+                                    _shownEntrySuggestions.clear();
+                                    ++_merchantQueryRevision;
+                                  });
+                                } catch (error) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(
+                                      this.context,
+                                    ).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Could not forget local preference: $error',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text('Forget merchant'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not inspect local memory: $error')),
+        );
+      }
+    } finally {
+      _memoryDialogContext = null;
+    }
+  }
+
+  Future<void> _applyEntrySuggestion(EntrySuggestion item) async {
+    final scope = SupabaseAuthService().currentUserId;
+    final merchant = EntryPreferenceMemory.merchantKey(_titleController.text);
+    final currency = _getActiveCurrency();
+    final type = _selectedType;
+    final revision = _merchantQueryRevision;
+    bool stillCurrent() =>
+        mounted &&
+        scope == SupabaseAuthService().currentUserId &&
+        merchant == EntryPreferenceMemory.merchantKey(_titleController.text) &&
+        currency == _getActiveCurrency() &&
+        type == _selectedType &&
+        revision == _merchantQueryRevision &&
+        _learningEnabled &&
+        _entrySuggestions.contains(item);
+    if (!stillCurrent()) return;
+    try {
+      if (item.field == EntryField.pocket) {
+        if (scope == null) throw StateError('Sign in to verify pocket access');
+        final verified = Pocket.fromJson(
+          await _apiDataService.getOwnedPocket(item.value),
+        );
+        if (!stillCurrent()) return;
+        if (verified.id != item.value ||
+            verified.currency != currency ||
+            verified.isShared ||
+            !_pockets.any((p) => p.id == item.value)) {
+          throw StateError(
+            'Suggested pocket is unavailable in this transaction context',
+          );
+        }
+        setState(() {
+          _pockets = [
+            for (final p in _pockets) p.id == verified.id ? verified : p,
+          ];
+          _selectedPocketId = int.parse(verified.id);
+        });
+      } else if (item.field == EntryField.amount) {
+        final amount = double.tryParse(item.value);
+        if (amount == null || !amount.isFinite || amount <= 0) {
+          throw StateError('Suggested amount is invalid');
+        }
+        setState(() => _amountController.text = item.value);
+      } else if (item.field == EntryField.note) {
+        if (_descriptionController.text.trim().isNotEmpty) {
+          final replace = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Replace current note?'),
+              content: const Text(
+                'Use the suggested note instead of the current draft note.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Use note'),
+                ),
+              ],
+            ),
+          );
+          if (replace != true || !stillCurrent()) return;
+        }
+        setState(() => _descriptionController.text = item.value);
+      } else if (item.field == EntryField.tag) {
+        if (!_service.getAllTags().contains(item.value)) {
+          throw StateError('Suggested tag is no longer available');
+        }
+        setState(
+          () => _descriptionController.text = TagUtils.append(
+            _descriptionController.text,
+            item.value,
+          ),
+        );
+      }
+      if (!stillCurrent()) return;
+      if (item.field == EntryField.tag) {
+        _acceptedEntryValues.putIfAbsent(item.field, () => {}).add(item.value);
+      } else {
+        _acceptedEntryValues[item.field] = {item.value};
+      }
+      _feedbackShownSuggestions.remove(item.field);
+      _acceptedEntryMerchant = merchant;
+      _explicitEntryFields.remove(item.field);
+    } catch (error) {
+      if (mounted && stillCurrent()) {
+        if (item.field == EntryField.pocket) {
+          setState(() {
+            _entrySuggestions.remove(item);
+            _shownEntrySuggestions.remove(item.field);
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not apply local suggestion: $error')),
+        );
+      }
+    }
+  }
+
+  Widget _buildEntrySuggestions() {
+    final suggestions = _entrySuggestions
+        .where((s) => s.field != EntryField.category)
+        .toList();
+    if (suggestions.isEmpty || !_learningEnabled || _isSplitMode) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('On-device suggestions · tap to apply'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final item in suggestions)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300, minHeight: 48),
+                child: TextButton(
+                  key: ValueKey(
+                    'entry_suggestion_${item.field.name}_${item.value}',
+                  ),
+                  onPressed: () => _applyEntrySuggestion(item),
+                  child: Text(
+                    switch (item.field) {
+                      EntryField.pocket =>
+                        'Use pocket: ${_pockets.firstWhereOrNull((p) => p.id == item.value)?.name ?? item.value} (verify access)',
+                      EntryField.amount =>
+                        'Use amount: ${_getActiveCurrency()} ${item.value}',
+                      EntryField.note => 'Use note: ${item.value}',
+                      EntryField.tag => 'Add tag: #${item.value}',
+                      EntryField.category => item.value,
+                    },
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
   }
 
   void _showRequestMerchantDialog(String initialName) {
@@ -407,12 +1261,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       context: context,
       builder: (mCtx) => StatefulBuilder(
         builder: (mCtx, setMState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Row(
             children: [
               Icon(Icons.storefront, size: 22, color: Color(0xFF9333EA)),
               SizedBox(width: 8),
-              Text('Request Merchant', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'Request Merchant',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
             ],
           ),
           content: SingleChildScrollView(
@@ -453,7 +1312,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           name: name,
                           countryCode: 'ID',
                         );
-                        final ticket = (res['ticketCode'] ?? res['ticket_code'] ?? 'MRC') as String;
+                        final ticket =
+                            (res['ticketCode'] ?? res['ticket_code'] ?? 'MRC')
+                                as String;
                         if (!mounted) return;
                         if (mCtx.mounted) {
                           Navigator.pop(mCtx);
@@ -462,31 +1323,40 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           _titleController.text = name;
                           _merchantCandidates = [];
                         });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Merchant request $ticket submitted!'),
-                              action: SnackBarAction(
-                                label: 'View',
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(builder: (_) => const MasterDataRequestsScreen()),
-                                  );
-                                },
-                              ),
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Merchant request $ticket submitted!',
                             ),
-                          );
+                            action: SnackBarAction(
+                              label: 'View',
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const MasterDataRequestsScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        );
                       } catch (e) {
                         setMState(() => submitting = false);
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed: $e')),
-                          );
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text('Failed: $e')));
                         }
                       }
                     },
               child: submitting
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('Submit Request'),
             ),
           ],
@@ -498,8 +1368,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadMemoryDecaySetting());
+    try {
+      _memoryAuthSubscription = SupabaseAuthService().authStateChanges.listen(
+        (_) => _handleMemoryAccountChange(),
+      );
+    } on AssertionError {
+      debugPrint(
+        'Local learning account stream unavailable before auth initialization',
+      );
+    }
     _pockets = _pocketService.getAll();
-    _correctionReasonController = TextEditingController(text: widget.transaction?.correctionReason ?? '');
+    _correctionReasonController = TextEditingController(
+      text: widget.transaction?.correctionReason ?? '',
+    );
     if (widget.transaction != null) {
       _titleController = TextEditingController(text: widget.transaction!.title);
       _amountController = TextEditingController(
@@ -515,7 +1397,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _selectedInstitution = widget.transaction!.institution;
       _attachmentUrl = widget.transaction!.attachmentUrl;
       _isSplitMode = widget.transaction!.isSplit;
-      _splits = widget.transaction!.splits != null ? List.from(widget.transaction!.splits!) : [];
+      _splits = widget.transaction!.splits != null
+          ? List.from(widget.transaction!.splits!)
+          : [];
     } else {
       _titleController = TextEditingController(text: widget.initialTitle ?? '');
       _amountController = TextEditingController(
@@ -526,7 +1410,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _descriptionController = TextEditingController();
       _selectedDate = widget.initialDate ?? DateTime.now();
       _selectedType = widget.initialType ?? TransactionType.expense;
-      _selectedPocketId = widget.initialPocketId ?? (_pockets.isNotEmpty ? int.tryParse(_pockets.first.id) : null);
+      _selectedPocketId =
+          widget.initialPocketId ??
+          (_pockets.isNotEmpty ? int.tryParse(_pockets.first.id) : null);
       _selectedCategory = 'food';
       _selectedInstitution = 'Cash';
       _loadRecentPreferences();
@@ -545,17 +1431,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _loadExistingAttestation() async {
-    if (widget.transaction?.attachmentUrl == null && widget.transaction?.id == null) return;
+    if (widget.transaction?.attachmentUrl == null &&
+        widget.transaction?.id == null)
+      return;
     try {
       if (widget.transaction?.attachmentUrl != null) {
-        final att = await _attestationService.getAttestation(widget.transaction!.attachmentUrl!);
+        final att = await _attestationService.getAttestation(
+          widget.transaction!.attachmentUrl!,
+        );
         if (att != null && mounted) {
           setState(() => _receiptAttestation = att);
           return;
         }
       }
       if (widget.transaction != null) {
-        final list = await _attestationService.getAttestationsForTransaction(widget.transaction!.id);
+        final list = await _attestationService.getAttestationsForTransaction(
+          widget.transaction!.id,
+        );
         if (list.isNotEmpty && mounted) {
           setState(() => _receiptAttestation = list.first);
         }
@@ -574,7 +1466,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     });
 
     final dummyBytes = Uint8List.fromList(
-      utf8.encode('PEGGY_PROVENANCE_RECEIPT_${DateTime.now().millisecondsSinceEpoch}_$fileName'),
+      utf8.encode(
+        'PEGGY_PROVENANCE_RECEIPT_${DateTime.now().millisecondsSinceEpoch}_$fileName',
+      ),
     );
 
     try {
@@ -583,10 +1477,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         fileName: fileName,
         mimeType: mimeType,
         transactionId: widget.transaction?.id,
-        extraMetadata: {
-          'source': 'camera_receipt_capture',
-          'isSample': true,
-        },
+        extraMetadata: {'source': 'camera_receipt_capture', 'isSample': true},
       );
 
       if (mounted) {
@@ -599,6 +1490,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   void dispose() {
+    _memoryAuthSubscription?.cancel();
     _amountFocusNode.removeListener(_onAmountFocusChanged);
     _amountController.removeListener(_onAmountChanged);
     _amountFocusNode.dispose();
@@ -690,6 +1582,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  void _reloadEntryDraftMemory() {
+    _explicitEntryFields.clear();
+    _feedbackShownSuggestions.clear();
+    _acceptedEntryValues.clear();
+    _shownEntrySuggestions.clear();
+    _categoryWasManuallySelected = false;
+    final revision = ++_merchantQueryRevision;
+    unawaited(
+      _applySavedMerchantCategory(
+        _titleController.text.trim(),
+        revision: revision,
+      ),
+    );
+  }
+
   Future<void> _scanQris() async {
     final qrisData = await Navigator.push<QrisData>(
       context,
@@ -720,9 +1627,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           _selectedCategory = categoryId;
         }
 
-        final cityInfo = qrisData.merchantCity != null ? 'Location: ${qrisData.merchantCity}' : '';
-        final acquirerInfo = qrisData.acquirerName != null ? 'Acquirer: ${qrisData.acquirerName}' : '';
-        final details = [cityInfo, acquirerInfo].where((s) => s.isNotEmpty).join(' • ');
+        final cityInfo = qrisData.merchantCity != null
+            ? 'Location: ${qrisData.merchantCity}'
+            : '';
+        final acquirerInfo = qrisData.acquirerName != null
+            ? 'Acquirer: ${qrisData.acquirerName}'
+            : '';
+        final details = [
+          cityInfo,
+          acquirerInfo,
+        ].where((s) => s.isNotEmpty).join(' • ');
         if (details.isNotEmpty) {
           _descriptionController.text = details;
         }
@@ -730,8 +1644,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         // Auto-match pocket if QRIS acquirer is identified
         if (qrisData.acquirerInstitutionId != null) {
           final matchedPocket = _pockets.firstWhereOrNull(
-            (p) => p.institutionId == qrisData.acquirerInstitutionId ||
-                   p.name.toLowerCase().contains(qrisData.acquirerName?.toLowerCase() ?? ''),
+            (p) =>
+                p.institutionId == qrisData.acquirerInstitutionId ||
+                p.name.toLowerCase().contains(
+                  qrisData.acquirerName?.toLowerCase() ?? '',
+                ),
           );
           if (matchedPocket != null) {
             _selectedPocketId = int.tryParse(matchedPocket.id);
@@ -739,6 +1656,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         }
       });
 
+      _reloadEntryDraftMemory();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -754,6 +1672,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   Future<void> _saveTransaction({BankAppInfo? launchBankApp}) async {
+    _handleMemoryAccountChange();
+    final learningScope = SupabaseAuthService().currentUserId;
     if (_titleController.text.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -778,14 +1698,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (AmountExpressionParser.isMathExpression(rawAmountText)) {
       final evaluated = AmountExpressionParser.tryEvaluate(rawAmountText);
       if (evaluated != null && evaluated > 0) {
-        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(_getActiveCurrency());
-        final formatted = AmountExpressionParser.formatAmount(evaluated, isZeroDecimal: isZeroDec);
+        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(
+          _getActiveCurrency(),
+        );
+        final formatted = AmountExpressionParser.formatAmount(
+          evaluated,
+          isZeroDecimal: isZeroDec,
+        );
         _amountController.text = formatted;
         _inlineCalcResult = null;
       }
     }
 
-    final amount = double.tryParse(_amountController.text.replaceAll(',', '').trim());
+    final amount = double.tryParse(
+      _amountController.text.replaceAll(',', '').trim(),
+    );
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a valid amount')),
@@ -810,7 +1737,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('High-value transaction requires step-up authorization.'),
+              content: Text(
+                'High-value transaction requires step-up authorization.',
+              ),
               backgroundColor: Colors.redAccent,
             ),
           );
@@ -824,7 +1753,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Please add at least 2 category splits or turn off Split Mode.'),
+              content: Text(
+                'Please add at least 2 category splits or turn off Split Mode.',
+              ),
               backgroundColor: Colors.redAccent,
             ),
           );
@@ -857,18 +1788,33 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       date: _selectedDate,
       pocketId: _selectedPocketId,
       description: _descriptionController.text.isEmpty
-          ? null : _descriptionController.text,
+          ? null
+          : _descriptionController.text,
       institution: _selectedInstitution,
       attachmentUrl: _attachmentUrl,
       splits: _isSplitMode ? _splits : null,
     );
+    final learningFields = {
+      ..._explicitEntryFields,
+      if (_categoryWasManuallySelected) EntryField.category,
+    };
+    final learningAcceptedValues = {
+      for (final entry in _acceptedEntryValues.entries)
+        entry.key: Set<String>.of(entry.value),
+    };
+    final learningShownSuggestions = Map<EntryField, String>.of(
+      _feedbackShownSuggestions,
+    );
+    final learningCurrency = _getActiveCurrency();
 
     // Persist recent selections for rapid future entries
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (_selectedPocketId != null) await prefs.setInt('recent_pocket_id', _selectedPocketId!);
+      if (_selectedPocketId != null)
+        await prefs.setInt('recent_pocket_id', _selectedPocketId!);
       await prefs.setString('recent_category_id', _selectedCategory);
-      if (_selectedInstitution != null) await prefs.setString('recent_institution', _selectedInstitution!);
+      if (_selectedInstitution != null)
+        await prefs.setString('recent_institution', _selectedInstitution!);
     } catch (_) {}
 
     if (widget.transaction != null) {
@@ -880,7 +1826,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         version: widget.transaction!.version,
         correctionReason: reason,
       );
-      await _service.updateTransaction(updatedTx, reason: reason, originalTx: widget.transaction);
+      await _service.updateTransaction(
+        updatedTx,
+        reason: reason,
+        originalTx: widget.transaction,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -905,15 +1855,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     }
 
+    if (!_isSplitMode && learningScope == SupabaseAuthService().currentUserId) {
+      try {
+        final preferences = EntryPreferenceMemory(userScope: learningScope);
+        await preferences.recordSaved(
+          savedTransaction: transaction,
+          currency: learningCurrency,
+          explicitFields: learningFields,
+          shownSuggestions: learningShownSuggestions,
+          acceptedValues: learningAcceptedValues,
+        );
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Transaction saved, but local entry preferences were not saved: $error',
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     // Persist linked attestation if present
     if (_receiptAttestation != null) {
       try {
         await _attestationService.attestReceiptBytes(
-          imageBytes: Uint8List.fromList(utf8.encode('PEGGY_PROVENANCE_RECEIPT_${_receiptAttestation!.receiptId}')),
+          imageBytes: Uint8List.fromList(
+            utf8.encode(
+              'PEGGY_PROVENANCE_RECEIPT_${_receiptAttestation!.receiptId}',
+            ),
+          ),
           receiptId: _receiptAttestation!.receiptId,
           fileName: _receiptAttestation!.fileName,
           transactionId: transaction.id,
-          userId: transaction.userId.isNotEmpty ? transaction.userId : 'default_user',
+          userId: transaction.userId.isNotEmpty
+              ? transaction.userId
+              : 'default_user',
           mimeType: _receiptAttestation!.mimeType,
         );
       } catch (_) {}
@@ -949,7 +1928,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         setState(() {
           _categories = list;
           if (!_categories.any((c) => c.id == _selectedCategory)) {
-            _selectedCategory = _categories.isNotEmpty ? _categories.first.id : _selectedCategory;
+            _selectedCategory = _categories.isNotEmpty
+                ? _categories.first.id
+                : _selectedCategory;
           }
         });
       }
@@ -962,23 +1943,35 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         });
       }
     }
+    final merchantName = _titleController.text.trim();
+    if (mounted && widget.transaction == null && merchantName.length >= 2) {
+      final revision = ++_merchantQueryRevision;
+      await _applySavedMerchantCategory(merchantName, revision: revision);
+    }
   }
 
   Future<void> _loadInstitutions() async {
     try {
-      final list = await _institutionService.fetchInstitutions(countryCode: _selectedRegion);
+      final list = await _institutionService.fetchInstitutions(
+        countryCode: _selectedRegion,
+      );
       if (mounted) {
         setState(() {
           _institutions = list;
-          if (_selectedInstitution == null || !_institutions.any((i) => i.name == _selectedInstitution)) {
-            _selectedInstitution = _institutions.isNotEmpty ? _institutions.first.name : 'Cash';
+          if (_selectedInstitution == null ||
+              !_institutions.any((i) => i.name == _selectedInstitution)) {
+            _selectedInstitution = _institutions.isNotEmpty
+                ? _institutions.first.name
+                : 'Cash';
           }
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _institutions = _institutionService.getPrioritizedInstitutions(countryCode: _selectedRegion);
+          _institutions = _institutionService.getPrioritizedInstitutions(
+            countryCode: _selectedRegion,
+          );
         });
       }
     }
@@ -1001,7 +1994,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   Icon(Icons.auto_awesome, color: Colors.deepPurple),
                   SizedBox(width: 8),
-                  Text('✨ Smart AI Receipt & Quick Input', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                  Text(
+                    '✨ Smart AI Receipt & Quick Input',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -1010,14 +2006,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
               ),
               const SizedBox(height: 14),
-              const Text('Quick Test Samples:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+              const Text(
+                'Quick Test Samples:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: [
                   ActionChip(
-                    avatar: const Icon(Icons.auto_awesome, size: 15, color: Colors.deepPurple),
+                    avatar: const Icon(
+                      Icons.auto_awesome,
+                      size: 15,
+                      color: Colors.deepPurple,
+                    ),
                     label: const Text('Natural: 45k Kopi Kenangan BCA'),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -1029,7 +2032,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     label: const Text('Receipt: Starbucks Rp 65.000'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('STARBUCKS COFFEE INDONESIA\n17/10/2026\nCaramel Macchiato 65.000\nTOTAL Rp 65.000\nPayment: QRIS');
+                      _applyReceiptText(
+                        'STARBUCKS COFFEE INDONESIA\n17/10/2026\nCaramel Macchiato 65.000\nTOTAL Rp 65.000\nPayment: QRIS',
+                      );
                     },
                   ),
                   ActionChip(
@@ -1037,39 +2042,65 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     label: const Text('Receipt: Indomaret Rp 128.500'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('INDOMARET POINT\n17/10/2026 14:20\nSusu UHT 22.000\nRoti 15.000\nBeras 91.500\nTOTAL BAYAR: 128.500');
+                      _applyReceiptText(
+                        'INDOMARET POINT\n17/10/2026 14:20\nSusu UHT 22.000\nRoti 15.000\nBeras 91.500\nTOTAL BAYAR: 128.500',
+                      );
                     },
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.travel_explore, size: 15, color: Colors.teal),
+                    avatar: const Icon(
+                      Icons.travel_explore,
+                      size: 15,
+                      color: Colors.teal,
+                    ),
                     label: const Text(r'Singapore: Toast Box S$ 19.08'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('TOAST BOX MARINA BAY SANDS\nSINGAPORE\n18/10/2026\nKaya Toast Set S\$ 6.20\nLaksa Noodle S\$ 8.90\nSubtotal S\$ 17.50\nGST 9% S\$ 1.58\nTOTAL: S\$ 19.08');
+                      _applyReceiptText(
+                        'TOAST BOX MARINA BAY SANDS\nSINGAPORE\n18/10/2026\nKaya Toast Set S\$ 6.20\nLaksa Noodle S\$ 8.90\nSubtotal S\$ 17.50\nGST 9% S\$ 1.58\nTOTAL: S\$ 19.08',
+                      );
                     },
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.flight_takeoff, size: 15, color: Colors.amber),
+                    avatar: const Icon(
+                      Icons.flight_takeoff,
+                      size: 15,
+                      color: Colors.amber,
+                    ),
                     label: const Text('Tokyo: 7-Eleven ¥ 1,280'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('7-ELEVEN SHIBUYA TOKYO\n2026-10-19\nOnigiri ¥ 320\nBento Box ¥ 680\nGreen Tea ¥ 280\n合計: ¥ 1,280');
+                      _applyReceiptText(
+                        '7-ELEVEN SHIBUYA TOKYO\n2026-10-19\nOnigiri ¥ 320\nBento Box ¥ 680\nGreen Tea ¥ 280\n合計: ¥ 1,280',
+                      );
                     },
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.euro, size: 15, color: Colors.blue),
+                    avatar: const Icon(
+                      Icons.euro,
+                      size: 15,
+                      color: Colors.blue,
+                    ),
                     label: const Text('Paris: Café € 18.50'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('CAFÉ DE FLORE PARIS\n20/10/2026\nCroissant 3,50 €\nCafé Crème 6,50 €\nTarte Tatin 8,50 €\nTOTAL TTC: 18,50 €');
+                      _applyReceiptText(
+                        'CAFÉ DE FLORE PARIS\n20/10/2026\nCroissant 3,50 €\nCafé Crème 6,50 €\nTarte Tatin 8,50 €\nTOTAL TTC: 18,50 €',
+                      );
                     },
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.attach_money, size: 15, color: Colors.green),
+                    avatar: const Icon(
+                      Icons.attach_money,
+                      size: 15,
+                      color: Colors.green,
+                    ),
                     label: const Text(r'New York: Blue Bottle US$ 11.16'),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _applyReceiptText('BLUE BOTTLE COFFEE NEW YORK\n10/21/2026\nDrip Coffee US\$ 4.75\nLiege Waffle US\$ 5.50\nTax US\$ 0.91\nGRAND TOTAL: US\$ 11.16');
+                      _applyReceiptText(
+                        'BLUE BOTTLE COFFEE NEW YORK\n10/21/2026\nDrip Coffee US\$ 4.75\nLiege Waffle US\$ 5.50\nTax US\$ 0.91\nGRAND TOTAL: US\$ 11.16',
+                      );
                     },
                   ),
                 ],
@@ -1078,7 +2109,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               TextField(
                 decoration: const InputDecoration(
                   labelText: 'Natural text or raw receipt OCR',
-                  hintText: 'e.g. 50k lunch at McD from BCA, or paste receipt...',
+                  hintText:
+                      'e.g. 50k lunch at McD from BCA, or paste receipt...',
                   border: OutlineInputBorder(),
                 ),
                 maxLines: 3,
@@ -1110,15 +2142,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           _amountController.text = isZeroDec
               ? nlDraft.amount!.toStringAsFixed(0)
               : (nlDraft.amount! % 1 == 0
-                  ? nlDraft.amount!.toInt().toString()
-                  : nlDraft.amount!.toStringAsFixed(2));
+                    ? nlDraft.amount!.toInt().toString()
+                    : nlDraft.amount!.toStringAsFixed(2));
           if (nlDraft.date != null) _selectedDate = nlDraft.date!;
-          if (nlDraft.category != null && _categories.any((c) => c.id == nlDraft.category)) {
+          if (nlDraft.category != null &&
+              _categories.any((c) => c.id == nlDraft.category)) {
             _selectedCategory = nlDraft.category!;
           }
           if (nlDraft.pocketName != null) {
             final matchedPocket = _pockets.cast<Pocket?>().firstWhere(
-              (p) => p != null && p.name.toLowerCase().contains(nlDraft.pocketName!.toLowerCase()),
+              (p) =>
+                  p != null &&
+                  p.name.toLowerCase().contains(
+                    nlDraft.pocketName!.toLowerCase(),
+                  ),
               orElse: () => null,
             );
             if (matchedPocket != null) {
@@ -1127,9 +2164,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           }
         });
 
+        _reloadEntryDraftMemory();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✨ AI Parsed: ${nlDraft.title ?? "Expense"} • ${nlDraft.amount!.toStringAsFixed(0)}'),
+            content: Text(
+              '✨ AI Parsed: ${nlDraft.title ?? "Expense"} • ${nlDraft.amount!.toStringAsFixed(0)}',
+            ),
             backgroundColor: Colors.deepPurple,
           ),
         );
@@ -1145,34 +2185,40 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         _titleController.text = parsed.merchantName!;
       }
       if (parsed.amount != null && parsed.amount! > 0) {
-        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(parsed.currency ?? activeCurrency);
+        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(
+          parsed.currency ?? activeCurrency,
+        );
         _amountController.text = isZeroDec
             ? parsed.amount!.toStringAsFixed(0)
             : (parsed.amount! % 1 == 0
-                ? parsed.amount!.toInt().toString()
-                : parsed.amount!.toStringAsFixed(2));
+                  ? parsed.amount!.toInt().toString()
+                  : parsed.amount!.toStringAsFixed(2));
       }
       if (parsed.date != null) {
         _selectedDate = parsed.date!;
       }
-      if (parsed.category != null && _categories.any((c) => c.id == parsed.category)) {
+      if (parsed.category != null &&
+          _categories.any((c) => c.id == parsed.category)) {
         _selectedCategory = parsed.category!;
       }
       if (parsed.isForeignCurrency) {
         _detectedReceiptCurrency = parsed.currency;
         _detectedReceiptForeignAmount = parsed.amount;
-        _detectedReceiptSymbol = parsed.currencySymbol ??
+        _detectedReceiptSymbol =
+            parsed.currencySymbol ??
             CurrencyAmountHelper.getSymbol(parsed.currency!);
       }
     });
 
+    _reloadEntryDraftMemory();
     if (parsed.isForeignCurrency && parsed.currency != activeCurrency) {
-      final sym = parsed.currencySymbol ??
+      final sym =
+          parsed.currencySymbol ??
           CurrencyAmountHelper.getSymbol(parsed.currency!);
       final amtStr = parsed.amount != null
           ? (CurrencyAmountHelper.isZeroDecimal(parsed.currency!)
-              ? parsed.amount!.toStringAsFixed(0)
-              : parsed.amount!.toStringAsFixed(2))
+                ? parsed.amount!.toStringAsFixed(0)
+                : parsed.amount!.toStringAsFixed(2))
           : '';
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1284,7 +2330,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 16),
 
               // Title / Merchant Field
+              _buildRecentMerchantPicks(),
               TextField(
+                key: const ValueKey('transaction_title_merchant_field'),
                 controller: _titleController,
                 onChanged: _searchMerchants,
                 decoration: InputDecoration(
@@ -1296,7 +2344,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   suffixIcon: _isSearchingMerchants
                       ? const Padding(
                           padding: EdgeInsets.all(12),
-                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         )
                       : null,
                 ),
@@ -1316,7 +2368,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     children: [
                       const Text(
                         'Plausible Existing Merchants:',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.amber,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Wrap(
@@ -1324,19 +2380,44 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         runSpacing: 4,
                         children: _merchantCandidates.map((m) {
                           final name = m['name'] as String? ?? '';
-                          final matchType = m['matchType'] as String? ?? 'FUZZY';
+                          final matchType =
+                              m['matchType'] as String? ?? 'FUZZY';
                           return ActionChip(
-                            avatar: Icon(Icons.storefront, size: 14, color: Colors.amber.shade900),
+                            avatar: Icon(
+                              Icons.storefront,
+                              size: 14,
+                              color: Colors.amber.shade900,
+                            ),
                             label: Text(
                               '$name ($matchType)',
-                              style: TextStyle(fontSize: 11, color: Colors.amber.shade900, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.amber.shade900,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             backgroundColor: Colors.white,
-                            onPressed: () {
+                            onPressed: () async {
                               setState(() {
                                 _titleController.text = name;
                                 _merchantCandidates = [];
+                                _categoryWasManuallySelected = false;
+                                _categoryMemoryApplied = false;
+                                final inferredCategory = _merchantService
+                                    .inferCategoryForMerchant(name);
+                                if (inferredCategory != null &&
+                                    _categories.any(
+                                      (category) =>
+                                          category.id == inferredCategory,
+                                    )) {
+                                  _selectedCategory = inferredCategory;
+                                }
                               });
+                              final revision = ++_merchantQueryRevision;
+                              await _applySavedMerchantCategory(
+                                name,
+                                revision: revision,
+                              );
                             },
                           );
                         }).toList(),
@@ -1350,13 +2431,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                    ),
                     icon: const Icon(Icons.add_business_outlined, size: 15),
                     label: Text(
                       'Request "${_titleController.text.trim()}" as new merchant',
                       style: const TextStyle(fontSize: 12),
                     ),
-                    onPressed: () => _showRequestMerchantDialog(_titleController.text.trim()),
+                    onPressed: () => _showRequestMerchantDialog(
+                      _titleController.text.trim(),
+                    ),
                   ),
                 ),
               ],
@@ -1371,12 +2457,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       InkWell(
                         onTap: () {
                           setState(() {
-                            _selectedRegion = _selectedRegion == 'ID' ? 'GLOBAL' : 'ID';
+                            _selectedRegion = _selectedRegion == 'ID'
+                                ? 'GLOBAL'
+                                : 'ID';
                             _loadInstitutions();
                           });
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.amber.shade100,
                             borderRadius: BorderRadius.circular(6),
@@ -1386,8 +2477,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                _selectedRegion == 'ID' ? '🇮🇩 ID' : '🌐 Global',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                _selectedRegion == 'ID'
+                                    ? '🇮🇩 ID'
+                                    : '🌐 Global',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               const Icon(Icons.swap_horiz, size: 12),
                             ],
@@ -1395,26 +2491,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text('Suggested:', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                      Text(
+                        'Suggested:',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
                       const SizedBox(width: 6),
                       ..._merchantService
-                          .getSuggestedMerchants(countryCode: _selectedRegion, categoryId: _selectedCategory)
+                          .getSuggestedMerchants(
+                            countryCode: _selectedRegion,
+                            categoryId: _selectedCategory,
+                          )
                           .take(6)
                           .map((m) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(m.name, style: const TextStyle(fontSize: 11)),
-                            onPressed: () {
-                              setState(() {
-                                _titleController.text = m.name;
-                                _selectedCategory = m.categoryId;
-                              });
-                            },
-                          ),
-                        );
-                      }),
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  m.name,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                onPressed: () async {
+                                  setState(() {
+                                    _titleController.text = m.name;
+                                    _selectedCategory = m.categoryId;
+                                    _selectedSubcategoryId = null;
+                                    _categoryWasManuallySelected = false;
+                                    _categoryMemoryApplied = false;
+                                  });
+                                  final revision = ++_merchantQueryRevision;
+                                  await _applySavedMerchantCategory(
+                                    m.name,
+                                    revision: revision,
+                                  );
+                                },
+                              ),
+                            );
+                          }),
                     ],
                   ),
                 ),
@@ -1426,13 +2542,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 builder: (context) {
                   final activeCurrency = _getActiveCurrency();
                   final symbol = CurrencyAmountHelper.getSymbol(activeCurrency);
-                  final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
+                  final isZeroDec = CurrencyAmountHelper.isZeroDecimal(
+                    activeCurrency,
+                  );
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       TextField(
                         key: const ValueKey('transaction_amount_field'),
+                        onChanged: (_) {
+                          _markEntryExplicit(EntryField.amount);
+                        },
                         focusNode: _amountFocusNode,
                         controller: _amountController,
                         keyboardType: const TextInputType.numberWithOptions(
@@ -1441,7 +2562,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                         onSubmitted: (_) => _calculateAndApplyInlineAmount(),
                         decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)?.amount ?? 'Amount',
+                          labelText:
+                              AppLocalizations.of(context)?.amount ?? 'Amount',
                           hintText: 'e.g. 50000 + 15000 * 2',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -1453,27 +2575,42 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               if (_inlineCalcResult?.isValid == true)
                                 IconButton(
                                   key: const ValueKey('calc_suffix_equals'),
-                                  icon: const Icon(Icons.check_circle_rounded, color: Colors.green),
+                                  icon: const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Colors.green,
+                                  ),
                                   tooltip: 'Apply Calculation',
                                   onPressed: _calculateAndApplyInlineAmount,
                                 ),
                               IconButton(
-                                key: const ValueKey('toggle_calculator_toolbar'),
+                                key: const ValueKey(
+                                  'toggle_calculator_toolbar',
+                                ),
                                 icon: Icon(
                                   Icons.calculate_outlined,
-                                  color: _showCalculatorBar ? Theme.of(context).primaryColor : null,
+                                  color: _showCalculatorBar
+                                      ? Theme.of(context).primaryColor
+                                      : null,
                                 ),
                                 tooltip: 'Inline Calculator',
                                 onPressed: () {
                                   HapticFeedback.lightImpact();
-                                  setState(() => _showCalculatorBar = !_showCalculatorBar);
+                                  setState(
+                                    () => _showCalculatorBar =
+                                        !_showCalculatorBar,
+                                  );
                                 },
                               ),
                               IconButton(
-                                key: const ValueKey('currency_scratchpad_button'),
-                                icon: const Icon(Icons.currency_exchange_rounded),
+                                key: const ValueKey(
+                                  'currency_scratchpad_button',
+                                ),
+                                icon: const Icon(
+                                  Icons.currency_exchange_rounded,
+                                ),
                                 tooltip: 'Currency Conversion Scratchpad',
-                                onPressed: () => _openCurrencyScratchpad(activeCurrency),
+                                onPressed: () =>
+                                    _openCurrencyScratchpad(activeCurrency),
                               ),
                             ],
                           ),
@@ -1487,11 +2624,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           currencySymbol: symbol,
                           isZeroDecimal: isZeroDec,
                           onApply: (val, formatted) {
+                            _markEntryExplicit(EntryField.amount);
                             setState(() {
                               _amountController.text = formatted;
-                              _amountController.selection = TextSelection.fromPosition(
-                                TextPosition(offset: formatted.length),
-                              );
+                              _amountController.selection =
+                                  TextSelection.fromPosition(
+                                    TextPosition(offset: formatted.length),
+                                  );
                               _inlineCalcResult = null;
                             });
                           },
@@ -1503,12 +2642,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           controller: _amountController,
                           onCalculateEquals: _calculateAndApplyInlineAmount,
                           onClear: () {
+                            _markEntryExplicit(EntryField.amount);
                             setState(() {
                               _amountController.clear();
                               _inlineCalcResult = null;
                             });
                           },
-                          onChanged: _onAmountChanged,
+                          onChanged: () {
+                            _markEntryExplicit(EntryField.amount);
+                            _onAmountChanged();
+                          },
                         ),
 
                       const SizedBox(height: 6),
@@ -1546,6 +2689,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       onSelectionChanged: (Set<TransactionType> newSelection) {
                         setState(() {
                           _selectedType = newSelection.first;
+                          _categoryWasManuallySelected = false;
+                          _categoryMemoryApplied = false;
+                          _entrySuggestions = [];
+                          _shownEntrySuggestions.clear();
+                          _acceptedEntryValues.clear();
+                          _feedbackShownSuggestions.clear();
                         });
                         // reload categories for the new type
                         _loadCategories();
@@ -1557,30 +2706,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 16),
 
               // Pocket Selector (if pockets exist)
+              _buildEntrySuggestions(),
               if (_pockets.isNotEmpty) ...[
                 DropdownButtonFormField<int?>(
+                  key: const ValueKey('transaction_pocket_selector'),
                   value: _selectedPocketId,
                   decoration: InputDecoration(
                     labelText: 'Pocket / Account',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+                    prefixIcon: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                    ),
                   ),
                   items: [
                     const DropdownMenuItem<int?>(
                       value: null,
                       child: Text('Default (No Pocket)'),
                     ),
-                    ..._pockets.map((p) => DropdownMenuItem<int?>(
-                          value: int.tryParse(p.id),
-                          child: Text('${p.name} (${p.type.name.toUpperCase()})'),
-                        )),
+                    ..._pockets.map(
+                      (p) => DropdownMenuItem<int?>(
+                        value: int.tryParse(p.id),
+                        child: Text('${p.name} (${p.type.name.toUpperCase()})'),
+                      ),
+                    ),
                   ],
                   onChanged: (val) {
                     setState(() {
                       _selectedPocketId = val;
+                      _markEntryExplicit(EntryField.pocket);
+                      _entrySuggestions = [];
+                      _shownEntrySuggestions.clear();
+                      ++_merchantQueryRevision;
                     });
+                    unawaited(
+                      _applySavedMerchantCategory(
+                        _titleController.text,
+                        revision: _merchantQueryRevision,
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 16),
@@ -1592,16 +2757,26 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   Text(
                     AppLocalizations.of(context)?.category ?? 'Category',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                   TextButton.icon(
-                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
                     icon: const Icon(Icons.tune, size: 14),
-                    label: const Text('Manage Categories', style: TextStyle(fontSize: 12)),
+                    label: const Text(
+                      'Manage Categories',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     onPressed: () async {
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (c) => const CategoryManagementScreen()),
+                        MaterialPageRoute(
+                          builder: (c) => const CategoryManagementScreen(),
+                        ),
                       );
                       _loadCategories();
                     },
@@ -1609,7 +2784,102 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ],
               ),
               const SizedBox(height: 4),
+              if (_categoryMemoryApplied)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Using your saved on-device category preference.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              _buildRecentCategoryPicks(),
+              if (_categoryMemoryApplied && _categoryMemoryEvidence != null)
+                Text(
+                  _categoryMemoryEvidence!,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              SwitchListTile(
+                key: const ValueKey('entry_learning_enabled'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Local entry learning and suggestions'),
+                subtitle: const Text(
+                  'Disable to stop learning and recall on this account. Existing memory is retained.',
+                ),
+                value: _learningEnabled,
+                onChanged: _learningSaving || _memoryDecaySaving
+                    ? null
+                    : _setLearningEnabled,
+              ),
+              TextButton(
+                key: const ValueKey('inspect_entry_memory'),
+                onPressed: _inspectEntryMemory,
+                child: const Text('Inspect local entry memory'),
+              ),
+              SwitchListTile(
+                key: const ValueKey('merchant_category_decay_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Favor recent entry habits'),
+                subtitle: const Text(
+                  'Optional local learning decay: evidence halves every 90 days. '
+                  'Single-value suggestions need 3 effective observations, '
+                  '70% share and a 20-point lead. Tags need 3 effective observations each.',
+                ),
+                value: _memoryDecayEnabled,
+                onChanged: _memoryDecaySaving || _learningSaving
+                    ? null
+                    : _setMemoryDecay,
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    key: const ValueKey('forget_merchant_category'),
+                    onPressed: _titleController.text.trim().isEmpty
+                        ? null
+                        : () => _forgetMerchantPreference(),
+                    child: const Text('Forget preference'),
+                  ),
+                  TextButton(
+                    key: const ValueKey('reset_merchant_category_memory'),
+                    onPressed: () async {
+                      final scope = SupabaseAuthService().currentUserId;
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Reset local entry memory?'),
+                          content: const Text(
+                            'Clear learned categories, pockets, amounts, notes and tags for this account only. Transactions and balances will not change.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Reset memory'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true &&
+                          mounted &&
+                          scope == SupabaseAuthService().currentUserId) {
+                        await _forgetMerchantPreference(resetAll: true);
+                      }
+                    },
+                    child: const Text('Reset local entry memory'),
+                  ),
+                ],
+              ),
               DropdownButtonFormField<String>(
+                key: const ValueKey('transaction_category_selector'),
                 value: _selectedCategory,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(
@@ -1627,13 +2897,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         if (category.isCustom) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.purple.shade50,
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: Colors.purple.shade200),
                             ),
-                            child: const Text('Custom', style: TextStyle(fontSize: 9, color: Colors.purple)),
+                            child: const Text(
+                              'Custom',
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: Colors.purple,
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -1645,6 +2924,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     setState(() {
                       _selectedCategory = value;
                       _selectedSubcategoryId = null;
+                      _categoryWasManuallySelected = true;
+                      _markEntryExplicit(EntryField.category);
+                      _categoryMemoryApplied = false;
                     });
                   }
                 },
@@ -1658,9 +2940,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     (c) => c.id == _selectedCategory,
                     orElse: () => _categories.isNotEmpty
                         ? _categories.first
-                        : Category(id: 'other', icon: Icons.category, color: Colors.grey),
+                        : Category(
+                            id: 'other',
+                            icon: Icons.category,
+                            color: Colors.grey,
+                          ),
                   );
-                  if (activeCat.subcategories.isEmpty) return const SizedBox.shrink();
+                  if (activeCat.subcategories.isEmpty)
+                    return const SizedBox.shrink();
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1670,7 +2957,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         children: [
                           Text(
                             'Subcategory (Optional):',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey[700]),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey[700],
+                            ),
                           ),
                         ],
                       ),
@@ -1680,7 +2971,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         child: Row(
                           children: [
                             ChoiceChip(
-                              label: const Text('All / General', style: TextStyle(fontSize: 12)),
+                              label: const Text(
+                                'All / General',
+                                style: TextStyle(fontSize: 12),
+                              ),
                               selected: _selectedSubcategoryId == null,
                               onSelected: (selected) {
                                 setState(() => _selectedSubcategoryId = null);
@@ -1688,24 +2982,34 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             const SizedBox(width: 6),
                             ...activeCat.subcategories.map((sub) {
-                              final isSelected = _selectedSubcategoryId == sub.id;
+                              final isSelected =
+                                  _selectedSubcategoryId == sub.id;
                               return Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: ChoiceChip(
                                   label: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(sub.name, style: const TextStyle(fontSize: 12)),
+                                      Text(
+                                        sub.name,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
                                       if (sub.isEssential) ...[
                                         const SizedBox(width: 4),
-                                        const Icon(Icons.star, size: 12, color: Colors.amber),
+                                        const Icon(
+                                          Icons.star,
+                                          size: 12,
+                                          color: Colors.amber,
+                                        ),
                                       ],
                                     ],
                                   ),
                                   selected: isSelected,
                                   onSelected: (selected) {
                                     setState(() {
-                                      _selectedSubcategoryId = selected ? sub.id : null;
+                                      _selectedSubcategoryId = selected
+                                          ? sub.id
+                                          : null;
                                     });
                                   },
                                 ),
@@ -1738,11 +3042,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 child: SwitchListTile(
                   title: const Row(
                     children: [
-                      Icon(Icons.call_split_rounded, size: 20, color: Colors.deepPurpleAccent),
+                      Icon(
+                        Icons.call_split_rounded,
+                        size: 20,
+                        color: Colors.deepPurpleAccent,
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Split Across Multiple Categories',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -1758,15 +3069,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     setState(() {
                       _isSplitMode = val;
                       if (_isSplitMode && _splits.isEmpty) {
-                        final rawAmt = double.tryParse(
-                                _amountController.text.replaceAll(',', '').replaceAll('.', '')) ??
+                        final rawAmt =
+                            double.tryParse(
+                              _amountController.text
+                                  .replaceAll(',', '')
+                                  .replaceAll('.', ''),
+                            ) ??
                             0.0;
                         final half = (rawAmt / 2.0).roundToDouble();
                         _splits = [
                           TransactionCategorySplit(
                             id: const Uuid().v4(),
                             transactionId: widget.transaction?.id ?? '',
-                            category: _selectedCategory != 'split' ? _selectedCategory : 'food',
+                            category: _selectedCategory != 'split'
+                                ? _selectedCategory
+                                : 'food',
                             amount: half,
                             note: 'Primary items',
                           ),
@@ -1786,8 +3103,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
               if (_isSplitMode) ...[
                 CategorySplitEditor(
-                  totalAmount: double.tryParse(
-                          _amountController.text.replaceAll(',', '').replaceAll('.', '')) ??
+                  totalAmount:
+                      double.tryParse(
+                        _amountController.text
+                            .replaceAll(',', '')
+                            .replaceAll('.', ''),
+                      ) ??
                       0.0,
                   currencySymbol: _getActiveCurrency(),
                   initialSplits: _splits,
@@ -1818,16 +3139,66 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
               // Description Field
               TextField(
+                key: const ValueKey('transaction_note_field'),
                 controller: _descriptionController,
+                onChanged: (_) {
+                  _markEntryExplicit(EntryField.note);
+                  _markEntryExplicit(EntryField.tag);
+                },
                 maxLines: 3,
                 decoration: InputDecoration(
                   labelText:
                       AppLocalizations.of(context)?.description ??
                       'Description',
+                  helperText:
+                      'Tip: add #tags (e.g. #reimbursable) to group spending',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
+              ),
+              AnimatedBuilder(
+                animation: _descriptionController,
+                builder: (context, _) {
+                  final used = TagUtils.extract(_descriptionController.text);
+                  final suggestions = _service
+                      .getAllTags()
+                      .where((t) => !used.contains(t))
+                      .take(8)
+                      .toList();
+                  if (suggestions.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 0,
+                      children: [
+                        for (final tag in suggestions)
+                          ActionChip(
+                            key: ValueKey('tag_suggestion_$tag'),
+                            label: Text(
+                              '#$tag',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              _markEntryExplicit(EntryField.tag);
+                              final next = TagUtils.append(
+                                _descriptionController.text,
+                                tag,
+                              );
+                              _descriptionController.value = TextEditingValue(
+                                text: next,
+                                selection: TextSelection.collapsed(
+                                  offset: next.length,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
 
@@ -1850,16 +3221,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       : const Icon(Icons.account_balance),
                 ),
                 items: [
-                  ..._institutions.map((inst) => DropdownMenuItem<String>(
-                        value: inst.name,
-                        child: Row(
-                          children: [
-                            InstitutionBadge(institutionName: inst.name, size: 24),
-                            const SizedBox(width: 10),
-                            Text(inst.name),
-                          ],
-                        ),
-                      )),
+                  ..._institutions.map(
+                    (inst) => DropdownMenuItem<String>(
+                      value: inst.name,
+                      child: Row(
+                        children: [
+                          InstitutionBadge(
+                            institutionName: inst.name,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(inst.name),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
                 onChanged: (val) {
                   setState(() {
@@ -1887,15 +3263,32 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.receipt_long, size: 18, color: Colors.blueGrey),
+                              Icon(
+                                Icons.receipt_long,
+                                size: 18,
+                                color: Colors.blueGrey,
+                              ),
                               SizedBox(width: 6),
-                              Text('Receipt Attachment', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              Text(
+                                'Receipt Attachment',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ],
                           ),
                           if (_attachmentUrl != null)
                             InkWell(
-                              onTap: () => setState(() => _attachmentUrl = null),
-                              child: const Text('Remove', style: TextStyle(color: Colors.red, fontSize: 12)),
+                              onTap: () =>
+                                  setState(() => _attachmentUrl = null),
+                              child: const Text(
+                                'Remove',
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -1909,7 +3302,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 color: Colors.blue.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Icon(Icons.attach_file, color: Colors.blue, size: 18),
+                              child: const Icon(
+                                Icons.attach_file,
+                                color: Colors.blue,
+                                size: 18,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1918,12 +3315,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 children: [
                                   Text(
                                     _attachmentUrl!,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   if (_receiptAttestation != null) ...[
                                     const SizedBox(height: 6),
-                                    ReceiptAttestationBadge(attestation: _receiptAttestation!),
+                                    ReceiptAttestationBadge(
+                                      attestation: _receiptAttestation!,
+                                    ),
                                   ],
                                 ],
                               ),
@@ -1936,16 +3338,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.camera_alt, size: 16),
-                                label: const Text('Sample Photo', style: TextStyle(fontSize: 12)),
-                                onPressed: () => _attachReceiptSample(isInvoice: false),
+                                label: const Text(
+                                  'Sample Photo',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                onPressed: () =>
+                                    _attachReceiptSample(isInvoice: false),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.receipt, size: 16),
-                                label: const Text('Sample Invoice', style: TextStyle(fontSize: 12)),
-                                onPressed: () => _attachReceiptSample(isInvoice: true),
+                                label: const Text(
+                                  'Sample Invoice',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                onPressed: () =>
+                                    _attachReceiptSample(isInvoice: true),
                               ),
                             ),
                           ],
@@ -1965,10 +3375,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               // Bank App Launch Action (if Pocket is linked to a banking app)
               Builder(
                 builder: (context) {
-                  final currentPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+                  final currentPocket = _pockets.firstWhereOrNull(
+                    (p) => int.tryParse(p.id) == _selectedPocketId,
+                  );
                   final bankApp = _selectedType == TransactionType.expense
-                      ? (_bankLauncherService.getAppForInstitution(currentPocket?.institutionId) ??
-                         _bankLauncherService.findAppByKeyword(currentPocket?.name))
+                      ? (_bankLauncherService.getAppForInstitution(
+                              currentPocket?.institutionId,
+                            ) ??
+                            _bankLauncherService.findAppByKeyword(
+                              currentPocket?.name,
+                            ))
                       : null;
 
                   if (bankApp == null || widget.transaction != null) {
@@ -1985,14 +3401,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           backgroundColor: bankApp.brandColor,
                           foregroundColor: Colors.white,
                           elevation: 2,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         icon: const Icon(Icons.launch, size: 18),
                         label: Text(
                           'Save & Pay with ${bankApp.displayName}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
-                        onPressed: () => _saveTransaction(launchBankApp: bankApp),
+                        onPressed: () =>
+                            _saveTransaction(launchBankApp: bankApp),
                       ),
                     ),
                   );
@@ -2050,7 +3472,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   const SizedBox(width: 6),
                   const Text(
                     'QRIS Destructured Details',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blue),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: Colors.blue,
+                    ),
                   ),
                 ],
               ),
@@ -2066,13 +3492,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               Expanded(
                 child: Text(
                   q.merchantName ?? 'Merchant',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: q.isDynamic ? Colors.green.withOpacity(0.12) : Colors.orange.withOpacity(0.12),
+                  color: q.isDynamic
+                      ? Colors.green.withOpacity(0.12)
+                      : Colors.orange.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -2080,7 +3511,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: q.isDynamic ? Colors.green.shade800 : Colors.orange.shade800,
+                    color: q.isDynamic
+                        ? Colors.green.shade800
+                        : Colors.orange.shade800,
                   ),
                 ),
               ),
@@ -2096,10 +3529,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   backgroundColor: Colors.white,
-                  avatar: const Icon(Icons.account_balance, size: 12, color: Colors.blue),
+                  avatar: const Icon(
+                    Icons.account_balance,
+                    size: 12,
+                    color: Colors.blue,
+                  ),
                   label: Text(
                     'Acquirer: ${q.acquirerName!}',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               if (q.merchantCity != null)
@@ -2107,7 +3547,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   backgroundColor: Colors.white,
-                  avatar: const Icon(Icons.location_on, size: 12, color: Colors.blueGrey),
+                  avatar: const Icon(
+                    Icons.location_on,
+                    size: 12,
+                    color: Colors.blueGrey,
+                  ),
                   label: Text(
                     q.merchantCity!,
                     style: const TextStyle(fontSize: 10),
@@ -2118,7 +3562,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   backgroundColor: Colors.white,
-                  avatar: const Icon(Icons.tag, size: 12, color: Colors.blueGrey),
+                  avatar: const Icon(
+                    Icons.tag,
+                    size: 12,
+                    color: Colors.blueGrey,
+                  ),
                   label: Text(
                     'Bill: ${q.billNumber!}',
                     style: const TextStyle(fontSize: 10),
@@ -2135,11 +3583,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (widget.transaction == null) return const SizedBox.shrink();
 
     final original = widget.transaction!;
-    final currentAmount = double.tryParse(_amountController.text) ?? original.amount;
-    final oldSigned = original.isVoided ? 0.0 : (original.isIncome ? original.amount : -original.amount);
-    final newSigned = _selectedType == TransactionType.income ? currentAmount : -currentAmount;
-    final oldPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == original.pocketId);
-    final newPocket = _pockets.firstWhereOrNull((p) => int.tryParse(p.id) == _selectedPocketId);
+    final currentAmount =
+        double.tryParse(_amountController.text) ?? original.amount;
+    final oldSigned = original.isVoided
+        ? 0.0
+        : (original.isIncome ? original.amount : -original.amount);
+    final newSigned = _selectedType == TransactionType.income
+        ? currentAmount
+        : -currentAmount;
+    final oldPocket = _pockets.firstWhereOrNull(
+      (p) => int.tryParse(p.id) == original.pocketId,
+    );
+    final newPocket = _pockets.firstWhereOrNull(
+      (p) => int.tryParse(p.id) == _selectedPocketId,
+    );
 
     String impactDescription = '';
     Color impactColor = Colors.grey;
@@ -2149,7 +3606,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (delta.abs() > 0.001) {
         final sign = delta > 0 ? '+' : '-';
         final pocketName = newPocket?.name ?? 'Selected Pocket';
-        impactDescription = 'Pocket balance impact: $sign${NumberFormat('#,###').format(delta.abs())} to $pocketName';
+        impactDescription =
+            'Pocket balance impact: $sign${NumberFormat('#,###').format(delta.abs())} to $pocketName';
         impactColor = delta > 0 ? Colors.green : Colors.red;
       } else {
         impactDescription = 'No net change to pocket balance.';
@@ -2157,7 +3615,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } else {
       final oldName = oldPocket?.name ?? 'Previous Pocket';
       final newName = newPocket?.name ?? 'New Pocket';
-      impactDescription = 'Pocket change: Reverses ${NumberFormat('#,###').format(oldSigned.abs())} on $oldName and applies ${NumberFormat('#,###').format(newSigned.abs())} to $newName';
+      impactDescription =
+          'Pocket change: Reverses ${NumberFormat('#,###').format(oldSigned.abs())} on $oldName and applies ${NumberFormat('#,###').format(newSigned.abs())} to $newName';
       impactColor = Colors.orange;
     }
 
@@ -2202,12 +3661,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.account_balance_wallet, size: 18, color: impactColor),
+                  Icon(
+                    Icons.account_balance_wallet,
+                    size: 18,
+                    color: impactColor,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       impactDescription,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: impactColor),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: impactColor,
+                      ),
                     ),
                   ),
                 ],
@@ -2251,4 +3718,3 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 }
-

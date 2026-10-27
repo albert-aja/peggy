@@ -240,6 +240,38 @@ void main() {
       }
     });
 
+    test('personalization is excluded from backup and never imported on restore', () async {
+      await testDb.execute('CREATE TABLE local_preference_evidence (id TEXT PRIMARY KEY, value TEXT)');
+      await testDb.insert('local_preference_evidence', {'id': 'local', 'value': 'private note'});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('merchant_category_memory_v1_local', 'local-only');
+      final service = BackupRestoreService(
+        database: testDb, preferences: prefs, storageDirectory: tempBackupDir.path,
+      );
+      final backup = await service.createEncryptedBackup(
+          passphrase: 'local-memory-backup-test', saveToLocalDisk: false);
+      final decoded = jsonDecode(BackupCryptoEngine.decryptContainer(
+          containerJson: backup.containerJson,
+          passphrase: 'local-memory-backup-test')) as Map<String, dynamic>;
+      final tables = decoded['tables'] as Map<String, dynamic>;
+      final preferences = decoded['preferences'] as Map<String, dynamic>;
+      expect(tables.containsKey('local_preference_evidence'), isFalse);
+      expect(preferences.containsKey('merchant_category_memory_v1_local'), isFalse);
+      // Simulate an older/external backup that does include personalization.
+      tables['local_preference_evidence'] = [{'id': 'foreign', 'value': 'another device'}];
+      preferences['merchant_category_memory_v1_local'] = 'foreign-memory';
+      final external = BackupCryptoEngine.encryptContainer(
+          plaintext: jsonEncode(decoded), passphrase: 'external-memory-test',
+          iterations: 200);
+      final restored = await service.restoreFromBackup(
+          containerJson: external, passphrase: 'external-memory-test',
+          strategy: RestoreStrategy.replace, createSafetySnapshot: false);
+      expect(restored.isSuccess, isTrue);
+      expect(await testDb.query('local_preference_evidence'),
+          [{'id': 'local', 'value': 'private note'}]);
+      expect(prefs.getString('merchant_category_memory_v1_local'), 'local-only');
+    });
+
     test('getDatabaseSummary correctly counts active SQLite rows and preferences', () async {
       final prefs = await SharedPreferences.getInstance();
       final service = BackupRestoreService(

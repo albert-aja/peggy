@@ -71,7 +71,8 @@ class BackupRestoreService {
       } catch (_) {}
     }
 
-    final prefsKeys = prefs.getKeys().length;
+    final prefsKeys = prefs.getKeys()
+        .where((key) => !key.startsWith('merchant_category_memory_v1_')).length;
 
     return {
       'tables': tableCounts,
@@ -117,6 +118,7 @@ class BackupRestoreService {
     if (scope == BackupScope.full || scope == BackupScope.preferencesOnly) {
       final keys = prefs.getKeys();
       for (final key in keys) {
+        if (key.startsWith('merchant_category_memory_v1_')) continue;
         prefsMap[key] = prefs.get(key);
       }
     }
@@ -294,6 +296,7 @@ class BackupRestoreService {
       await db.transaction((txn) async {
         for (final entry in payload.tables.entries) {
           final tableName = entry.key;
+          if (tableName.startsWith('local_preference_')) continue;
           final rows = entry.value;
 
           // Verify if table exists in current database schema
@@ -336,11 +339,16 @@ class BackupRestoreService {
     try {
       final prefs = await _getPrefs();
       if (strategy == RestoreStrategy.replace) {
-        await prefs.clear();
+        for (final key in prefs.getKeys()) {
+          if (!key.startsWith('merchant_category_memory_v1_')) {
+            await prefs.remove(key);
+          }
+        }
       }
 
       for (final entry in payload.preferences.entries) {
         final key = entry.key;
+        if (key.startsWith('merchant_category_memory_v1_')) continue;
         final val = entry.value;
 
         if (val is bool) {
@@ -434,6 +442,7 @@ class BackupRestoreService {
       WHERE type='table' 
         AND name NOT LIKE 'sqlite_%' 
         AND name NOT LIKE 'android_metadata'
+        AND name NOT IN ('local_preference_evidence', 'local_preference_settings')
       ORDER BY name ASC;
     ''');
     return result.map((r) => r['name'] as String).toList();

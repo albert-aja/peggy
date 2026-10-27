@@ -15,7 +15,7 @@ spring:
         - id: business-service-admin
           uri: http://localhost:8082
           predicates:
-            - Path=/api/v1/admin/education/**,/api/v1/admin/pockets/**,/api/v1/admin/notifications/**,/api/admin/pockets/**,/api/admin/notifications/**,/api/admin/education/**,/api/v1/admin/historical-balances/**,/api/admin/historical-balances/**,/api/v1/admin/scheduler/**,/api/admin/scheduler/**,/api/admin/email/**,/api/v1/admin/redis/**,/api/admin/redis/**,/api/v1/admin/sla/**,/api/admin/sla/**,/api/v1/admin/data-quality/**,/api/admin/data-quality/**
+            - Path=/api/v1/admin/education/**,/api/v1/admin/pockets/**,/api/v1/admin/notifications/**,/api/admin/pockets/**,/api/admin/notifications/**,/api/admin/education/**,/api/v1/admin/historical-balances/**,/api/admin/historical-balances/**,/api/v1/admin/scheduler/**,/api/admin/scheduler/**,/api/admin/email/**,/api/v1/admin/redis/**,/api/admin/redis/**,/api/v1/admin/sla/**,/api/admin/sla/**,/api/v1/admin/data-quality/**,/api/admin/data-quality/**,/api/v1/admin/fraud-review/**,/api/admin/fraud-review/**
         - id: base-service
           uri: http://localhost:8081
           predicates:
@@ -27,7 +27,7 @@ spring:
         - id: business-service
           uri: http://localhost:8082
           predicates:
-            - Path=/api/sync/**,/sync/**,/api/pockets/**,/api/transactions/**,/api/balances/**,/api/v1/balances/**,/api/v1/pockets/**,/api/comments/**,/api/transaction-entities/**,/api/tags/**,/api/transaction-tags/**,/api/budgets/**,/api/goals/**,/api/deposits/**,/api/recurring-rules/**,/api/interest-sources/**,/api/execution-logs/**,/api/reminders/**,/api/merchant-preferences/**,/api/user-profiles/**,/api/events/**,/api/rules/**,/api/rule-conditions/**,/api/rule-actions/**,/api/decision-logs/**,/api/transfers/**,/api/notifications/**,/api/split-bills/**,/api/subpockets/**,/api/allocations/**,/api/pocket-roles/**,/api/pocket-users/**,/api/pocket-invitations/**,/api/pocket-approvals/**,/api/pocket-user-denied-capabilities/**,/api/education/**,/api/aquascape/**,/api/qris/**,/api/contacts/**,/api/currency/**,/api/gamification/**,/api/email/**,/api/realtime/**,/api/referrals/**,/api/deeplink/**,/api/v1/me/data-quality/**,/api/data-quality/**,/.well-known/**
+            - Path=/api/sync/**,/sync/**,/api/pockets/**,/api/transactions/**,/api/balances/**,/api/v1/balances/**,/api/v1/pockets/**,/api/comments/**,/api/transaction-entities/**,/api/tags/**,/api/transaction-tags/**,/api/budgets/**,/api/goals/**,/api/deposits/**,/api/recurring-rules/**,/api/interest-sources/**,/api/execution-logs/**,/api/reminders/**,/api/merchant-preferences/**,/api/user-profiles/**,/api/events/**,/api/rules/**,/api/rule-conditions/**,/api/rule-actions/**,/api/decision-logs/**,/api/transfers/**,/api/notifications/**,/api/split-bills/**,/api/subpockets/**,/api/allocations/**,/api/pocket-roles/**,/api/pocket-users/**,/api/pocket-invitations/**,/api/pocket-approvals/**,/api/pocket-user-denied-capabilities/**,/api/education/**,/api/aquascape/**,/api/qris/**,/api/contacts/**,/api/currency/**,/api/gamification/**,/api/email/**,/api/realtime/**,/api/referrals/**,/api/deeplink/**,/api/v1/me/data-quality/**,/api/data-quality/**,/api/v1/me/fraud-alerts/**,/api/fraud-alerts/**,/.well-known/**
 
 
 jwt:

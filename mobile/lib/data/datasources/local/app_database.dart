@@ -18,9 +18,13 @@ class AppDatabase {
     return _database!;
   }
 
-  Future<Database> _initDatabase({String? customPath, bool inMemory = false}) async {
+  Future<Database> _initDatabase({
+    String? customPath,
+    bool inMemory = false,
+  }) async {
     // Configure FFI database factory for desktop and unit tests
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       if (databaseFactory != databaseFactoryFfi) {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
@@ -31,7 +35,7 @@ class AppDatabase {
       return await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
-          version: 20,
+          version: 21,
           onCreate: _onCreate,
           onUpgrade: _onUpgrade,
         ),
@@ -43,7 +47,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 20,
+      version: 21,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -122,6 +126,7 @@ class AppDatabase {
     await _createReceiptAttestationTables(db);
     await _createTransactionSplitTables(db);
     await _createInvestmentTables(db);
+    await _createPreferenceTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -130,10 +135,14 @@ class AppDatabase {
     }
     if (oldVersion < 3) {
       try {
-        await db.execute('ALTER TABLE local_transactions ADD COLUMN attachment_url TEXT;');
+        await db.execute(
+          'ALTER TABLE local_transactions ADD COLUMN attachment_url TEXT;',
+        );
       } catch (_) {}
       try {
-        await db.execute('ALTER TABLE local_transactions ADD COLUMN institution TEXT;');
+        await db.execute(
+          'ALTER TABLE local_transactions ADD COLUMN institution TEXT;',
+        );
       } catch (_) {}
     }
     if (oldVersion < 4) {
@@ -147,10 +156,14 @@ class AppDatabase {
     }
     if (oldVersion < 7) {
       try {
-        await db.execute("ALTER TABLE local_transactions ADD COLUMN status TEXT DEFAULT 'completed';");
+        await db.execute(
+          "ALTER TABLE local_transactions ADD COLUMN status TEXT DEFAULT 'completed';",
+        );
       } catch (_) {}
       try {
-        await db.execute("ALTER TABLE local_transactions ADD COLUMN correction_reason TEXT;");
+        await db.execute(
+          "ALTER TABLE local_transactions ADD COLUMN correction_reason TEXT;",
+        );
       } catch (_) {}
       await _createAuditLogTables(db);
     }
@@ -162,7 +175,9 @@ class AppDatabase {
     }
     if (oldVersion < 10) {
       try {
-        await db.execute("ALTER TABLE local_subpockets ADD COLUMN type TEXT DEFAULT 'spending';");
+        await db.execute(
+          "ALTER TABLE local_subpockets ADD COLUMN type TEXT DEFAULT 'spending';",
+        );
       } catch (_) {}
     }
     if (oldVersion < 11) {
@@ -188,18 +203,57 @@ class AppDatabase {
     }
     if (oldVersion < 18) {
       try {
-        await db.execute('ALTER TABLE local_financial_obligations ADD COLUMN original_due_date TEXT;');
+        await db.execute(
+          'ALTER TABLE local_financial_obligations ADD COLUMN original_due_date TEXT;',
+        );
       } catch (_) {}
     }
     if (oldVersion < 19) {
       try {
-        await db.execute('ALTER TABLE local_transactions ADD COLUMN splits_json TEXT;');
+        await db.execute(
+          'ALTER TABLE local_transactions ADD COLUMN splits_json TEXT;',
+        );
       } catch (_) {}
       await _createTransactionSplitTables(db);
     }
     if (oldVersion < 20) {
       await _createInvestmentTables(db);
     }
+    if (oldVersion < 21) {
+      await _createPreferenceTables(db);
+    }
+  }
+
+  Future<void> _createPreferenceTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE local_preference_evidence (
+        profile TEXT NOT NULL,
+        transaction_id TEXT NOT NULL,
+        merchant TEXT NOT NULL,
+        transaction_type TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        pocket_id INTEGER,
+        field TEXT NOT NULL,
+        value TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        rejected_value TEXT,
+        weight REAL NOT NULL,
+        decayed_weight REAL NOT NULL,
+        observed_at INTEGER NOT NULL,
+        PRIMARY KEY (profile, transaction_id, merchant, transaction_type, field, value)
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX idx_preference_lookup
+      ON local_preference_evidence(profile, merchant, transaction_type)
+    ''');
+    await db.execute('''
+      CREATE TABLE local_preference_settings (
+        profile TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        legacy_imported INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
   Future<void> _createAuditLogTables(Database db) async {
@@ -537,7 +591,9 @@ class AppDatabase {
 
     // Backward-compatible schema evolution for existing databases
     try {
-      await db.execute('ALTER TABLE local_goals ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0');
+      await db.execute(
+        'ALTER TABLE local_goals ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0',
+      );
     } catch (_) {}
     try {
       await db.execute('ALTER TABLE local_goals ADD COLUMN members TEXT');
@@ -825,5 +881,11 @@ class AppDatabase {
       await _database!.close();
       _database = null;
     }
+  }
+
+  @visibleForTesting
+  Future<void> initAtDirectory(String directory) async {
+    await close();
+    _database = await _initDatabase(customPath: directory);
   }
 }

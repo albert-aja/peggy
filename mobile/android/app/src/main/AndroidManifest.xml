@@ -109,5 +109,27 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- E-wallet deep link dispatcher (GoPay, OVO, DANA, ShopeePay) -->
+        <package android:name="com.gojek.app"/>
+        <package android:name="com.gopay.wallet"/>
+        <package android:name="ovo.id"/>
+        <package android:name="id.dana"/>
+        <package android:name="com.shopee.id"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="gojek"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="ovo"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="dana"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="shopeeid"/>
+        </intent>
     </queries>
 </manifest>

@@ -8,6 +8,7 @@ import {
   CardDescription,
 } from "../components/Card";
 import { DataTable, Column } from "../components/DataTable";
+import { CopyableId } from "../components/CopyButton";
 import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
 import { apiFetch } from "../lib/apiClient";
@@ -476,7 +477,9 @@ export function PocketModeration() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase font-medium">Pocket ID</p>
-                <p className="font-mono text-sm mt-0.5">#{selectedPocket.id}</p>
+                <p className="mt-0.5">
+                  <CopyableId value={selectedPocket.id} prefix="#" label="pocket ID" className="text-sm text-foreground" />
+                </p>
               </div>
             </div>
 

@@ -7,13 +7,16 @@ class NotificationProvider extends ChangeNotifier {
   final NotificationService _service = NotificationService();
 
   List<NotificationItem> _notifications = [];
+  final Map<int, NotificationItem> _dismissedForSession = {};
   String _selectedCategory = 'ALL';
   int _unreadCount = 0;
   int _unseenCount = 0;
   bool _isLoading = false;
   String? _errorMessage;
 
-  List<NotificationItem> get notifications => List.unmodifiable(_notifications);
+  List<NotificationItem> get notifications => List.unmodifiable(
+    _notifications.where((n) => !_dismissedForSession.containsKey(n.id)),
+  );
   String get selectedCategory => _selectedCategory;
   int get unreadCount => _unreadCount;
   int get unseenCount => _unseenCount;
@@ -21,11 +24,13 @@ class NotificationProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   List<NotificationItem> get filteredNotifications {
-    if (_selectedCategory == 'ALL') {
-      return _notifications;
-    }
     return _notifications
-        .where((n) => n.category.toUpperCase() == _selectedCategory.toUpperCase())
+        .where((n) => !_dismissedForSession.containsKey(n.id))
+        .where(
+          (n) =>
+              _selectedCategory == 'ALL' ||
+              n.category.toUpperCase() == _selectedCategory.toUpperCase(),
+        )
         .toList();
   }
 
@@ -34,15 +39,14 @@ class NotificationProvider extends ChangeNotifier {
       return _notifications.where((n) => !n.isRead).length;
     }
     return _notifications
-        .where((n) => n.category.toUpperCase() == cat.toUpperCase() && !n.isRead)
+        .where(
+          (n) => n.category.toUpperCase() == cat.toUpperCase() && !n.isRead,
+        )
         .length;
   }
 
   Future<void> initialize() async {
-    await Future.wait([
-      fetchUnreadCount(),
-      fetchNotifications(),
-    ]);
+    await Future.wait([fetchUnreadCount(), fetchNotifications()]);
   }
 
   Future<void> fetchUnreadCount() async {
@@ -80,9 +84,37 @@ class NotificationProvider extends ChangeNotifier {
 
   void setNotificationsForTesting(List<NotificationItem> items) {
     _notifications = List.from(items);
+    _dismissedForSession.clear();
     _unreadCount = items.where((n) => !n.isRead).length;
     _isLoading = false;
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  void dismissForSession(NotificationItem item) {
+    if (_dismissedForSession.containsKey(item.id) ||
+        !_notifications.any((notification) => notification.id == item.id)) {
+      return;
+    }
+
+    _dismissedForSession[item.id] = item;
+    notifyListeners();
+  }
+
+  void undoSessionDismiss(int id) {
+    final item = _dismissedForSession.remove(id);
+    if (item == null) return;
+
+    if (!_notifications.any((notification) => notification.id == id)) {
+      final insertAt = _notifications.indexWhere(
+        (notification) => notification.createTime.isBefore(item.createTime),
+      );
+      if (insertAt == -1) {
+        _notifications.add(item);
+      } else {
+        _notifications.insert(insertAt, item);
+      }
+    }
     notifyListeners();
   }
 
@@ -131,9 +163,16 @@ class NotificationProvider extends ChangeNotifier {
   Future<void> deleteNotification(int id) async {
     final item = _notifications.firstWhere(
       (n) => n.id == id,
-      orElse: () => NotificationItem(id: -1, userId: 0, title: '', content: '', createTime: DateTime.now()),
+      orElse: () => NotificationItem(
+        id: -1,
+        userId: 0,
+        title: '',
+        content: '',
+        createTime: DateTime.now(),
+      ),
     );
     if (item.id != -1) {
+      _dismissedForSession.remove(id);
       if (!item.isRead && _unreadCount > 0) _unreadCount--;
       _notifications.removeWhere((n) => n.id == id);
       notifyListeners();

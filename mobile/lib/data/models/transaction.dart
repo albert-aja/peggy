@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:peggy/core/utils/tag_utils.dart';
 import 'package:peggy/data/models/transaction_category_split.dart';
 
 enum TransactionType { income, expense }
@@ -56,6 +57,17 @@ class Transaction {
 
   /// Whether this transaction is split across multiple categories
   bool get isSplit => splits != null && splits!.isNotEmpty;
+
+  /// Hashtags found in the notes and split notes (normalized, unique).
+  List<String> get tags {
+    final all = <String>{...TagUtils.extract(description)};
+    if (isSplit) {
+      for (final s in splits!) {
+        all.addAll(TagUtils.extract(s.note));
+      }
+    }
+    return all.toList();
+  }
 
   /// Total sum of all split amounts
   double get splitsTotal =>

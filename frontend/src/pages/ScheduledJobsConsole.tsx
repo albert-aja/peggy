@@ -33,6 +33,7 @@ import {
   CardContent,
   CardDescription,
 } from "../components/Card";
+import { CopyableId } from "../components/CopyButton";
 import { Modal } from "../components/Modal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
@@ -771,7 +772,7 @@ export function ScheduledJobsConsole() {
                       <tr key={item.id} className="hover:bg-secondary/20 transition-colors">
                         <td className="py-3 px-4">
                           <div className="font-medium text-foreground">{item.jobName || item.jobId}</div>
-                          <span className="text-[10px] text-muted-foreground font-mono">{item.jobId}</span>
+                          <CopyableId value={item.jobId} label="job ID" className="text-[10px]" />
                         </td>
 
                         <td className="py-3 px-4">
@@ -977,7 +978,7 @@ export function ScheduledJobsConsole() {
               </div>
               <div>
                 <span className="text-[10px] text-muted-foreground block">Execution ID</span>
-                <span className="font-mono text-[11px] text-foreground truncate block">{selectedLog.id}</span>
+                <CopyableId value={selectedLog.id} label="execution ID" className="text-[11px] text-foreground" />
               </div>
               <div>
                 <span className="text-[10px] text-muted-foreground block">Trigger Mode</span>

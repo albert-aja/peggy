@@ -23,6 +23,7 @@ import {
   QrCode,
   Gauge,
   ShieldCheck,
+  ShieldAlert,
   KeyRound,
   Sliders,
   LucideIcon,
@@ -309,6 +310,12 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
         label: "Data Quality Center",
         href: "#/data-quality",
         icon: ShieldCheck,
+      },
+      {
+        id: "fraud-review",
+        label: "Behavioral Fraud Review",
+        href: "#/fraud-review",
+        icon: ShieldAlert,
       },
       {
         id: "feature-flags",

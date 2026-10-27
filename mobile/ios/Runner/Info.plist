@@ -47,9 +47,11 @@
 		<string>octomobile</string>
 		<string>permatanet</string>
 		<string>gopay</string>
+		<string>gojek</string>
 		<string>ovo</string>
 		<string>dana</string>
 		<string>shopeepay</string>
+		<string>shopeeid</string>
 		<string>linkaja</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>

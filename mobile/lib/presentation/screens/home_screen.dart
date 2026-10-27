@@ -44,6 +44,7 @@ import 'package:peggy/presentation/screens/transaction_detail_screen.dart';
 import 'package:peggy/domain/services/step_up_auth_service.dart';
 import 'package:peggy/presentation/screens/balance_reconciliation_screen.dart';
 import 'package:peggy/data/models/transaction_search_filter.dart';
+import 'package:peggy/presentation/widgets/pocket_type_filter_bar.dart';
 import 'package:peggy/presentation/screens/advanced_search_screen.dart';
 import 'package:peggy/data/models/dashboard_widget_item.dart';
 import 'package:peggy/domain/services/dashboard_customization_service.dart';
@@ -345,6 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = false;
   TransactionType? _filterType; // null = show all
   int? _selectedPocketFilter; // null = show all pockets
+  PocketType? _filterPocketType; // null = all pocket types
   String? _selectedCategoryFilter; // null = all categories
   double? _filterMinAmount; // null = no lower bound
   double? _filterMaxAmount; // null = no upper bound
@@ -1094,6 +1096,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedPocketFilter != null) {
       filteredTx = filteredTx.where((t) => t.pocketId == _selectedPocketFilter).toList();
     }
+    if (_filterPocketType != null) {
+      final pocketTypes = <int, PocketType>{
+        for (final p in pockets)
+          if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+      };
+      filteredTx = filteredTx
+          .where((t) => TransactionSearchFilter.matchesPocketType(t, _filterPocketType, pocketTypes))
+          .toList();
+    }
     if (_selectedCategoryFilter != null) {
       filteredTx = filteredTx.where((t) => t.category == _selectedCategoryFilter).toList();
     }
@@ -1834,6 +1845,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        PocketTypeFilterBar(
+          selected: _filterPocketType,
+          onChanged: (type) => setState(() {
+            _filterPocketType = type;
+            _displayedTxCount = 10;
+          }),
+        ),
         const SizedBox(height: 4),
         filteredTx.isEmpty
             ? Padding(
@@ -1870,6 +1888,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       final tx = displayedTx[index];
                       return TransactionCard(
                         transaction: tx,
+                        onTagTap: (tag) => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AdvancedSearchScreen(
+                              initialFilter: TransactionSearchFilter(tags: {tag}),
+                            ),
+                          ),
+                        ).then((_) => _loadData()),
                         onTap: () {
                           Navigator.push(
                             context,

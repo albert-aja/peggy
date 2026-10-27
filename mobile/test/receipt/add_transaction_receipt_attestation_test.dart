@@ -80,5 +80,10 @@ void main() {
     // Verify ReceiptAttestationBadge is visible
     expect(find.byType(ReceiptAttestationBadge), findsOneWidget);
     expect(find.textContaining('SHA-256:'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(
+          const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+    }
   });
 }

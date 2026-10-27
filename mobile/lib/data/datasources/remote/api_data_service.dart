@@ -23,8 +23,7 @@ class ApiDataService {
   Future<List<Map<String, dynamic>>> getTransactions() async {
     try {
       final response = await _dio.get<List<dynamic>>('/transactions');
-      return (response.data ?? [])
-          .cast<Map<String, dynamic>>();
+      return (response.data ?? []).cast<Map<String, dynamic>>();
     } on DioException catch (e) {
       throw _handleError(e, 'Failed to fetch transactions');
     }
@@ -38,18 +37,14 @@ class ApiDataService {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/sync/batch',
-        data: {
-          'operations': operations,
-        },
+        data: {'operations': operations},
       );
       return response.data!;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         final fallback = await _dio.post<Map<String, dynamic>>(
           '/transactions/sync',
-          data: {
-            'operations': operations,
-          },
+          data: {'operations': operations},
         );
         return fallback.data!;
       }
@@ -141,8 +136,7 @@ class ApiDataService {
   /// Fetch the current user's profile from the backend.
   Future<Map<String, dynamic>?> getUserProfile() async {
     try {
-      final response =
-          await _dio.get<Map<String, dynamic>>('/users/me');
+      final response = await _dio.get<Map<String, dynamic>>('/users/me');
       return response.data;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
@@ -182,6 +176,17 @@ class ApiDataService {
     }
   }
 
+  /// The server checks ownership for this uncached single-pocket route.
+  Future<Map<String, dynamic>> getOwnedPocket(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/pockets/$id');
+      if (response.data == null) throw StateError('Pocket response is empty');
+      return response.data!;
+    } on DioException catch (e) {
+      throw _handleError(e, 'Could not verify pocket access');
+    }
+  }
+
   /// Create a new pocket. Returns the created pocket map.
   Future<Map<String, dynamic>> createPocket({
     required String name,
@@ -191,11 +196,7 @@ class ApiDataService {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/pockets',
-        data: {
-          'name': name,
-          'type': type,
-          'currency': currency,
-        },
+        data: {'name': name, 'type': type, 'currency': currency},
       );
       return response.data!;
     } on DioException catch (e) {
@@ -295,7 +296,9 @@ class ApiDataService {
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -316,7 +319,9 @@ class ApiDataService {
         data: updates,
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -336,14 +341,19 @@ class ApiDataService {
   }
 
   /// Allocate funds from master pocket to a subpocket envelope.
-  Future<Map<String, dynamic>> allocateToSubpocket(dynamic subpocketId, double amount) async {
+  Future<Map<String, dynamic>> allocateToSubpocket(
+    dynamic subpocketId,
+    double amount,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/subpockets/$subpocketId/allocate',
         data: {'amount': amount},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -354,14 +364,19 @@ class ApiDataService {
   }
 
   /// Deallocate funds from a subpocket envelope back to the master pocket.
-  Future<Map<String, dynamic>> deallocateFromSubpocket(dynamic subpocketId, double amount) async {
+  Future<Map<String, dynamic>> deallocateFromSubpocket(
+    dynamic subpocketId,
+    double amount,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/subpockets/$subpocketId/deallocate',
         data: {'amount': amount},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -403,9 +418,13 @@ class ApiDataService {
   }
 
   /// Fetch pending/sent invitations for a pocket.
-  Future<List<Map<String, dynamic>>> getPocketInvitations(dynamic pocketId) async {
+  Future<List<Map<String, dynamic>>> getPocketInvitations(
+    dynamic pocketId,
+  ) async {
     try {
-      final response = await _dio.get<dynamic>('/api/pocket-invitations/pocket/$pocketId');
+      final response = await _dio.get<dynamic>(
+        '/api/pocket-invitations/pocket/$pocketId',
+      );
       dynamic payload = response.data;
       if (payload is Map && payload.containsKey('data')) {
         payload = payload['data'];
@@ -427,10 +446,7 @@ class ApiDataService {
     try {
       final response = await _dio.post<dynamic>(
         '/api/pocket-invitations',
-        data: {
-          'pocketId': pocketId,
-          'invitees': invitees,
-        },
+        data: {'pocketId': pocketId, 'invitees': invitees},
       );
       dynamic payload = response.data;
       if (payload is Map && payload.containsKey('data')) {
@@ -608,7 +624,8 @@ class ApiDataService {
       final response = await _dio.get<dynamic>(
         '/api/notifications',
         queryParameters: {
-          if (category != null && category.isNotEmpty && category != 'ALL') 'category': category,
+          if (category != null && category.isNotEmpty && category != 'ALL')
+            'category': category,
           if (isRead != null) 'isRead': isRead,
           'page': page,
           'size': size,
@@ -630,9 +647,13 @@ class ApiDataService {
   /// Fetch unread and unseen notification counters.
   Future<Map<String, dynamic>> getNotificationUnreadCount() async {
     try {
-      final response = await _dio.get<dynamic>('/api/notifications/unread-count');
+      final response = await _dio.get<dynamic>(
+        '/api/notifications/unread-count',
+      );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) {
@@ -649,7 +670,9 @@ class ApiDataService {
     try {
       final response = await _dio.put<dynamic>('/api/notifications/$id/read');
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       return {};
@@ -672,7 +695,9 @@ class ApiDataService {
     try {
       await _dio.put<void>(
         '/api/notifications/seen',
-        data: notificationIds != null ? {'notificationIds': notificationIds} : null,
+        data: notificationIds != null
+            ? {'notificationIds': notificationIds}
+            : null,
       );
     } on DioException catch (e) {
       throw _handleError(e, 'Failed to mark notifications as seen');
@@ -723,7 +748,11 @@ class ApiDataService {
   // ============ POCKET ACTIVITY & IN-POCKET CHAT OPERATIONS ============
 
   /// Fetch activity feed and chat messages for a pocket.
-  Future<List<Map<String, dynamic>>> getPocketActivities(dynamic pocketId, {int page = 1, int size = 40}) async {
+  Future<List<Map<String, dynamic>>> getPocketActivities(
+    dynamic pocketId, {
+    int page = 1,
+    int size = 40,
+  }) async {
     try {
       final response = await _dio.get<dynamic>(
         '/api/pockets/$pocketId/activities',
@@ -743,14 +772,19 @@ class ApiDataService {
   }
 
   /// Post a chat message inside a pocket.
-  Future<Map<String, dynamic>> postPocketMessage(dynamic pocketId, String content) async {
+  Future<Map<String, dynamic>> postPocketMessage(
+    dynamic pocketId,
+    String content,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/pockets/$pocketId/activities/messages',
         data: {'content': content},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) {
@@ -763,14 +797,19 @@ class ApiDataService {
   }
 
   /// Add a comment to an activity or chat item.
-  Future<Map<String, dynamic>> addActivityComment(int activityId, String content) async {
+  Future<Map<String, dynamic>> addActivityComment(
+    int activityId,
+    String content,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/pockets/activities/$activityId/comments',
         data: {'content': content},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) {
@@ -783,14 +822,19 @@ class ApiDataService {
   }
 
   /// Toggle reaction on an activity or chat item.
-  Future<Map<String, dynamic>> toggleActivityReaction(int activityId, String reactionType) async {
+  Future<Map<String, dynamic>> toggleActivityReaction(
+    int activityId,
+    String reactionType,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/pockets/activities/$activityId/reactions',
         data: {'reactionType': reactionType},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) {
@@ -849,11 +893,17 @@ class ApiDataService {
   // ============ POCKET GROUP CONVERSATIONS & INTERACTIONS ============
 
   /// Fetch conversation thread and reactions for a transaction.
-  Future<Map<String, dynamic>> getTransactionConversation(dynamic transactionId) async {
+  Future<Map<String, dynamic>> getTransactionConversation(
+    dynamic transactionId,
+  ) async {
     try {
-      final response = await _dio.get<dynamic>('/api/transactions/$transactionId/conversation');
+      final response = await _dio.get<dynamic>(
+        '/api/transactions/$transactionId/conversation',
+      );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -876,11 +926,14 @@ class ApiDataService {
         data: {
           'content': content,
           if (parentId != null) 'parentId': parentId,
-          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty) 'mentionedUserIds': mentionedUserIds,
+          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty)
+            'mentionedUserIds': mentionedUserIds,
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -891,14 +944,19 @@ class ApiDataService {
   }
 
   /// Toggle/change reaction on a transaction.
-  Future<Map<String, dynamic>> toggleTransactionReaction(dynamic transactionId, String reactionType) async {
+  Future<Map<String, dynamic>> toggleTransactionReaction(
+    dynamic transactionId,
+    String reactionType,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/transactions/$transactionId/reactions',
         data: {'reactionType': reactionType},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -909,14 +967,20 @@ class ApiDataService {
   }
 
   /// Fetch general Pocket Group discussion messages and replies.
-  Future<Map<String, dynamic>> getPocketDiscussion(dynamic pocketId, {int page = 1, int size = 50}) async {
+  Future<Map<String, dynamic>> getPocketDiscussion(
+    dynamic pocketId, {
+    int page = 1,
+    int size = 50,
+  }) async {
     try {
       final response = await _dio.get<dynamic>(
         '/api/pockets/$pocketId/discussions',
         queryParameters: {'page': page, 'size': size},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -939,11 +1003,14 @@ class ApiDataService {
         data: {
           'content': content,
           if (parentId != null) 'parentId': parentId,
-          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty) 'mentionedUserIds': mentionedUserIds,
+          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty)
+            'mentionedUserIds': mentionedUserIds,
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -964,11 +1031,14 @@ class ApiDataService {
         '/api/comments/$commentId/replies',
         data: {
           'content': content,
-          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty) 'mentionedUserIds': mentionedUserIds,
+          if (mentionedUserIds != null && mentionedUserIds.isNotEmpty)
+            'mentionedUserIds': mentionedUserIds,
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -988,14 +1058,19 @@ class ApiDataService {
   }
 
   /// Toggle reaction on a comment or reply.
-  Future<Map<String, dynamic>> toggleCommentReaction(int commentId, String reactionType) async {
+  Future<Map<String, dynamic>> toggleCommentReaction(
+    int commentId,
+    String reactionType,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/comments/$commentId/reactions',
         data: {'reactionType': reactionType},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1008,7 +1083,9 @@ class ApiDataService {
   /// Fetch eligible pocket members for @mention auto-complete.
   Future<List<Map<String, dynamic>>> getPocketMembers(dynamic pocketId) async {
     try {
-      final response = await _dio.get<dynamic>('/api/pockets/$pocketId/members');
+      final response = await _dio.get<dynamic>(
+        '/api/pockets/$pocketId/members',
+      );
       dynamic payload = response.data;
       if (payload is Map && payload.containsKey('data')) {
         payload = payload['data'];
@@ -1064,7 +1141,9 @@ class ApiDataService {
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1096,7 +1175,9 @@ class ApiDataService {
         },
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1154,9 +1235,13 @@ class ApiDataService {
   /// Fetch detail of a user's master data request.
   Future<Map<String, dynamic>> getUserMasterDataRequestDetail(String id) async {
     try {
-      final response = await _dio.get<dynamic>('/api/masterdata/requests/my/$id');
+      final response = await _dio.get<dynamic>(
+        '/api/masterdata/requests/my/$id',
+      );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1182,7 +1267,9 @@ class ApiDataService {
         data: formData,
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1212,14 +1299,18 @@ class ApiDataService {
   }
 
   /// Sync local recurring rules with backend.
-  Future<Map<String, dynamic>> syncRecurringRules(List<Map<String, dynamic>> rules) async {
+  Future<Map<String, dynamic>> syncRecurringRules(
+    List<Map<String, dynamic>> rules,
+  ) async {
     try {
       final response = await _dio.post<dynamic>(
         '/api/recurring/sync',
         data: {'rules': rules},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1240,7 +1331,9 @@ class ApiDataService {
         queryParameters: {'base': base.toUpperCase()},
       );
       dynamic payload = response.data;
-      if (payload is Map && payload.containsKey('data') && payload['data'] is Map) {
+      if (payload is Map &&
+          payload.containsKey('data') &&
+          payload['data'] is Map) {
         return (payload['data'] as Map).cast<String, dynamic>();
       }
       if (payload is Map<String, dynamic>) return payload;
@@ -1249,10 +1342,12 @@ class ApiDataService {
     }
 
     try {
-      final fallbackDio = Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 4),
-      ));
+      final fallbackDio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 4),
+          receiveTimeout: const Duration(seconds: 4),
+        ),
+      );
       final res = await fallbackDio.get<dynamic>(
         'https://open.er-api.com/v6/latest/${base.toUpperCase()}',
       );
@@ -1276,8 +1371,8 @@ class ApiDataService {
   String _handleError(DioException e, String fallback) {
     final message = e.response?.data is Map
         ? (e.response!.data as Map)['error'] ??
-            (e.response!.data as Map)['message'] ??
-            fallback
+              (e.response!.data as Map)['message'] ??
+              fallback
         : fallback;
     return message.toString();
   }

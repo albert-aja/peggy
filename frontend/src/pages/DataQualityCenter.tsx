@@ -8,6 +8,7 @@ import {
   CardDescription,
 } from "../components/Card";
 import { DataTable, Column } from "../components/DataTable";
+import { CopyableId } from "../components/CopyButton";
 import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
 import { apiFetch } from "../lib/apiClient";
@@ -296,7 +297,7 @@ export function DataQualityCenter() {
       key: "issueCode",
       label: "Issue Code",
       render: (_val, row) => (
-        <span className="font-mono text-xs text-muted-foreground">{row.issueCode}</span>
+        <CopyableId value={row.issueCode} label="issue code" />
       ),
     },
     {
@@ -309,8 +310,15 @@ export function DataQualityCenter() {
             {row.description}
           </div>
           {row.resourceType && (
-            <div className="text-[11px] text-muted-foreground/80 mt-0.5">
-              Ref: <span className="font-mono text-primary/80">{row.resourceType}</span> #{row.resourceId || "N/A"}
+            <div className="text-[11px] text-muted-foreground/80 mt-0.5 flex items-center gap-1 flex-wrap">
+              <span>
+                Ref: <span className="font-mono text-primary/80">{row.resourceType}</span>
+              </span>
+              {row.resourceId ? (
+                <CopyableId value={row.resourceId} prefix="#" label="resource ID" className="text-[11px]" />
+              ) : (
+                <span>#N/A</span>
+              )}
             </div>
           )}
         </div>

@@ -27,6 +27,7 @@ import 'package:peggy/presentation/widgets/quick_date_jump_scrubber.dart';
 import 'package:peggy/core/utils/currency_amount_helper.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
+import 'package:peggy/presentation/widgets/active_filters_banner.dart';
 
 enum _CalendarViewMode { obligations, activities }
 
@@ -151,17 +152,39 @@ class _CalendarScreenState extends State<CalendarScreen> {
         context.read<ActivityProvider>().clearAmountFilter();
       } else {
         context.read<FinancialObligationProvider>().setAmountFilter(
-              result.minAmount,
-              result.maxAmount,
-              label: result.label,
-            );
+          result.minAmount,
+          result.maxAmount,
+          label: result.label,
+        );
         context.read<ActivityProvider>().setAmountFilter(
-              result.minAmount,
-              result.maxAmount,
-              label: result.label,
-            );
+          result.minAmount,
+          result.maxAmount,
+          label: result.label,
+        );
       }
     }
+  }
+
+  int _activeCalendarFilterCount(
+    FinancialObligationProvider obligationProvider,
+    ActivityProvider activityProvider,
+  ) {
+    var count = activityProvider.hasAmountFilter ? 1 : 0;
+    if (_viewMode == _CalendarViewMode.obligations) {
+      if (obligationProvider.activeFilter != 'all') count++;
+      if (obligationProvider.hasAmountFilter &&
+          !activityProvider.hasAmountFilter) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  void _clearCalendarFilters() {
+    context.read<FinancialObligationProvider>()
+      ..setFilter('all')
+      ..clearAmountFilter();
+    context.read<ActivityProvider>().clearAmountFilter();
   }
 
   @override
@@ -183,16 +206,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     // Activities data
     final activities = activityProv.activitiesForSelectedDay;
-    final untimedActivities =
-        activities.where((a) => a.activityTime == null).toList();
+    final untimedActivities = activities
+        .where((a) => a.activityTime == null)
+        .toList();
     final timedActivities =
-        activities.where((a) => a.activityTime != null).toList()
-          ..sort(
-              (a, b) => (a.activityTime ?? '').compareTo(b.activityTime ?? ''));
+        activities.where((a) => a.activityTime != null).toList()..sort(
+          (a, b) => (a.activityTime ?? '').compareTo(b.activityTime ?? ''),
+        );
 
     final pendingReviewCount = activities
         .where((a) => a.status == ActivityStatus.awaitingReview)
         .length;
+    final activeFilterCount = _activeCalendarFilterCount(
+      obligationProv,
+      activityProv,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -220,7 +248,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
         actions: [
           // Holiday & Calendar Intelligence Hub
           IconButton(
-            icon: const Icon(Icons.celebration_outlined, color: Color(0xFFDC2626)),
+            icon: const Icon(
+              Icons.celebration_outlined,
+              color: Color(0xFFDC2626),
+            ),
             tooltip: 'Holiday & Tanggal Merah Intelligence',
             onPressed: () => HolidayIntelligenceSheet.show(context),
           ),
@@ -276,10 +307,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   segments: const [
                     ButtonSegment<_CalendarViewMode>(
                       value: _CalendarViewMode.obligations,
-                      icon: Icon(Icons.account_balance_wallet_outlined, size: 16),
+                      icon: Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 16,
+                      ),
                       label: Text(
                         'Financial Obligations',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     ButtonSegment<_CalendarViewMode>(
@@ -287,7 +324,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       icon: Icon(Icons.event_note_outlined, size: 16),
                       label: Text(
                         'Activities',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -300,6 +340,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
             ),
+
+            if (activeFilterCount > 0)
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _ActiveFilterBannerDelegate(
+                  child: Material(
+                    color: theme.scaffoldBackgroundColor,
+                    child: ActiveFiltersBanner(
+                      count: activeFilterCount,
+                      onReset: _clearCalendarFilters,
+                    ),
+                  ),
+                ),
+              ),
 
             // Cash-Flow Forecast Summary Card (Shown in Obligations mode)
             if (_viewMode == _CalendarViewMode.obligations)
@@ -330,8 +384,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.3 : 0.06,
+                      ),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -403,8 +458,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             alignment: Alignment.center,
                             decoration: isHoliday
                                 ? BoxDecoration(
-                                    color: const Color(0xFFDC2626)
-                                        .withValues(alpha: 0.12),
+                                    color: const Color(
+                                      0xFFDC2626,
+                                    ).withValues(alpha: 0.12),
                                     shape: BoxShape.circle,
                                   )
                                 : null,
@@ -428,7 +484,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           height: 36,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626).withValues(alpha: 0.12),
+                            color: const Color(
+                              0xFFDC2626,
+                            ).withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
                           child: Text(
@@ -465,17 +523,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (hasHoliday)
-                              const _CalendarMarkerDot(color: Color(0xFFDC2626)), // Red Holiday Dot
+                              const _CalendarMarkerDot(
+                                color: Color(0xFFDC2626),
+                              ), // Red Holiday Dot
                             if (hasInflow)
-                              const _CalendarMarkerDot(color: Color(0xFF10B981)), // Emerald
+                              const _CalendarMarkerDot(
+                                color: Color(0xFF10B981),
+                              ), // Emerald
                             if (hasOutflow)
-                              const _CalendarMarkerDot(color: Color(0xFFEF4444)), // Red
+                              const _CalendarMarkerDot(
+                                color: Color(0xFFEF4444),
+                              ), // Red
                             if (hasCC)
-                              const _CalendarMarkerDot(color: Color(0xFFF59E0B)), // Amber
+                              const _CalendarMarkerDot(
+                                color: Color(0xFFF59E0B),
+                              ), // Amber
                             if (hasDep)
-                              const _CalendarMarkerDot(color: Color(0xFF06B6D4)), // Cyan
-                            if (hasAct && _viewMode == _CalendarViewMode.activities)
-                              const _CalendarMarkerDot(color: Color(0xFF94A3B8)), // Slate
+                              const _CalendarMarkerDot(
+                                color: Color(0xFF06B6D4),
+                              ), // Cyan
+                            if (hasAct &&
+                                _viewMode == _CalendarViewMode.activities)
+                              const _CalendarMarkerDot(
+                                color: Color(0xFF94A3B8),
+                              ), // Slate
                           ],
                         ),
                       );
@@ -506,7 +577,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
 
             // Pre-Holiday Budget Surge Warning banner (if active and no holiday selected)
-            if (selectedHoliday == null && holidayProv.activeSurgeWarning != null)
+            if (selectedHoliday == null &&
+                holidayProv.activeSurgeWarning != null)
               SliverToBoxAdapter(
                 child: HolidaySurgeWarningCard(
                   warning: holidayProv.activeSurgeWarning!,
@@ -520,13 +592,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
 
             // Pending review banner for activities (if in activities mode)
-            if (_viewMode == _CalendarViewMode.activities && pendingReviewCount > 0)
+            if (_viewMode == _CalendarViewMode.activities &&
+                pendingReviewCount > 0)
               SliverToBoxAdapter(
                 child: Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE6A817).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
@@ -580,7 +657,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(width: 8),
                         _FilterChipItem(
                           label: '🍿 Subscriptions',
-                          selected: obligationProv.activeFilter == 'subscription',
+                          selected:
+                              obligationProv.activeFilter == 'subscription',
                           onSelected: () =>
                               obligationProv.setFilter('subscription'),
                         ),
@@ -593,7 +671,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(width: 8),
                         _FilterChipItem(
                           label: '💳 Credit Cards',
-                          selected: obligationProv.activeFilter == 'credit_card',
+                          selected:
+                              obligationProv.activeFilter == 'credit_card',
                           onSelected: () =>
                               obligationProv.setFilter('credit_card'),
                         ),
@@ -610,9 +689,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
 
             // Amount Range Filter & Preset Chips Strip (Handles all currencies)
-            SliverToBoxAdapter(
-              child: _buildAmountFilterStrip(context, isDark),
-            ),
+            SliverToBoxAdapter(child: _buildAmountFilterStrip(context, isDark)),
 
             // Agenda Header for Selected Day
             SliverToBoxAdapter(
@@ -627,8 +704,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Text(
                           isTodaySelected
                               ? (_viewMode == _CalendarViewMode.obligations
-                                  ? 'Today\'s Obligations'
-                                  : 'Today\'s Agenda')
+                                    ? 'Today\'s Obligations'
+                                    : 'Today\'s Agenda')
                               : DateFormat('EEEE, MMM d').format(selectedDate),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
@@ -659,38 +736,37 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 )
               else
                 SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final ob = obligations[index];
-                      return ObligationCard(
-                        obligation: ob,
-                        onSettle: () async {
-                          final fulfilled =
-                              await ObligationFulfillmentSheet.show(
-                            context,
-                            ob,
-                          );
-                          if (fulfilled == true) {
-                            obligationProv.refresh();
-                          }
-                        },
-                        onSkip: () => obligationProv.skipObligation(ob.id),
-                        onSnooze: () => _handleSnoozeObligation(context, ob, obligationProv),
-                        onUnsnooze: () async {
-                          await obligationProv.unsnoozeObligation(ob.id);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Snooze cancelled. Restored to original due date.'),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final ob = obligations[index];
+                    return ObligationCard(
+                      obligation: ob,
+                      onSettle: () async {
+                        final fulfilled = await ObligationFulfillmentSheet.show(
+                          context,
+                          ob,
+                        );
+                        if (fulfilled == true) {
+                          obligationProv.refresh();
+                        }
+                      },
+                      onSkip: () => obligationProv.skipObligation(ob.id),
+                      onSnooze: () =>
+                          _handleSnoozeObligation(context, ob, obligationProv),
+                      onUnsnooze: () async {
+                        await obligationProv.unsnoozeObligation(ob.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Snooze cancelled. Restored to original due date.',
                               ),
-                            );
-                          }
-                        },
-                        onDelete: () => obligationProv.deleteObligation(ob.id),
-                      );
-                    },
-                    childCount: obligations.length,
-                  ),
+                            ),
+                          );
+                        }
+                      },
+                      onDelete: () => obligationProv.deleteObligation(ob.id),
+                    );
+                  }, childCount: obligations.length),
                 ),
             ]
             // ── Agenda Content: Activities View ──
@@ -781,7 +857,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         onSkip: () => activityProv.skipOccurrence(activity.id),
                       );
                     },
-                    childCount: (untimedActivities.isNotEmpty
+                    childCount:
+                        (untimedActivities.isNotEmpty
                             ? 1 + untimedActivities.length
                             : 0) +
                         (timedActivities.isNotEmpty
@@ -792,9 +869,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ],
 
             // Bottom padding for FloatingActionButton
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 84),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 84)),
           ],
         ),
       ),
@@ -825,7 +900,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               borderRadius: BorderRadius.circular(16),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: hasAmountFilter
                       ? theme.primaryColor
@@ -852,7 +930,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       activeLabel,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: hasAmountFilter ? FontWeight.bold : FontWeight.w500,
+                        fontWeight: hasAmountFilter
+                            ? FontWeight.bold
+                            : FontWeight.w500,
                         color: hasAmountFilter
                             ? Colors.white
                             : (isDark ? Colors.grey[300] : Colors.grey[800]),
@@ -862,10 +942,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       const SizedBox(width: 4),
                       GestureDetector(
                         onTap: () {
-                          context.read<FinancialObligationProvider>().clearAmountFilter();
+                          context
+                              .read<FinancialObligationProvider>()
+                              .clearAmountFilter();
                           context.read<ActivityProvider>().clearAmountFilter();
                         },
-                        child: const Icon(Icons.close, size: 14, color: Colors.white),
+                        child: const Icon(
+                          Icons.close,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                       ),
                     ],
                   ],
@@ -876,7 +962,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             // Dynamic Preset Chips based on currency (< Rp 50.000, 50k-250k, 250k-1M, > 1M)
             ...presets.map((preset) {
-              final isSelected = obligationProv.minAmount == preset.min &&
+              final isSelected =
+                  obligationProv.minAmount == preset.min &&
                   obligationProv.maxAmount == preset.max;
               return Padding(
                 padding: const EdgeInsets.only(right: 6),
@@ -886,8 +973,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     preset.label,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? Colors.white : (isDark ? Colors.grey[300] : Colors.black87),
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? Colors.grey[300] : Colors.black87),
                     ),
                   ),
                   backgroundColor: isSelected
@@ -901,23 +992,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           : Colors.grey.withValues(alpha: 0.25),
                     ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 0,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     if (isSelected) {
-                      context.read<FinancialObligationProvider>().clearAmountFilter();
+                      context
+                          .read<FinancialObligationProvider>()
+                          .clearAmountFilter();
                       context.read<ActivityProvider>().clearAmountFilter();
                     } else {
-                      context.read<FinancialObligationProvider>().setAmountFilter(
+                      context
+                          .read<FinancialObligationProvider>()
+                          .setAmountFilter(
                             preset.min,
                             preset.max,
                             label: preset.shortLabel,
                           );
                       context.read<ActivityProvider>().setAmountFilter(
-                            preset.min,
-                            preset.max,
-                            label: preset.shortLabel,
-                          );
+                        preset.min,
+                        preset.max,
+                        label: preset.shortLabel,
+                      );
                     }
                   },
                 ),
@@ -966,9 +1064,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
             backgroundColor: isSelected
                 ? const Color(0xFFDC2626)
-                : (isDark
-                    ? const Color(0xFF2D1515)
-                    : const Color(0xFFFEF2F2)),
+                : (isDark ? const Color(0xFF2D1515) : const Color(0xFFFEF2F2)),
             side: BorderSide(
               color: isSelected
                   ? const Color(0xFFDC2626)
@@ -1014,7 +1110,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         color: Colors.amber.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.snooze, color: Colors.amber, size: 22),
+                      child: const Icon(
+                        Icons.snooze,
+                        color: Colors.amber,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1030,7 +1130,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           Text(
                             'Currently due: ${DateFormat('MMM dd, yyyy').format(obligation.date)}',
-                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
                           ),
                         ],
                       ),
@@ -1124,7 +1227,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       lastDate: now.add(const Duration(days: 365)),
                     );
                     if (picked != null) {
-                      await obligationProv.snoozeObligation(obligation.id, picked);
+                      await obligationProv.snoozeObligation(
+                        obligation.id,
+                        picked,
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -1173,9 +1279,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
             const SizedBox(height: 16),
             Text(
               'No obligations scheduled',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1229,9 +1335,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
             const SizedBox(height: 16),
             Text(
               'No activities planned',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1269,12 +1375,32 @@ class _CalendarMarkerDot extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 1),
       width: 5,
       height: 5,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
+}
+
+class _ActiveFilterBannerDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  const _ActiveFilterBannerDelegate({required this.child});
+
+  @override
+  double get minExtent => 56;
+
+  @override
+  double get maxExtent => 56;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => child;
+
+  @override
+  bool shouldRebuild(_ActiveFilterBannerDelegate oldDelegate) =>
+      oldDelegate.child != child;
 }
 
 class _FilterChipItem extends StatelessWidget {
@@ -1407,7 +1533,9 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Activity Follow-up Reminders'),
-            subtitle: const Text('Master switch for all post-activity reminders'),
+            subtitle: const Text(
+              'Master switch for all post-activity reminders',
+            ),
             value: _remindersEnabled,
             activeThumbColor: AppColors.accent,
             onChanged: (val) => setState(() => _remindersEnabled = val),
@@ -1423,8 +1551,10 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
               onPressed: () async {
                 final picked = await showTimePicker(
                   context: context,
-                  initialTime:
-                      TimeOfDay(hour: _untimedHour, minute: _untimedMinute),
+                  initialTime: TimeOfDay(
+                    hour: _untimedHour,
+                    minute: _untimedMinute,
+                  ),
                 );
                 if (picked != null) {
                   setState(() {

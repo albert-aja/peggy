@@ -6,12 +6,13 @@ import 'package:peggy/data/models/sync_conflict_item.dart';
 import 'package:peggy/data/models/transaction_audit_entry.dart';
 import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/domain/repositories/transaction_repository.dart';
+import 'package:peggy/domain/services/entry_preference_memory.dart';
 
 class LocalTransactionRepository implements ITransactionRepository {
   final AppDatabase _appDatabase;
 
   LocalTransactionRepository({AppDatabase? appDatabase})
-      : _appDatabase = appDatabase ?? AppDatabase();
+    : _appDatabase = appDatabase ?? AppDatabase();
 
   Future<Database> get _db => _appDatabase.database;
 
@@ -27,9 +28,7 @@ class LocalTransactionRepository implements ITransactionRepository {
     final whereClause = includeVoided
         ? 'user_id = ? AND is_deleted = 0'
         : 'user_id = ? AND is_deleted = 0 AND status != ?';
-    final whereArgs = includeVoided
-        ? [userId]
-        : [userId, 'voided'];
+    final whereArgs = includeVoided ? [userId] : [userId, 'voided'];
 
     final List<Map<String, dynamic>> maps = await db.query(
       'local_transactions',
@@ -44,14 +43,15 @@ class LocalTransactionRepository implements ITransactionRepository {
 
   /// Total count of non-deleted transactions for a user
   @override
-  Future<int> getTransactionCount(String userId, {bool includeVoided = true}) async {
+  Future<int> getTransactionCount(
+    String userId, {
+    bool includeVoided = true,
+  }) async {
     final db = await _db;
     final whereClause = includeVoided
         ? 'user_id = ? AND is_deleted = 0'
         : 'user_id = ? AND is_deleted = 0 AND status != ?';
-    final whereArgs = includeVoided
-        ? [userId]
-        : [userId, 'voided'];
+    final whereArgs = includeVoided ? [userId] : [userId, 'voided'];
 
     final result = await db.rawQuery(
       'SELECT COUNT(*) as cnt FROM local_transactions WHERE $whereClause',
@@ -89,6 +89,7 @@ class LocalTransactionRepository implements ITransactionRepository {
         transaction.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      await EntryPreferenceMemory.reconcile(txn, transaction);
       await txn.insert(
         'sync_outbox',
         outboxItem.toMap(),
@@ -128,6 +129,7 @@ class LocalTransactionRepository implements ITransactionRepository {
         where: 'id = ? AND user_id = ?',
         whereArgs: [transaction.id, transaction.userId],
       );
+      await EntryPreferenceMemory.reconcile(txn, transaction);
       await txn.insert(
         'sync_outbox',
         outboxItem.toMap(),
@@ -167,6 +169,11 @@ class LocalTransactionRepository implements ITransactionRepository {
   }) async {
     final db = await _db;
     await db.transaction((txn) async {
+      await txn.delete(
+        'local_preference_evidence',
+        where: 'profile = ? AND transaction_id = ?',
+        whereArgs: [userId == 'guest_user' ? 'local' : 'user:$userId', id],
+      );
       await txn.update(
         'local_transactions',
         {
@@ -282,7 +289,9 @@ class LocalTransactionRepository implements ITransactionRepository {
 
   /// Retrieve the audit lifecycle history for a specific transaction
   @override
-  Future<List<TransactionAuditEntry>> getAuditHistory(String transactionId) async {
+  Future<List<TransactionAuditEntry>> getAuditHistory(
+    String transactionId,
+  ) async {
     final db = await _db;
     final List<Map<String, dynamic>> maps = await db.query(
       'local_transaction_audit_logs',
@@ -310,28 +319,32 @@ class LocalTransactionRepository implements ITransactionRepository {
   Future<void> saveServerTransactions(List<Transaction> transactions) async {
     if (transactions.isEmpty) return;
     final db = await _db;
-    final batch = db.batch();
-    for (final tx in transactions) {
-      batch.insert(
-        'local_transactions',
-        tx.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-      if (tx.isSplit) {
-        for (final split in tx.splits!) {
-          batch.insert(
-            'local_transaction_splits',
-            split.toMap(),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+    await db.transaction((txn) async {
+      for (final tx in transactions) {
+        await txn.insert(
+          'local_transactions',
+          tx.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await EntryPreferenceMemory.reconcile(txn, tx);
+        if (tx.isSplit) {
+          for (final split in tx.splits!) {
+            await txn.insert(
+              'local_transaction_splits',
+              split.toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
         }
       }
-    }
-    await batch.commit(noResult: true);
+    });
   }
 
   /// Retrieve pending outbox operations for a user
-  Future<List<SyncOutboxItem>> getPendingOutbox(String userId, {int limit = 50}) async {
+  Future<List<SyncOutboxItem>> getPendingOutbox(
+    String userId, {
+    int limit = 50,
+  }) async {
     final db = await _db;
     final List<Map<String, dynamic>> maps = await db.query(
       'sync_outbox',
@@ -394,7 +407,10 @@ class LocalTransactionRepository implements ITransactionRepository {
   }
 
   /// Mark batch of operations as failed with an error message (releasing PROCESSING lock)
-  Future<void> markOutboxFailedBatch(List<String> operationIds, String error) async {
+  Future<void> markOutboxFailedBatch(
+    List<String> operationIds,
+    String error,
+  ) async {
     if (operationIds.isEmpty) return;
     final db = await _db;
     final placeholders = List.filled(operationIds.length, '?').join(',');
@@ -409,7 +425,10 @@ class LocalTransactionRepository implements ITransactionRepository {
   }
 
   /// Update transaction version and status on conflict
-  Future<void> markTransactionConflict(String entityId, int serverVersion) async {
+  Future<void> markTransactionConflict(
+    String entityId,
+    int serverVersion,
+  ) async {
     final db = await _db;
     await db.update(
       'local_transactions',
@@ -437,7 +456,11 @@ class LocalTransactionRepository implements ITransactionRepository {
   /// Clear all local data for a specific user (used on account sign-out/switch)
   Future<void> clearAll(String userId) async {
     final db = await _db;
-    await db.delete('local_transactions', where: 'user_id = ?', whereArgs: [userId]);
+    await db.delete(
+      'local_transactions',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
     await db.delete('sync_outbox', where: 'user_id = ?', whereArgs: [userId]);
     await db.delete('sync_conflicts');
   }
@@ -475,7 +498,10 @@ class LocalTransactionRepository implements ITransactionRepository {
   }
 
   /// Mark conflict as resolved
-  Future<void> markConflictResolved(String conflictId, String resolutionType) async {
+  Future<void> markConflictResolved(
+    String conflictId,
+    String resolutionType,
+  ) async {
     final db = await _db;
     await db.update(
       'sync_conflicts',
@@ -490,7 +516,11 @@ class LocalTransactionRepository implements ITransactionRepository {
   }
 
   /// Release outbox item from PROCESSING lock back to PENDING on conflict or failure
-  Future<void> releaseOutboxProcessing(String operationId, {String? status, String? error}) async {
+  Future<void> releaseOutboxProcessing(
+    String operationId, {
+    String? status,
+    String? error,
+  }) async {
     final db = await _db;
     await db.rawUpdate(
       'UPDATE sync_outbox SET status = ?, last_error = ? WHERE operation_id = ?',
@@ -501,16 +531,14 @@ class LocalTransactionRepository implements ITransactionRepository {
   /// Remove resolved conflict record
   Future<void> deleteConflict(String conflictId) async {
     final db = await _db;
-    await db.delete(
-      'sync_conflicts',
-      where: 'id = ?',
-      whereArgs: [conflictId],
-    );
+    await db.delete('sync_conflicts', where: 'id = ?', whereArgs: [conflictId]);
   }
 
   /// Retrieve category splits for a specific transaction
   @override
-  Future<List<TransactionCategorySplit>> getSplitsForTransaction(String transactionId) async {
+  Future<List<TransactionCategorySplit>> getSplitsForTransaction(
+    String transactionId,
+  ) async {
     final db = await _db;
     final List<Map<String, dynamic>> maps = await db.query(
       'local_transaction_splits',
@@ -523,9 +551,19 @@ class LocalTransactionRepository implements ITransactionRepository {
 
   /// Save or replace category splits for a specific transaction
   @override
-  Future<void> saveSplits(String transactionId, List<TransactionCategorySplit> splits) async {
+  Future<void> saveSplits(
+    String transactionId,
+    List<TransactionCategorySplit> splits,
+  ) async {
     final db = await _db;
     await db.transaction((txn) async {
+      if (splits.isNotEmpty) {
+        await txn.delete(
+          'local_preference_evidence',
+          where: 'transaction_id = ?',
+          whereArgs: [transactionId],
+        );
+      }
       await txn.delete(
         'local_transaction_splits',
         where: 'transaction_id = ?',

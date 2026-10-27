@@ -1,3 +1,5 @@
+import 'package:peggy/core/utils/tag_utils.dart';
+import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/transaction.dart';
 
 enum SearchSortOption {
@@ -54,6 +56,12 @@ class TransactionSearchFilter {
   /// Specific pocket ID filter (null means all pockets).
   final int? pocketId;
 
+  /// Pocket type filter (cash, bank, e-wallet, or null for all).
+  final PocketType? pocketType;
+
+  /// Hashtag filter (normalized, no `#`). A transaction matches if it has any of them.
+  final Set<String> tags;
+
   /// Transaction type filter (income, expense, or null for all).
   final TransactionType? type;
 
@@ -73,10 +81,24 @@ class TransactionSearchFilter {
     this.endDate,
     this.categories = const {},
     this.pocketId,
+    this.pocketType,
+    this.tags = const {},
     this.type,
     this.status,
     this.sortBy = SearchSortOption.dateDesc,
   });
+
+  /// Whether [tx] belongs to a pocket of [type]. A null [type] matches everything;
+  /// transactions without a known pocket never match a specific type.
+  static bool matchesPocketType(
+    Transaction tx,
+    PocketType? type,
+    Map<int, PocketType>? pocketTypes,
+  ) {
+    if (type == null) return true;
+    final id = tx.pocketId;
+    return id != null && pocketTypes?[id] == type;
+  }
 
   /// Factory for an empty/default filter.
   factory TransactionSearchFilter.empty() {
@@ -94,6 +116,8 @@ class TransactionSearchFilter {
         endDate != null ||
         categories.isNotEmpty ||
         pocketId != null ||
+        pocketType != null ||
+        tags.isNotEmpty ||
         type != null ||
         (status != null && status!.trim().isNotEmpty);
   }
@@ -108,13 +132,19 @@ class TransactionSearchFilter {
     if (startDate != null || endDate != null) count++;
     if (categories.isNotEmpty) count++;
     if (pocketId != null) count++;
+    if (pocketType != null) count++;
+    if (tags.isNotEmpty) count++;
     if (type != null) count++;
     if (status != null && status!.trim().isNotEmpty) count++;
     return count;
   }
 
   /// Evaluates whether a [Transaction] matches all active criteria simultaneously.
-  bool matches(Transaction tx, {Map<int, String>? pocketNames}) {
+  bool matches(
+    Transaction tx, {
+    Map<int, String>? pocketNames,
+    Map<int, PocketType>? pocketTypes,
+  }) {
     // 1. General free-text query
     if (query != null && query!.trim().isNotEmpty) {
       final q = query!.trim().toLowerCase();
@@ -195,6 +225,19 @@ class TransactionSearchFilter {
       }
     }
 
+    // 7b. Pocket type (cash / bank / e-wallet)
+    if (!matchesPocketType(tx, pocketType, pocketTypes)) {
+      return false;
+    }
+
+    // 7c. Hashtags (any-of)
+    if (tags.isNotEmpty) {
+      final txTags = tx.tags;
+      if (!tags.any((t) => txTags.contains(TagUtils.normalize(t)))) {
+        return false;
+      }
+    }
+
     // 8. Transaction Type
     if (type != null) {
       if (tx.type != type) {
@@ -240,6 +283,10 @@ class TransactionSearchFilter {
     bool clearCategories = false,
     int? pocketId,
     bool clearPocketId = false,
+    PocketType? pocketType,
+    bool clearPocketType = false,
+    Set<String>? tags,
+    bool clearTags = false,
     TransactionType? type,
     bool clearType = false,
     String? status,
@@ -256,6 +303,8 @@ class TransactionSearchFilter {
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
       categories: clearCategories ? const {} : (categories ?? this.categories),
       pocketId: clearPocketId ? null : (pocketId ?? this.pocketId),
+      pocketType: clearPocketType ? null : (pocketType ?? this.pocketType),
+      tags: clearTags ? const {} : (tags ?? this.tags),
       type: clearType ? null : (type ?? this.type),
       status: clearStatus ? null : (status ?? this.status),
       sortBy: sortBy ?? this.sortBy,
@@ -273,6 +322,8 @@ class TransactionSearchFilter {
       if (endDate != null) 'end_date': endDate!.toIso8601String(),
       if (categories.isNotEmpty) 'categories': categories.toList(),
       if (pocketId != null) 'pocket_id': pocketId,
+      if (pocketType != null) 'pocket_type': pocketType!.name,
+      if (tags.isNotEmpty) 'tags': tags.toList(),
       if (type != null) 'type': type!.name,
       if (status != null) 'status': status,
       'sort_by': sortBy.name,
@@ -290,6 +341,10 @@ class TransactionSearchFilter {
       endDate: json['end_date'] != null ? DateTime.parse(json['end_date'] as String) : null,
       categories: json['categories'] != null ? Set<String>.from(json['categories'] as List) : const {},
       pocketId: (json['pocket_id'] as num?)?.toInt(),
+      pocketType: PocketType.values
+          .where((e) => e.name == json['pocket_type'])
+          .firstOrNull,
+      tags: json['tags'] != null ? Set<String>.from(json['tags'] as List) : const {},
       type: json['type'] != null
           ? (json['type'] == 'income' ? TransactionType.income : TransactionType.expense)
           : null,

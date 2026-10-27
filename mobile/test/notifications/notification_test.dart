@@ -98,10 +98,39 @@ void main() {
       provider.setCategory('BUDGET');
       expect(provider.selectedCategory, 'BUDGET');
     });
+
+    test(
+      'Session dismissal hides notification and undo restores it without deleting it',
+      () {
+        final provider = NotificationProvider();
+        final item = NotificationItem(
+          id: 15,
+          userId: 1,
+          title: 'Budget alert',
+          content: 'Details',
+          createTime: DateTime.now(),
+        );
+        provider.setNotificationsForTesting([item]);
+
+        provider.dismissForSession(item);
+        expect(provider.filteredNotifications, isEmpty);
+        expect(provider.unreadCount, 1);
+
+        provider.undoSessionDismiss(item.id);
+        expect(provider.filteredNotifications, [item]);
+        expect(provider.unreadCount, 1);
+
+        provider.dismissForSession(item);
+        expect(provider.notifications, isEmpty);
+        expect(provider.unreadCount, 1);
+      },
+    );
   });
 
   group('NotificationBellButton Widget Tests', () {
-    testWidgets('Renders bell icon without badge when unread count is 0', (tester) async {
+    testWidgets('Renders bell icon without badge when unread count is 0', (
+      tester,
+    ) async {
       final provider = NotificationProvider();
 
       await tester.pumpWidget(
@@ -160,15 +189,15 @@ void main() {
   });
 
   group('NotificationScreen Widget Tests', () {
-    testWidgets('Renders AppBar, category filter bar, and empty state', (tester) async {
+    testWidgets('Renders AppBar, category filter bar, and empty state', (
+      tester,
+    ) async {
       final provider = NotificationProvider();
 
       await tester.pumpWidget(
         ChangeNotifierProvider<NotificationProvider>.value(
           value: provider,
-          child: const MaterialApp(
-            home: NotificationScreen(autoFetch: false),
-          ),
+          child: const MaterialApp(home: NotificationScreen(autoFetch: false)),
         ),
       );
 
@@ -204,9 +233,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<NotificationProvider>.value(
           value: provider,
-          child: const MaterialApp(
-            home: NotificationScreen(autoFetch: false),
-          ),
+          child: const MaterialApp(home: NotificationScreen(autoFetch: false)),
         ),
       );
 
@@ -215,6 +242,29 @@ void main() {
       expect(find.text('Budget Alert'), findsOneWidget);
       expect(find.text('You reached 80% of Food budget.'), findsOneWidget);
       expect(find.text('Check Budgets'), findsOneWidget);
+
+      await tester.drag(
+        find.byKey(const Key('notif_88')),
+        const Offset(-500, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budget Alert'), findsNothing);
+      expect(find.text('Notification dismissed'), findsOneWidget);
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).behavior,
+        SnackBarBehavior.floating,
+      );
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).duration,
+        const Duration(seconds: 5),
+      );
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budget Alert'), findsOneWidget);
+      expect(provider.notifications, hasLength(1));
     });
   });
 }

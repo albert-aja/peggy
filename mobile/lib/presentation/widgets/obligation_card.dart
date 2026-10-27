@@ -57,10 +57,12 @@ class ObligationCard extends StatelessWidget {
             color: isFulfilled
                 ? const Color(0xFF10B981).withValues(alpha: 0.3)
                 : (isOverdue
-                    ? const Color(0xFFEF4444).withValues(alpha: 0.5)
-                    : (isSnoozed
-                        ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
-                        : typeColor.withValues(alpha: isDark ? 0.35 : 0.2))),
+                      ? const Color(0xFFEF4444).withValues(alpha: 0.5)
+                      : (isSnoozed
+                            ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
+                            : typeColor.withValues(
+                                alpha: isDark ? 0.35 : 0.2,
+                              ))),
             width: (isOverdue || isSnoozed) ? 1.5 : 1.2,
           ),
           boxShadow: [
@@ -100,7 +102,9 @@ class ObligationCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
                           children: [
                             // Type Tag
                             Container(
@@ -122,8 +126,6 @@ class ObligationCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
-
                             // Overdue, Due Today, or Snoozed badge
                             if (isOverdue && !isFulfilled)
                               Container(
@@ -132,7 +134,9 @@ class ObligationCard extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                                  color: const Color(
+                                    0xFFEF4444,
+                                  ).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
@@ -151,7 +155,9 @@ class ObligationCard extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                  color: const Color(
+                                    0xFFF59E0B,
+                                  ).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
@@ -164,20 +170,25 @@ class ObligationCard extends StatelessWidget {
                                 ),
                               ),
                             if (isSnoozed && !isFulfilled) ...[
-                              const SizedBox(width: 4),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                  color: const Color(
+                                    0xFFF59E0B,
+                                  ).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: const [
-                                    Icon(Icons.snooze, size: 9, color: Color(0xFFF59E0B)),
+                                    Icon(
+                                      Icons.snooze,
+                                      size: 9,
+                                      color: Color(0xFFF59E0B),
+                                    ),
                                     SizedBox(width: 2),
                                     Text(
                                       'SNOOZED',
@@ -204,7 +215,7 @@ class ObligationCard extends StatelessWidget {
                                 ? TextDecoration.lineThrough
                                 : null,
                           ),
-                          maxLines: 1,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
 
@@ -251,15 +262,21 @@ class ObligationCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        '$amountPrefix Rp ${_fmt(obligation.amount)}',
-                        style: TextStyle(
-                          color: isSkipped ? Colors.grey : amountColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          decoration: isSkipped
-                              ? TextDecoration.lineThrough
-                              : null,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: Text(
+                          '$amountPrefix Rp ${_fmt(obligation.amount)}',
+                          maxLines: 2,
+                          textAlign: TextAlign.right,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isSkipped ? Colors.grey : amountColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            decoration: isSkipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -267,7 +284,12 @@ class ObligationCard extends StatelessWidget {
                       // More action popover
                       PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
-                        icon: const Icon(Icons.more_vert, size: 18, color: Colors.grey),
+                        tooltip: 'Obligation actions',
+                        icon: const Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: Colors.grey,
+                        ),
                         onSelected: (val) {
                           if (val == 'settle') {
                             onSettle?.call();
@@ -308,7 +330,11 @@ class ObligationCard extends StatelessWidget {
                               value: 'snooze',
                               child: Row(
                                 children: [
-                                  Icon(Icons.snooze, size: 16, color: Colors.amber),
+                                  Icon(
+                                    Icons.snooze,
+                                    size: 16,
+                                    color: Colors.amber,
+                                  ),
                                   SizedBox(width: 8),
                                   Text('Snooze occurrence...'),
                                 ],
@@ -319,7 +345,11 @@ class ObligationCard extends StatelessWidget {
                               value: 'unsnooze',
                               child: Row(
                                 children: [
-                                  Icon(Icons.restore, size: 16, color: Colors.blueGrey),
+                                  Icon(
+                                    Icons.restore,
+                                    size: 16,
+                                    color: Colors.blueGrey,
+                                  ),
                                   SizedBox(width: 8),
                                   Text('Cancel snooze (Restore date)'),
                                 ],
@@ -330,7 +360,11 @@ class ObligationCard extends StatelessWidget {
                               value: 'skip',
                               child: Row(
                                 children: [
-                                  Icon(Icons.skip_next, size: 16, color: Colors.grey),
+                                  Icon(
+                                    Icons.skip_next,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
                                   SizedBox(width: 8),
                                   Text('Skip this occurrence'),
                                 ],
@@ -340,9 +374,16 @@ class ObligationCard extends StatelessWidget {
                             value: 'delete',
                             child: Row(
                               children: [
-                                Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 16,
+                                  color: Colors.red,
+                                ),
                                 SizedBox(width: 8),
-                                Text('Delete obligation', style: TextStyle(color: Colors.red)),
+                                Text(
+                                  'Delete obligation',
+                                  style: TextStyle(color: Colors.red),
+                                ),
                               ],
                             ),
                           ),
@@ -359,49 +400,35 @@ class ObligationCard extends StatelessWidget {
                 const Divider(height: 1),
                 const SizedBox(height: 8),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Due ${DateFormat('MMM d').format(obligation.date)}${obligation.dueTime != null ? ' at ${obligation.dueTime}' : ''}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[600],
+                    Expanded(
+                      child: Text(
+                        'Due ${DateFormat('MMM d').format(obligation.date)}${obligation.dueTime != null ? ' at ${obligation.dueTime}' : ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: Colors.grey[600]),
                       ),
                     ),
-                    InkWell(
-                      onTap: onSettle,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: onSettle,
+                        icon: Icon(
+                          obligation.isInflow
+                              ? Icons.download_done
+                              : Icons.check_circle_outline,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.darkBg,
-                          borderRadius: BorderRadius.circular(8),
+                        label: Text(
+                          obligation.isInflow
+                              ? 'Record Receipt'
+                              : 'Settle & Pay',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              obligation.isInflow
-                                  ? Icons.download_done
-                                  : Icons.check_circle_outline,
-                              color: Colors.white,
-                              size: 13,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              obligation.isInflow
-                                  ? 'Record Receipt'
-                                  : 'Settle & Pay',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.darkBg,
                         ),
                       ),
                     ),
