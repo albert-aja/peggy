@@ -20,14 +20,16 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AlertCircle, Plus } from "lucide-react";
 import { ExportExcelButton } from "../../components/ExportExcelButton";
 import { exportToExcel, formatMerchantsForExport, getExportDateSuffix } from "../../lib/excelExport";
+import { SmartphoneMockupPreview } from "../../components/masterdata/SmartphoneMockupPreview";
 
 interface FormData {
   name: string;
   description?: string;
   icon_logo?: string;
+  color?: string;
 }
 
-const defaultFormData: FormData = { name: "", description: "", icon_logo: "" };
+const defaultFormData: FormData = { name: "", description: "", icon_logo: "", color: "#2563EB" };
 
 export function Merchants() {
   const { t } = useTranslation();
@@ -74,6 +76,7 @@ export function Merchants() {
       name: item.name || "",
       description: item.description || "",
       icon_logo: item.icon_logo || "",
+      color: "#2563EB",
     });
     setSubmitError("");
     setIsModalOpen(true);
@@ -100,10 +103,15 @@ export function Merchants() {
     setSubmitLoading(true);
     setSubmitError("");
     try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        icon_logo: formData.icon_logo,
+      };
       if (editingItem) {
-        await updateItem(editingItem.id, formData);
+        await updateItem(editingItem.id, payload);
       } else {
-        await createItem(formData);
+        await createItem(payload);
       }
       setIsModalOpen(false);
       setFormData(defaultFormData);
@@ -206,65 +214,107 @@ export function Merchants() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingItem ? "Edit Merchant" : "Add Merchant"}
-        size="md"
+        size="4xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {submitError && (
-            <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
-              <p className="text-sm text-destructive">{submitError}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Form Side */}
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-4">
+            {submitError && (
+              <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
+                <p className="text-sm text-destructive">{submitError}</p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Name *</label>
+              <Input
+                type="text"
+                value={formData.name}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                placeholder="Enter merchant name (e.g. Starbucks, Tokopedia)"
+                required
+              />
             </div>
-          )}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Name *</label>
-            <Input
-              type="text"
-              value={formData.name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              placeholder="Enter merchant name"
-              required
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Description</label>
+              <Input
+                type="text"
+                value={formData.description}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                placeholder="Enter description (e.g. Verified Coffee & Beverage • QRIS)"
+              />
+            </div>
+
+            {/* Brand / Theme Hex Color Picker */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Brand Hex Color</label>
+                <span className="text-xs font-mono text-muted-foreground">{formData.color || "#2563EB"}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={formData.color || "#2563EB"}
+                  onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                  className="w-10 h-10 rounded-lg cursor-pointer border border-input p-1 bg-background flex-shrink-0"
+                />
+                <Input
+                  type="text"
+                  value={formData.color || "#2563EB"}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setFormData({ ...formData, color: e.target.value })
+                  }
+                  placeholder="#2563EB"
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Icon Logo URL</label>
+              <Input
+                type="text"
+                value={formData.icon_logo}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  setFormData({ ...formData, icon_logo: e.target.value })
+                }
+                placeholder="https://..."
+              />
+            </div>
+
+            <div className="flex gap-2 justify-end pt-4 border-t border-border/40">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={submitLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitLoading || !formData.name.trim()}
+              >
+                {submitLoading ? "Saving..." : editingItem ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+
+          {/* Real-time Smartphone Canvas Mockup */}
+          <div className="lg:col-span-5 flex justify-center sticky top-0 bg-muted/20 p-4 rounded-2xl border border-border/40">
+            <SmartphoneMockupPreview
+              mode="merchant"
+              name={formData.name}
+              description={formData.description}
+              icon={formData.icon_logo}
+              color={formData.color || "#2563EB"}
+              onColorChange={(hex) => setFormData({ ...formData, color: hex })}
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Description</label>
-            <Input
-              type="text"
-              value={formData.description}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setFormData({ ...formData, description: e.target.value })
-              }
-              placeholder="Enter description"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Icon Logo URL</label>
-            <Input
-              type="text"
-              value={formData.icon_logo}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setFormData({ ...formData, icon_logo: e.target.value })
-              }
-              placeholder="https://..."
-            />
-          </div>
-          <div className="flex gap-2 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsModalOpen(false)}
-              disabled={submitLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={submitLoading || !formData.name.trim()}
-            >
-              {submitLoading ? "Saving..." : editingItem ? "Update" : "Create"}
-            </Button>
-          </div>
-        </form>
+        </div>
       </Modal>
 
       <ConfirmDialog

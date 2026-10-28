@@ -5,10 +5,13 @@ import com.peggy.business.infrastructure.cache.RedisKeyConstants;
 import com.peggy.business.infrastructure.cache.RedisService;
 import com.peggy.business.pocket.converter.PocketConverter;
 import com.peggy.business.pocket.dto.PocketDTO;
+import com.peggy.business.pocket.dto.PocketEntryEligibilityDTO;
 import com.peggy.business.pocket.entity.Pocket;
 import com.peggy.business.pocket.service.PocketService;
+import com.peggy.business.pocket.service.PocketEntryEligibilityService;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,6 +31,22 @@ public class PocketController {
 	private final PocketService pocketService;
 	private final PocketConverter pocketConverter;
 	private final RedisService redisService;
+	private final PocketEntryEligibilityService entryEligibilityService;
+
+	@GetMapping("/entry-eligible")
+	public BaseResponse<List<PocketEntryEligibilityDTO>> entryEligible(
+			@RequestHeader("X-User-Id") Long userId, @RequestParam String type, HttpServletResponse response) {
+		response.setHeader("Cache-Control", "no-store");
+		return BaseResponse.ok(entryEligibilityService.listEligible(userId, type));
+	}
+
+	@GetMapping("/{id}/entry-eligibility")
+	public BaseResponse<PocketEntryEligibilityDTO> entryEligibility(
+			@RequestHeader("X-User-Id") Long userId, @PathVariable Long id, @RequestParam String type,
+			HttpServletResponse response) {
+		response.setHeader("Cache-Control", "no-store");
+		return BaseResponse.ok(entryEligibilityService.evaluate(userId, id, type));
+	}
 
 	@GetMapping
 	public BaseResponse<List<PocketDTO>> list(@RequestHeader("X-User-Id") Long userId) {
@@ -39,7 +58,7 @@ public class PocketController {
 		}
 
 		List<PocketDTO> result = pocketService.listByUserId(userId).stream()
-				.map(pocketConverter::toDto)
+				.map(entryEligibilityService::pocketData)
 				.toList();
 		redisService.setWithTtl(cacheKey, result, 10, TimeUnit.MINUTES);
 		return BaseResponse.ok(result);
@@ -47,7 +66,7 @@ public class PocketController {
 
 	@GetMapping("/{id}")
 	public BaseResponse<PocketDTO> getById(@RequestHeader("X-User-Id") Long userId, @PathVariable Long id) {
-		return BaseResponse.ok(pocketConverter.toDto(requireOwned(userId, id)));
+		return BaseResponse.ok(entryEligibilityService.pocketData(requireOwned(userId, id)));
 	}
 
 	@PostMapping
@@ -68,7 +87,7 @@ public class PocketController {
 		Pocket entity = pocketConverter.toEntity(dto);
 		pocketService.updateById(entity);
 		redisService.evictUserPocketsCache(userId);
-		return BaseResponse.ok(pocketConverter.toDto(entity));
+		return BaseResponse.ok(entryEligibilityService.pocketData(entity));
 	}
 
 	@DeleteMapping("/{id}")

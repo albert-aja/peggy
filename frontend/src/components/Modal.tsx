@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
 
-type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
 
 interface ModalProps {
   isOpen: boolean
@@ -19,6 +19,10 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(({ isOpen, onClose, title, 
     md: 'w-full max-w-md',
     lg: 'w-full max-w-lg',
     xl: 'w-full max-w-xl',
+    '2xl': 'w-full max-w-2xl',
+    '3xl': 'w-full max-w-3xl',
+    '4xl': 'w-full max-w-4xl',
+    '5xl': 'w-full max-w-5xl',
   }
 
   return (

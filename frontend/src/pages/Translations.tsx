@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { CopyButton } from "../components/CopyButton";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -378,9 +379,10 @@ export function Translations() {
                           </button>
                         </td>
                         <td className="px-4 py-2">
-                          <span className="font-mono text-xs text-muted-foreground break-all">
-                            {row.displayKey}
-                          </span>
+                          <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                            <span className="break-all">{row.displayKey}</span>
+                            <CopyButton value={row.entityId} label="Entity ID" />
+                          </div>
                         </td>
                         <td className="px-4 py-2">
                           <input

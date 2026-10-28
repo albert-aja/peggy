@@ -11,6 +11,7 @@ import { DataTable, Column } from "../components/DataTable";
 import { CopyableId } from "../components/CopyButton";
 import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
+import { StatusBadge } from "../components/StatusBadge";
 import { apiFetch } from "../lib/apiClient";
 import {
   ShieldCheck,
@@ -336,23 +337,7 @@ export function DataQualityCenter() {
     {
       key: "status",
       label: "Status",
-      render: (_val, row) => {
-        const statusColors: Record<string, string> = {
-          OPEN: "bg-amber-500/15 text-amber-500 border-amber-500/30",
-          ACKNOWLEDGED: "bg-blue-500/15 text-blue-400 border-blue-500/30",
-          RESOLVED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-          DISMISSED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/30",
-        };
-        return (
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${
-              statusColors[row.status] || statusColors.OPEN
-            }`}
-          >
-            {row.status}
-          </span>
-        );
-      },
+      render: (_val, row) => <StatusBadge status={row.status} />,
     },
     {
       key: "lastDetectedAt",
@@ -398,21 +383,7 @@ export function DataQualityCenter() {
     {
       key: "status",
       label: "Status",
-      render: (_val, row) => {
-        const isSuccess = row.status === "SUCCESS";
-        return (
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border ${
-              isSuccess
-                ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                : "bg-red-500/15 text-red-500 border-red-500/30"
-            }`}
-          >
-            {isSuccess ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-            {row.status}
-          </span>
-        );
-      },
+      render: (_val, row) => <StatusBadge status={row.status} />,
     },
     {
       key: "findingsCount",
@@ -938,9 +909,7 @@ export function DataQualityCenter() {
               >
                 {selectedIssue.severity}
               </span>
-              <span className="px-2 py-0.5 rounded text-xs font-bold bg-muted text-foreground border border-border">
-                STATUS: {selectedIssue.status}
-              </span>
+              <StatusBadge status={selectedIssue.status} />
             </div>
 
             {/* Description & Impact */}

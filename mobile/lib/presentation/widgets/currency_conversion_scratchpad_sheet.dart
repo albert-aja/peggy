@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -663,7 +664,7 @@ class _CurrencyConversionScratchpadSheetState
       child: Row(
         children: increments.map((delta) {
           final label = isZeroDec
-              ? '+${NumberFormat('#,##0').format(delta)}'
+              ? '+${PeepMask.fmt(NumberFormat('#,##0'), delta)}'
               : '+${delta.toInt()}';
 
           return Padding(

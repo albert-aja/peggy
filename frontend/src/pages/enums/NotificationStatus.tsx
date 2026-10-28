@@ -17,6 +17,7 @@ import { SearchBar } from "../../components/SearchBar";
 import { Modal } from "../../components/Modal";
 import { Input } from "../../components/Input";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { StatusBadge } from "../../components/StatusBadge";
 import { AlertCircle, Plus } from "lucide-react";
 import { useEnumTranslations } from "../../hooks/useEnumTranslations";
 
@@ -148,6 +149,12 @@ export function NotificationStatus() {
       key: "name",
       label: t("notificationStatus.columns.name"),
       sortable: true,
+      render: (_val, item) => (
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-foreground">{item.name}</span>
+          <StatusBadge status={item.name} size="xs" />
+        </div>
+      ),
     },
   ];
 

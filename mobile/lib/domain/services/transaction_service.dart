@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:peggy/domain/services/tag_budget_service.dart';
+import 'package:peggy/core/utils/tag_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -142,6 +146,12 @@ class TransactionService {
   }
 
   Transaction _mapToTransaction(Map<String, dynamic> data) {
+    final metadata = data['metadata'] == null || data['metadata'] == ''
+        ? <String, dynamic>{}
+        : data['metadata'] is String
+            ? jsonDecode(data['metadata'] as String) as Map<String, dynamic>
+            : Map<String, dynamic>.from(data['metadata'] as Map);
+    final splits = data['splits'] ?? metadata['splits'];
     final statusStr = (data['status'] ?? 'completed').toString().toLowerCase();
     final isVoid = statusStr == 'voided' || statusStr == 'cancelled';
     return Transaction(
@@ -154,7 +164,9 @@ class TransactionService {
           : TransactionType.expense,
       category: (data['category'] ?? 'general') as String,
       date: DateTime.parse((data['date'] ?? data['transaction_time'] ?? DateTime.now().toIso8601String()) as String),
-      description: data['description'] as String?,
+      description: (data['description'] ?? metadata['description']) as String?,
+      splits: splits == null ? null : (splits as List).map((split) =>
+        TransactionCategorySplit.fromJson(Map<String, dynamic>.from(split as Map))).toList(),
       pocketId: data['pocket_id'] != null ? (data['pocket_id'] as num).toInt() : (data['pocketId'] != null ? (data['pocketId'] as num).toInt() : null),
       version: (data['version'] as int?) ?? 1,
       syncStatus: SyncStatus.synced,
@@ -196,6 +208,82 @@ class TransactionService {
   }
 
   /// Aggregated spending per `#tag`, optionally limited to [start]..[end] (inclusive days).
+  Future<List<Transaction>> getStoredTransactions() async {
+    final transactions = await _repository.getTransactions(_activeUserId);
+    final result = <Transaction>[];
+    for (final tx in transactions) {
+      final splits = await _repository.getSplitsForTransaction(tx.id);
+      result.add(tx.copyWith(splits: splits));
+    }
+    return result;
+  }
+
+  String get tagProfileId => _activeUserId;
+
+  Future<void> checkTagBudgetAlerts() async {
+    try {
+      await TagBudgetService(tagProfileId).checkAlerts(await getStoredTransactions());
+    } catch (error, stack) {
+      debugPrint('Tag budget alert evaluation failed: $error\n$stack');
+    }
+  }
+
+  Future<List<Transaction>> rewriteTag(String oldTag, String? newTag) async {
+    final all = await getStoredTransactions();
+    final originals = all.where((tx) => tx.tags.contains(TagUtils.normalize(oldTag))).toList();
+    final updates = originals.map((tx) => tx.copyWith(
+      description: tx.description == null ? null : TagUtils.rewrite(tx.description!, oldTag, newTag),
+      splits: tx.splits?.map((split) => split.copyWith(
+        note: split.note == null ? null : TagUtils.rewrite(split.note!, oldTag, newTag),
+      )).toList(),
+    )).toList();
+    await _saveNoteEdits(originals, updates, 'Tag ${newTag == null ? 'deleted' : 'renamed/merged'}');
+    return originals;
+  }
+
+  Future<void> undoTagRewrite(List<Transaction> originals) async {
+    final current = {for (final tx in await getStoredTransactions()) tx.id: tx};
+    final before = <Transaction>[];
+    final updates = <Transaction>[];
+    for (final original in originals) {
+      final tx = current[original.id];
+      if (tx == null || tx.version != original.version + 1) {
+        throw StateError('Transaction changed since tag edit. Undo was not applied.');
+      }
+      before.add(tx);
+      updates.add(tx.copyWith(description: original.description, splits: original.splits));
+    }
+    await _saveNoteEdits(before, updates, 'Undo tag edit');
+  }
+
+  Future<void> _saveNoteEdits(List<Transaction> originals, List<Transaction> updates, String reason) async {
+    if (updates.isEmpty) return;
+    final changed = updates.map((tx) => tx.copyWith(
+      version: tx.version + 1, syncStatus: SyncStatus.pending,
+      updatedAt: DateTime.now(), correctionReason: reason,
+    )).toList();
+    final outbox = <SyncOutboxItem>[];
+    final audit = <TransactionAuditEntry>[];
+    for (var i = 0; i < changed.length; i++) {
+      final tx = changed[i];
+      outbox.add(SyncOutboxItem(
+        operationId: const Uuid().v4(), userId: tx.userId,
+        entityType: 'transaction', entityId: tx.id, operationType: 'UPDATE',
+        payload: tx.toMap(), version: originals[i].version,
+      ));
+      audit.add(TransactionAuditEntry(
+        id: const Uuid().v4(), transactionId: tx.id, userId: tx.userId,
+        action: 'edited', reason: reason, previousValues: originals[i].toMap(),
+        newValues: tx.toMap(), balanceDelta: 0, pocketId: tx.pocketId,
+        createdAt: DateTime.now(),
+      ));
+    }
+    await _repository.updateNotesBatch(originals, changed, outbox, audit);
+    await _loadFromLocal();
+    await _syncService.refreshPendingCount();
+    await checkTagBudgetAlerts();
+  }
+
   List<TagSummary> getTagSummaries({DateTime? start, DateTime? end}) {
     final startDay = start == null ? null : DateTime(start.year, start.month, start.day);
     final endDay = end == null ? null : DateTime(end.year, end.month, end.day, 23, 59, 59, 999);
@@ -346,6 +434,7 @@ class TransactionService {
     // Update Home Screen Widget snapshot in background
     unawaited(HomeWidgetService().syncWidget());
 
+    await checkTagBudgetAlerts();
     return txId;
   }
 
@@ -421,6 +510,7 @@ class TransactionService {
 
     // Atomic local persistence
     await _repository.updateTransactionWithOutbox(updatedTx, outboxItem, auditEntry: auditEntry);
+    await checkTagBudgetAlerts();
 
     // Update in-memory LRU cache immediately
     _lruCache.put(updatedTx);
@@ -734,8 +824,13 @@ class TransactionService {
   /// Export transactions to formatted CSV string
   String exportToCsv({DateTime? month, bool includeVoided = false}) {
     final list = month != null ? getMonthTransactions(month, includeVoided: includeVoided) : getAllTransactions(includeVoided: includeVoided);
+    final pockets = _pocketService.getAll();
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
     final buffer = StringBuffer();
-    buffer.writeln('ID,Date,Title,Type,Category,Amount,Status,Institution,CorrectionReason,Description');
+    buffer.writeln('ID,Date,Title,Type,Category,Amount,Status,PocketType,HasReceipt,Institution,CorrectionReason,Description');
     for (final tx in list) {
       final dateStr = tx.date.toIso8601String().split('T').first;
       final safeTitle = '"${tx.title.replaceAll('"', '""')}"';
@@ -743,10 +838,12 @@ class TransactionService {
       final safeCategory = '"${tx.category.replaceAll('"', '""')}"';
       final amount = tx.amount.toStringAsFixed(2);
       final status = tx.status;
+      final pocketType = tx.pocketId != null ? (pocketTypes[tx.pocketId]?.name ?? '') : '';
+      final hasReceipt = tx.hasReceipt ? 'Yes' : 'No';
       final safeInstitution = '"${(tx.institution ?? '').replaceAll('"', '""')}"';
       final safeCorrection = '"${(tx.correctionReason ?? '').replaceAll('"', '""')}"';
       final safeDesc = '"${(tx.description ?? '').replaceAll('"', '""')}"';
-      buffer.writeln('${tx.id},$dateStr,$safeTitle,$type,$safeCategory,$amount,$status,$safeInstitution,$safeCorrection,$safeDesc');
+      buffer.writeln('${tx.id},$dateStr,$safeTitle,$type,$safeCategory,$amount,$status,$pocketType,$hasReceipt,$safeInstitution,$safeCorrection,$safeDesc');
     }
     return buffer.toString();
   }

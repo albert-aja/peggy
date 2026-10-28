@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -206,7 +207,7 @@ class _CurrencyHistoricalChartState extends State<CurrencyHistoricalChart> {
 
   String _formatNumber(double val) {
     if (val >= 1000) {
-      return NumberFormat('#,##0.##').format(val);
+      return PeepMask.fmt(NumberFormat('#,##0.##'), val);
     } else if (val >= 1) {
       return val.toStringAsFixed(4);
     } else {
@@ -467,7 +468,7 @@ class _CurrencyChartPainter extends CustomPainter {
 
   String _formatShort(double val) {
     if (val >= 1000) {
-      return NumberFormat('#,##0').format(val);
+      return PeepMask.fmt(NumberFormat('#,##0'), val);
     } else {
       return val.toStringAsFixed(2);
     }

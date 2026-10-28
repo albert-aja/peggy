@@ -9,12 +9,27 @@ import {
 import { useState, useEffect, type ReactNode } from "react";
 import { useTranslation } from 'react-i18next';
 import { cn } from "../lib/utils";
+import { StatusBadge } from "./StatusBadge";
+import { CopyableId, CopyAllButton, handleRowCopyShortcut, type CopyFormat } from "./CopyButton";
+
+export type CopyableColumnConfig =
+  | boolean
+  | {
+      truncate?: number;
+      prefix?: string;
+      label?: string;
+      format?: CopyFormat;
+      mask?: boolean;
+      showFormatOptions?: boolean;
+    };
 
 export interface Column<T = Record<string, unknown>> {
   key: string;
   label: string;
   sortable?: boolean;
-  type?: string;
+  type?: "status" | "badge" | string;
+  isStatus?: boolean;
+  copyable?: CopyableColumnConfig;
   align?: "left" | "center" | "right";
   render?: (value: unknown, row: T) => ReactNode;
 }
@@ -35,6 +50,8 @@ interface DataTableProps<T extends { id?: string | number }> {
   onSort?: (key: string) => void;
   isLoading?: boolean;
   defaultPageSize?: number;
+  showCopyAll?: boolean;
+  copyAllKey?: keyof T;
 }
 
 export function DataTable<T extends { id?: string | number }>({
@@ -46,14 +63,18 @@ export function DataTable<T extends { id?: string | number }>({
   onSort,
   isLoading = false,
   defaultPageSize = 10,
+  showCopyAll,
+  copyAllKey,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
+  const linkedId = new URLSearchParams(window.location.search).get("id");
+  const linkedIndex = data.findIndex((row) => row.id !== undefined && String(row.id) === linkedId);
 
   // Reset to page 1 whenever data or pageSize changes
   useEffect(() => {
-    setPage(1);
-  }, [data.length, pageSize]);
+    setPage(linkedIndex >= 0 ? Math.floor(linkedIndex / pageSize) + 1 : 1);
+  }, [data.length, pageSize, linkedIndex]);
 
   const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
   const pagedData = data.slice((page - 1) * pageSize, page * pageSize);
@@ -131,7 +152,14 @@ export function DataTable<T extends { id?: string | number }>({
             {pagedData.map((row, idx) => (
               <tr
                 key={row.id ?? idx}
-                className="border-b border-border hover:bg-accent/5 transition-colors"
+                tabIndex={row.id !== undefined ? 0 : undefined}
+                aria-keyshortcuts="Alt+Shift+C"
+                onKeyDown={(event) => handleRowCopyShortcut(event, row.id)}
+                title={t("copy.rowShortcut", { defaultValue: "Focus row, then Alt+Shift+C to copy its ID" })}
+                className={cn(
+                  "border-b border-border hover:bg-accent/5 transition-colors focus-visible:outline focus-visible:outline-primary",
+                  String(row.id) === linkedId && "bg-primary/10",
+                )}
               >
                 {columns.map((column) => {
                   const alignmentClass =
@@ -153,15 +181,59 @@ export function DataTable<T extends { id?: string | number }>({
                             "inline-block px-2 py-1 rounded-full bg-primary/10 text-primary",
                         )}
                       >
-                        {typeof column.render === "function"
-                          ? column.render(
-                              (row as Record<string, unknown>)[column.key],
-                              row,
-                            )
-                          : String(
-                              (row as Record<string, unknown>)[column.key] ??
-                                "",
+                        {typeof column.render === "function" ? (
+                          column.render(
+                            (row as Record<string, unknown>)[column.key],
+                            row,
+                          )
+                        ) : column.type === "status" || column.isStatus ? (
+                          <StatusBadge
+                            status={String(
+                              (row as Record<string, unknown>)[column.key] ?? "",
                             )}
+                          />
+                        ) : column.copyable ? (
+                          <CopyableId
+                            value={String(
+                              (row as Record<string, unknown>)[column.key] ?? "",
+                            )}
+                            truncate={
+                              typeof column.copyable === "object"
+                                ? column.copyable.truncate
+                                : 8
+                            }
+                            prefix={
+                              typeof column.copyable === "object"
+                                ? column.copyable.prefix
+                                : undefined
+                            }
+                            label={
+                              typeof column.copyable === "object" && column.copyable.label
+                                ? column.copyable.label
+                                : column.label
+                            }
+                            format={
+                              typeof column.copyable === "object" && column.copyable.format
+                                ? column.copyable.format
+                                : "raw"
+                            }
+                            mask={
+                              typeof column.copyable === "object"
+                                ? column.copyable.mask
+                                : false
+                            }
+                            showFormatOptions={
+                              typeof column.copyable === "object"
+                                ? column.copyable.showFormatOptions
+                                : false
+                            }
+                          />
+                        ) : (
+                          String(
+                            (row as Record<string, unknown>)[column.key] ??
+                              "",
+                          )
+                        )}
                       </div>
                     </td>
                   );
@@ -196,19 +268,32 @@ export function DataTable<T extends { id?: string | number }>({
 
       {/* Pagination footer */}
       <div className="flex items-center justify-between px-6 py-3 border-t border-border bg-muted/30 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span>{t('common.rowsPerPage')}</span>
-          <select
-            value={pageSize}
-            onChange={(e) => setPageSize(Number(e.target.value))}
-            className="border border-border rounded px-2 py-1 bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span>{t('common.rowsPerPage')}</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="border border-border rounded px-2 py-1 bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Copy All Action if configured or any copyable column exists */}
+          {(showCopyAll ?? columns.some((c) => c.copyable)) && (
+            <CopyAllButton
+              items={pagedData}
+              idKey={
+                copyAllKey ?? "id"
+              }
+              label={columns.find((c) => c.key === (copyAllKey ?? "id"))?.label ?? "IDs"}
+            />
+          )}
         </div>
         <div className="flex items-center gap-3">
           <span>

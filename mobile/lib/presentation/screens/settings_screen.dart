@@ -17,6 +17,7 @@ import 'package:peggy/presentation/screens/shared_wallet_hub_screen.dart';
 import 'package:peggy/presentation/screens/investment_portfolio_screen.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/app_lock_service.dart';
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:peggy/domain/services/auth_service.dart';
 import 'package:peggy/presentation/screens/estatement_import_screen.dart';
 import 'package:peggy/presentation/screens/support_center_screen.dart';
@@ -46,6 +47,9 @@ import 'package:peggy/presentation/widgets/receipt_attestation_sheet.dart';
 import 'package:peggy/data/models/feature_flag_config.dart';
 import 'package:peggy/domain/services/feature_flag_service.dart';
 import 'package:peggy/presentation/widgets/snooze_digest_modal_sheet.dart';
+import 'package:peggy/presentation/screens/personalization_privacy_screen.dart';
+import 'package:peggy/presentation/screens/feature_center_screen.dart';
+import 'package:peggy/presentation/screens/auto_categorization_rules_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -57,6 +61,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final SupabaseAuthService _authService = SupabaseAuthService();
   final AppLockService _lockService = AppLockService();
+  final PeepShieldService _peepShield = PeepShieldService();
   final AuthService _localAuthService = AuthService();
   final StepUpAuthService _stepUpService = StepUpAuthService();
   final SubscriptionService _subscriptionService = SubscriptionService();
@@ -278,6 +283,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Data & Management',
                   icon: Icons.dashboard_outlined,
                   children: [
+                    _buildSettingTile(
+                      icon: Icons.extension_outlined,
+                      title: 'Feature Center & Optional Packs',
+                      subtitle: 'Enable or disable news, intelligence, learning, & aquascape',
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F766E).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'MODULAR',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F766E),
+                          ),
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FeatureCenterScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    _buildSettingTile(
+                      icon: Icons.auto_fix_high_rounded,
+                      title: 'Auto-Categorization Rules',
+                      subtitle: 'Custom regex keyword triggers for automatic categorization',
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'RULES',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AutoCategorizationRulesScreen(),
+                          ),
+                        );
+                      },
+                    ),
                     _buildSettingTile(
                       icon: Icons.diamond_outlined,
                       title: 'Subscription & Membership',
@@ -591,6 +652,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const Divider(height: 1),
             // Security & Privacy Section
+            _buildSettingTile(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Local personalization privacy',
+              subtitle: 'Forget local learning, backup protection and diagnostics',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PersonalizationPrivacyScreen(
+                    userScope: _authService.currentUser?.id,
+                  ),
+                ),
+              ),
+            ),
             _buildSecuritySection(context),
             const Divider(height: 1),
             // Support & Helpdesk Section
@@ -690,6 +764,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
             setState(() {});
           },
         ),
+        SwitchListTile(
+          secondary: const Icon(Icons.visibility_off_outlined, size: 22),
+          title: const Text('Peep Shield Quick-Hide', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('Shake or place face-down to instantly mask all balances'),
+          value: _peepShield.isEnabled,
+          onChanged: (val) async {
+            await _peepShield.setEnabled(val);
+            setState(() {});
+          },
+        ),
+        if (_peepShield.isEnabled) ...[
+          SwitchListTile(
+            secondary: const Icon(Icons.vibration, size: 22),
+            title: const Text('Shake to Hide'),
+            value: _peepShield.isShakeEnabled,
+            onChanged: (val) async {
+              await _peepShield.setShakeEnabled(val);
+              setState(() {});
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.phone_android, size: 22),
+            title: const Text('Face-Down to Hide'),
+            value: _peepShield.isFaceDownEnabled,
+            onChanged: (val) async {
+              await _peepShield.setFaceDownEnabled(val);
+              setState(() {});
+            },
+          ),
+        ],
         ListTile(
           leading: const Icon(Icons.devices, size: 22),
           title: const Text('Active Devices'),
@@ -2137,4 +2241,3 @@ class _UserAvatar extends StatelessWidget {
     );
   }
 }
-

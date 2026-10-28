@@ -223,6 +223,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get filterAll => 'Semua';
 
   @override
+  String get filterPocketCashOnly => 'Hanya Tunai';
+
+  @override
+  String get filterPocketBankOnly => 'Hanya Rekening Bank';
+
+  @override
+  String get filterPocketEwalletOnly => 'Hanya Dompet Digital';
+
+  @override
+  String get filterHasReceipt => 'Ada Bukti';
+
+  @override
   String get recurringTitle => 'Transaksi Berulang';
 
   @override
@@ -467,4 +479,172 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get syncedOfflineOperations => 'Operasi offline berhasil disinkronkan';
+
+  @override
+  String get billsTitle => 'Tagihan & Langganan';
+
+  @override
+  String get billsActive => 'Aktif';
+
+  @override
+  String get billsPaused => 'Dijeda';
+
+  @override
+  String get billsCancelled => 'Dibatalkan';
+
+  @override
+  String get billsExpired => 'Berakhir';
+
+  @override
+  String get billsStateNotice =>
+      'Perubahan berlaku untuk tagihan belum dibayar mulai hari ini. Tunggakan sebelumnya dan pembayaran tercatat tetap disimpan. Ini tidak membatalkan kontrak penyedia atau memindahkan uang.';
+
+  @override
+  String get billsConfirm => 'Konfirmasi';
+
+  @override
+  String get billsLinkNotice =>
+      'Pilih pengeluaran selesai yang membayar tagihan ini. Penautan hanya mencatat konfirmasi Anda: tanpa transaksi baru, pembayaran bank, atau perubahan saldo. Satu transaksi untuk satu tagihan.';
+
+  @override
+  String get billsNoPayments =>
+      'Tidak ada pengeluaran IDR selesai yang belum ditautkan dengan kantong valid.';
+
+  @override
+  String get billsLinkPayment => 'Tautkan pembayaran tercatat';
+
+  @override
+  String get billsExpected => 'Rencana';
+
+  @override
+  String get billsActual => 'Tercatat';
+
+  @override
+  String get billsVariance => 'Selisih';
+
+  @override
+  String get billsRefresh => 'Perbarui tagihan';
+
+  @override
+  String get billsAdd => 'Tambah tagihan atau langganan';
+
+  @override
+  String get billsRetry => 'Coba lagi';
+
+  @override
+  String get billsNoAutopay =>
+      'Hanya perencanaan. Peggy tidak membayar secara otomatis. Hanya IDR; tagihan kalender tanpa kantong dianggap IDR. Tagihan kantong mata uang lain tetap di kalender keuangan.';
+
+  @override
+  String get billsMonthlyEquivalent => 'Setara biaya rutin bulanan';
+
+  @override
+  String get billsAnnualEquivalent => 'Setara biaya rutin tahunan';
+
+  @override
+  String get billsCommittedMonth => 'Komitmen belum dibayar bulan ini';
+
+  @override
+  String get billsOverdue => 'Terlambat';
+
+  @override
+  String get billsSummaryNotice =>
+      'Setara biaya hanya untuk kontrak aktif: tahunan / 12, mingguan × 52 / 12, harian × 365 / 12. Ini estimasi, bukan total faktur bulan ini. Tagihan sekali hanya masuk komitmen bertanggal.';
+
+  @override
+  String get billsSearch => 'Cari tagihan';
+
+  @override
+  String get billsAll => 'Semua status';
+
+  @override
+  String get billsUpcoming => 'Mendatang';
+
+  @override
+  String get billsContracts => 'Kontrak';
+
+  @override
+  String get billsPayments => 'Riwayat pembayaran';
+
+  @override
+  String get billsCalendar => 'Kalender pembayaran';
+
+  @override
+  String get billsEmpty => 'Tidak ada tagihan yang cocok.';
+
+  @override
+  String get billsPause => 'Jeda';
+
+  @override
+  String get billsResume => 'Lanjutkan';
+
+  @override
+  String get billsCancelContract => 'Hentikan pelacakan';
+
+  @override
+  String get billsExpire => 'Tandai berakhir';
+
+  @override
+  String get billsChangePrice => 'Ubah rencana harga';
+
+  @override
+  String get billsPriceHistory => 'Riwayat perubahan harga';
+
+  @override
+  String get billsNoPriceHistory =>
+      'Belum ada perubahan harga tercatat untuk tagihan ini.';
+
+  @override
+  String get billsMissingPayment =>
+      'Pembayaran hilang, dibatalkan, atau dihapus; periksa buku transaksi';
+
+  @override
+  String get billsName => 'Nama tagihan';
+
+  @override
+  String get billsInvalid => 'Masukkan nama dan nominal positif yang valid.';
+
+  @override
+  String get billsBill => 'Tagihan';
+
+  @override
+  String get billsSubscription => 'Langganan';
+
+  @override
+  String get billsOnce => 'Sekali';
+
+  @override
+  String get billsWeekly => 'Mingguan';
+
+  @override
+  String get billsMonthly => 'Bulanan';
+
+  @override
+  String get billsYearly => 'Tahunan';
+
+  @override
+  String get billsDueDate => 'Tanggal jatuh tempo berikutnya';
+
+  @override
+  String get billsReminder => 'Ingatkan saya';
+
+  @override
+  String get billsDaysBefore => 'hari sebelumnya';
+
+  @override
+  String get billsReminderNotice =>
+      'Pengingat dalam aplikasi diperiksa saat mulai, kembali aktif, dan selama Peggy terbuka. Tidak ada alarm saat aplikasi ditutup atau pembayaran otomatis.';
+
+  @override
+  String get billsSave => 'Simpan rencana';
+
+  @override
+  String get billsPriceNotice =>
+      'Berlaku hari ini untuk tagihan belum dibayar yang bukan pengecualian. Riwayat pembayaran dan tunggakan lama tidak berubah.';
+
+  @override
+  String get billsReminderTitle => 'Tagihan jatuh tempo';
+
+  @override
+  String get billsOverdueTitle => 'Tagihan terlambat';
 }

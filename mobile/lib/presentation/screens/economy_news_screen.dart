@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/economy_news_article.dart';
 import 'package:peggy/data/models/economic_calendar_event.dart';
+import 'package:peggy/domain/education/services/economy_glossary_matcher.dart';
 import 'package:peggy/domain/services/economy_news_service.dart';
+import 'package:peggy/presentation/screens/education/concept_detail_screen.dart';
 
 class EconomyNewsScreen extends StatefulWidget {
   final bool initialIsLocal;
@@ -41,7 +43,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
   List<EconomyNewsArticle> _personalizedArticles = [];
 
   List<String> _userCurrencies = ['IDR', 'USD'];
-  List<String> _userCategories = ['Food & Dining', 'Transportation', 'Bills & Utilities'];
+  List<String> _userCategories = [
+    'Food & Dining',
+    'Transportation',
+    'Bills & Utilities',
+  ];
 
   // Event Timeline State
   List<EconomicCalendarEvent> _calendarEvents = [];
@@ -124,7 +130,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
     final events = _newsService.getEconomicEvents();
 
-    final results = await Future.wait([localFuture, intlFuture, personalizedFuture]);
+    final results = await Future.wait([
+      localFuture,
+      intlFuture,
+      personalizedFuture,
+    ]);
 
     if (mounted) {
       setState(() {
@@ -156,7 +166,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
         final inTitle = article.title.toLowerCase().contains(_searchQuery);
         final inSnippet = article.snippet.toLowerCase().contains(_searchQuery);
         final inSource = article.source.toLowerCase().contains(_searchQuery);
-        final inTags = article.impactTags.any((t) => t.toLowerCase().contains(_searchQuery));
+        final inTags = article.impactTags.any(
+          (t) => t.toLowerCase().contains(_searchQuery),
+        );
         if (!inTitle && !inSnippet && !inSource && !inTags) return false;
       }
       return true;
@@ -165,13 +177,17 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
   List<EconomicCalendarEvent> _filterEvents() {
     return _calendarEvents.where((event) {
-      if (_selectedEventCountry != 'ALL' && event.countryCode != _selectedEventCountry) {
+      if (_selectedEventCountry != 'ALL' &&
+          event.countryCode != _selectedEventCountry) {
         return false;
       }
-      if (_selectedEventImpact != null && event.impactLevel != _selectedEventImpact) {
+      if (_selectedEventImpact != null &&
+          event.impactLevel != _selectedEventImpact) {
         return false;
       }
-      if (_selectedEventStatus == 'UPCOMING' && !event.isUpcoming && !event.isToday) {
+      if (_selectedEventStatus == 'UPCOMING' &&
+          !event.isUpcoming &&
+          !event.isToday) {
         return false;
       }
       if (_selectedEventStatus == 'COMPLETED' && !event.isCompleted) {
@@ -180,8 +196,12 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
       if (_searchQuery.isNotEmpty) {
         final inTitle = event.title.toLowerCase().contains(_searchQuery);
         final inDesc = event.description.toLowerCase().contains(_searchQuery);
-        final inCountry = event.countryName.toLowerCase().contains(_searchQuery);
-        final inAssets = event.affectedAssets.any((a) => a.toLowerCase().contains(_searchQuery));
+        final inCountry = event.countryName.toLowerCase().contains(
+          _searchQuery,
+        );
+        final inAssets = event.affectedAssets.any(
+          (a) => a.toLowerCase().contains(_searchQuery),
+        );
         if (!inTitle && !inDesc && !inCountry && !inAssets) return false;
       }
       return true;
@@ -209,7 +229,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.darkBg,
           content: Text(
-            newStatus ? 'Article saved to bookmarks' : 'Article removed from bookmarks',
+            newStatus
+                ? 'Article saved to bookmarks'
+                : 'Article removed from bookmarks',
             style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
         ),
@@ -225,6 +247,128 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {}
+  }
+
+  Widget _buildGlossaryText(String text, TextStyle style) {
+    final matches = EconomyGlossaryMatcher.findMatches(text);
+    if (matches.isEmpty) return Text(text, style: style);
+
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: Semantics(
+            button: true,
+            label: 'Explain ${match.text}',
+            child: GestureDetector(
+              onTap: () => _showGlossaryDefinition(match),
+              child: Text(
+                text.substring(match.start, match.end),
+                style: style.copyWith(
+                  color: AppColors.accent,
+                  decoration: TextDecoration.underline,
+                  decorationColor: AppColors.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
+
+    return Text.rich(TextSpan(children: spans), style: style);
+  }
+
+  void _showGlossaryDefinition(EconomyGlossaryMatch match) {
+    final concept = match.concept;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => SafeArea(
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.65,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: const BoxDecoration(
+            color: Color(0xFF101926),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  match.text,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  concept.title,
+                  style: GoogleFonts.inter(
+                    color: AppColors.accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  concept.shortDescription,
+                  style: GoogleFonts.inter(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 14,
+                    height: 1.55,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: concept.definition.trim().isEmpty
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ConceptDetailScreen(concept: concept),
+                              ),
+                            );
+                          },
+                    icon: const Icon(Icons.menu_book, size: 18),
+                    label: const Text('Read full entry'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ==========================================
@@ -268,7 +412,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
@@ -287,8 +434,12 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     const Spacer(),
                     IconButton(
                       icon: Icon(
-                        article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                        color: article.isBookmarked ? AppColors.accent : Colors.white70,
+                        article.isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        color: article.isBookmarked
+                            ? AppColors.accent
+                            : Colors.white70,
                         size: 22,
                       ),
                       onPressed: () {
@@ -300,9 +451,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 ),
                 const SizedBox(height: 12),
                 // Headline
-                Text(
+                _buildGlossaryText(
                   article.title,
-                  style: GoogleFonts.inter(
+                  GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -313,7 +464,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 // Source & Time
                 Row(
                   children: [
-                    const Icon(Icons.source_outlined, color: Colors.white54, size: 14),
+                    const Icon(
+                      Icons.source_outlined,
+                      color: Colors.white54,
+                      size: 14,
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       article.source,
@@ -328,18 +483,30 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     const SizedBox(width: 8),
                     Text(
                       article.timeAgo,
-                      style: const TextStyle(color: Colors.white54, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: article.isLocal ? Colors.green.shade900 : Colors.blue.shade900,
+                        color: article.isLocal
+                            ? Colors.green.shade900
+                            : Colors.blue.shade900,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         article.isLocal ? '🇮🇩 Local' : '🌐 Global',
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -352,7 +519,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 if (article.impactTags.isNotEmpty) ...[
                   Row(
                     children: [
-                      const Icon(Icons.bolt_rounded, color: Colors.amberAccent, size: 16),
+                      const Icon(
+                        Icons.bolt_rounded,
+                        color: Colors.amberAccent,
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'MARKET & COST OF LIVING IMPACT',
@@ -371,11 +542,16 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     runSpacing: 6,
                     children: article.impactTags.map((tag) {
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.amber.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: Colors.amber.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Text(
                           tag,
@@ -399,12 +575,18 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     decoration: BoxDecoration(
                       color: AppColors.accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.auto_awesome, color: AppColors.accent, size: 16),
+                        const Icon(
+                          Icons.auto_awesome,
+                          color: AppColors.accent,
+                          size: 16,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -438,9 +620,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 ],
 
                 // Snippet & Context
-                Text(
+                _buildGlossaryText(
                   article.snippet,
-                  style: GoogleFonts.inter(
+                  GoogleFonts.inter(
                     color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 14,
                     height: 1.55,
@@ -465,7 +647,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),
@@ -520,11 +705,18 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     const SizedBox(width: 8),
                     Text(
                       event.countryName,
-                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: event.impactLevel == EventImpactLevel.high
                             ? Colors.red.withValues(alpha: 0.2)
@@ -544,7 +736,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: event.isCompleted
                             ? Colors.green.withValues(alpha: 0.2)
@@ -554,7 +749,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       child: Text(
                         event.relativeTimeStatus,
                         style: TextStyle(
-                          color: event.isCompleted ? Colors.greenAccent : Colors.lightBlueAccent,
+                          color: event.isCompleted
+                              ? Colors.greenAccent
+                              : Colors.lightBlueAccent,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -612,14 +809,20 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.account_balance_wallet, color: AppColors.accent, size: 16),
+                          const Icon(
+                            Icons.account_balance_wallet,
+                            color: AppColors.accent,
+                            size: 16,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             'HOW THIS AFFECTS YOUR WALLET',
@@ -635,7 +838,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       const SizedBox(height: 6),
                       Text(
                         event.howItAffectsYou,
-                        style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
                       ),
                     ],
                   ),
@@ -645,7 +852,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 // Description
                 Text(
                   event.description,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
                 ),
                 const SizedBox(height: 14),
 
@@ -655,14 +866,20 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   runSpacing: 6,
                   children: event.affectedAssets.map((asset) {
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         asset,
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
                       ),
                     );
                   }).toList(),
@@ -676,11 +893,18 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     );
   }
 
-  Widget _buildMetricCol(String label, String value, {bool isHighlight = false}) {
+  Widget _buildMetricCol(
+    String label,
+    String value, {
+    bool isHighlight = false,
+  }) {
     return Expanded(
       child: Column(
         children: [
-          Text(label, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
           const SizedBox(height: 4),
           Text(
             value,
@@ -764,7 +988,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
                   const Text(
                     'Currencies Tracked',
-                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -779,7 +1007,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                             if (val) {
                               tempCurrencies.add(c);
                             } else {
-                              if (tempCurrencies.length > 1) tempCurrencies.remove(c);
+                              if (tempCurrencies.length > 1)
+                                tempCurrencies.remove(c);
                             }
                           });
                         },
@@ -787,7 +1016,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                         checkmarkColor: AppColors.accent,
                         labelStyle: TextStyle(
                           color: isSelected ? AppColors.accent : Colors.white70,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       );
                     }).toList(),
@@ -796,7 +1027,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
                   const Text(
                     'Priority Spending Habits',
-                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -811,7 +1046,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                             if (val) {
                               tempCategories.add(cat);
                             } else {
-                              if (tempCategories.length > 1) tempCategories.remove(cat);
+                              if (tempCategories.length > 1)
+                                tempCategories.remove(cat);
                             }
                           });
                         },
@@ -819,7 +1055,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                         checkmarkColor: AppColors.accent,
                         labelStyle: TextStyle(
                           color: isSelected ? AppColors.accent : Colors.white70,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       );
                     }).toList(),
@@ -831,7 +1069,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () async {
-                            await _newsService.resetPersonalizationPreferences();
+                            await _newsService
+                                .resetPersonalizationPreferences();
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (mounted) _loadArticles();
                           },
@@ -857,7 +1096,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                             backgroundColor: AppColors.accent,
                             foregroundColor: AppColors.darkBg,
                           ),
-                          child: const Text('Save & Apply', style: TextStyle(fontWeight: FontWeight.bold)),
+                          child: const Text(
+                            'Save & Apply',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ),
                     ],
@@ -907,7 +1149,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           const SizedBox(width: 4),
           Text(
             sentiment.label,
-            style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -922,7 +1168,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
         backgroundColor: const Color(0xFF101926),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: Colors.white,
+            size: 18,
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: _isSearching
@@ -986,7 +1236,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           preferredSize: const Size.fromHeight(48),
           child: Container(
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Colors.white12, width: 1)),
+              border: Border(
+                bottom: BorderSide(color: Colors.white12, width: 1),
+              ),
             ),
             child: TabBar(
               controller: _tabController,
@@ -996,7 +1248,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
               indicatorWeight: 3,
               labelColor: AppColors.accent,
               unselectedLabelColor: Colors.white54,
-              labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+              labelStyle: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
               tabs: const [
                 Tab(
                   child: Row(
@@ -1142,14 +1397,22 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 selectedColor: Colors.amber.withValues(alpha: 0.25),
                 checkmarkColor: Colors.amberAccent,
                 labelStyle: TextStyle(
-                  color: _selectedImpactTag == null ? Colors.amberAccent : Colors.white60,
+                  color: _selectedImpactTag == null
+                      ? Colors.amberAccent
+                      : Colors.white60,
                   fontSize: 11,
-                  fontWeight: _selectedImpactTag == null ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: _selectedImpactTag == null
+                      ? FontWeight.bold
+                      : FontWeight.normal,
                 ),
                 side: BorderSide(
-                  color: _selectedImpactTag == null ? Colors.amberAccent : Colors.white10,
+                  color: _selectedImpactTag == null
+                      ? Colors.amberAccent
+                      : Colors.white10,
                 ),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             ..._commonImpactTags.map((tag) {
@@ -1170,12 +1433,16 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   labelStyle: TextStyle(
                     color: isSelected ? Colors.amberAccent : Colors.white60,
                     fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                   side: BorderSide(
                     color: isSelected ? Colors.amberAccent : Colors.white10,
                   ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               );
             }),
@@ -1269,14 +1536,20 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.3),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.auto_awesome, color: AppColors.accent, size: 16),
+                    const Icon(
+                      Icons.auto_awesome,
+                      color: AppColors.accent,
+                      size: 16,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'TAILORED FOR YOUR FINANCIAL PROFILE',
@@ -1291,7 +1564,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     InkWell(
                       onTap: _showPersonalizationTuning,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white12,
                           borderRadius: BorderRadius.circular(6),
@@ -1302,7 +1578,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                             SizedBox(width: 4),
                             Text(
                               'Tune',
-                              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -1323,7 +1603,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           if (articles.isEmpty)
             _buildEmptyState()
           else ...[
-            ...articles.map((article) => _buildArticleCard(article, isPersonalizedView: true)),
+            ...articles.map(
+              (article) => _buildArticleCard(article, isPersonalizedView: true),
+            ),
           ],
         ],
       ),
@@ -1381,11 +1663,19 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.event_busy, size: 50, color: Colors.white24),
+                        const Icon(
+                          Icons.event_busy,
+                          size: 50,
+                          color: Colors.white24,
+                        ),
                         const SizedBox(height: 12),
                         const Text(
                           'No scheduled economic events match filter',
-                          style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
@@ -1396,7 +1686,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                               _selectedEventStatus = 'ALL';
                             });
                           },
-                          child: const Text('Reset Timeline Filters', style: TextStyle(color: AppColors.accent)),
+                          child: const Text(
+                            'Reset Timeline Filters',
+                            style: TextStyle(color: AppColors.accent),
+                          ),
                         ),
                       ],
                     ),
@@ -1435,9 +1728,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           fontSize: 11,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
-        side: BorderSide(
-          color: isSelected ? AppColors.accent : Colors.white10,
-        ),
+        side: BorderSide(color: isSelected ? AppColors.accent : Colors.white10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -1466,9 +1757,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           fontSize: 11,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
-        side: BorderSide(
-          color: isSelected ? Colors.redAccent : Colors.white10,
-        ),
+        side: BorderSide(color: isSelected ? Colors.redAccent : Colors.white10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
@@ -1530,11 +1819,18 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     const SizedBox(width: 6),
                     Text(
                       event.countryName,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: event.impactLevel == EventImpactLevel.high
                             ? Colors.red.withValues(alpha: 0.2)
@@ -1554,7 +1850,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: event.isCompleted
                             ? Colors.green.withValues(alpha: 0.15)
@@ -1564,7 +1863,9 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       child: Text(
                         event.relativeTimeStatus,
                         style: TextStyle(
-                          color: event.isCompleted ? Colors.greenAccent : Colors.lightBlueAccent,
+                          color: event.isCompleted
+                              ? Colors.greenAccent
+                              : Colors.lightBlueAccent,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1586,7 +1887,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
                 // Metrics row: Previous / Forecast / Actual
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F1724),
                     borderRadius: BorderRadius.circular(8),
@@ -1596,16 +1900,24 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     children: [
                       Text(
                         'Prev: ${event.previousValue ?? '-'}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 11,
+                        ),
                       ),
                       Text(
                         'Forecast: ${event.forecastValue ?? '-'}',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 11,
+                        ),
                       ),
                       Text(
                         'Actual: ${event.actualValue ?? 'Pending'}',
                         style: TextStyle(
-                          color: event.actualValue != null ? AppColors.accent : Colors.white38,
+                          color: event.actualValue != null
+                              ? AppColors.accent
+                              : Colors.white38,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1620,14 +1932,20 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   spacing: 4,
                   children: event.affectedAssets.map((asset) {
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         asset,
-                        style: const TextStyle(color: Colors.white60, fontSize: 10),
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 10,
+                        ),
                       ),
                     );
                   }).toList(),
@@ -1655,7 +1973,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.35), width: 1.2),
+          border: Border.all(
+            color: AppColors.accent.withValues(alpha: 0.35),
+            width: 1.2,
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.3),
@@ -1671,14 +1992,21 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.red.shade900.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 8),
+                      Icon(
+                        Icons.fiber_manual_record,
+                        color: Colors.redAccent,
+                        size: 8,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'FEATURED',
@@ -1710,8 +2038,12 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   icon: Icon(
-                    article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                    color: article.isBookmarked ? AppColors.accent : Colors.white38,
+                    article.isBookmarked
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
+                    color: article.isBookmarked
+                        ? AppColors.accent
+                        : Colors.white38,
                     size: 20,
                   ),
                   onPressed: () => _toggleBookmark(article),
@@ -1747,14 +2079,21 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 spacing: 6,
                 children: article.impactTags.take(2).map((tag) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.amber.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '⚡ $tag',
-                      style: const TextStyle(color: Colors.amberAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.amberAccent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   );
                 }).toList(),
@@ -1765,7 +2104,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
@@ -1794,7 +2136,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     );
   }
 
-  Widget _buildArticleCard(EconomyNewsArticle article, {bool isPersonalizedView = false}) {
+  Widget _buildArticleCard(
+    EconomyNewsArticle article, {
+    bool isPersonalizedView = false,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -1813,10 +2158,15 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Personalized match reason header
-                if (isPersonalizedView && article.personalizationReason != null) ...[
+                if (isPersonalizedView &&
+                    article.personalizationReason != null) ...[
                   Row(
                     children: [
-                      const Icon(Icons.auto_awesome, color: AppColors.accent, size: 12),
+                      const Icon(
+                        Icons.auto_awesome,
+                        color: AppColors.accent,
+                        size: 12,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -1841,7 +2191,11 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       backgroundColor: Colors.white12,
                       child: Text(
                         article.source.isNotEmpty ? article.source[0] : 'N',
-                        style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -1858,14 +2212,21 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     ),
                     Text(
                       article.timeAgo,
-                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 11,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     GestureDetector(
                       onTap: () => _toggleBookmark(article),
                       child: Icon(
-                        article.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                        color: article.isBookmarked ? AppColors.accent : Colors.white38,
+                        article.isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        color: article.isBookmarked
+                            ? AppColors.accent
+                            : Colors.white38,
                         size: 18,
                       ),
                     ),
@@ -1900,14 +2261,21 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     spacing: 4,
                     children: article.impactTags.take(2).map((tag) {
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.amber.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           '⚡ $tag',
-                          style: const TextStyle(color: Colors.amberAccent, fontSize: 9, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       );
                     }).toList(),
@@ -1918,20 +2286,30 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         '${article.category.iconEmoji} ${article.category.label}',
-                        style: const TextStyle(color: Colors.white60, fontSize: 10),
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 10,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     _buildSentimentBadge(article.sentiment),
                     const Spacer(),
-                    const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+                    const Icon(
+                      Icons.arrow_forward_ios,
+                      color: Colors.white24,
+                      size: 12,
+                    ),
                   ],
                 ),
               ],
@@ -1988,7 +2366,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                     _searchController.clear();
                   });
                 },
-                child: const Text('Reset Filters', style: TextStyle(color: AppColors.accent)),
+                child: const Text(
+                  'Reset Filters',
+                  style: TextStyle(color: AppColors.accent),
+                ),
               ),
             ],
           ],

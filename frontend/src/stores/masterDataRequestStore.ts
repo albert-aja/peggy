@@ -10,7 +10,7 @@ export interface MasterDataRequest {
   countryId?: number;
   requestedName: string;
   normalizedName: string;
-  status: "PENDING" | "PROCESSING" | "DONE" | "REJECTED";
+  status: "PENDING" | "PROCESSING" | "DONE" | "APPROVED" | "REJECTED";
   requesterId: string;
   reviewerId?: string;
   reviewNotes?: string;
@@ -98,7 +98,10 @@ export const useMasterDataRequestStore = create<MasterDataRequestState>((set, ge
       const q = new URLSearchParams();
       if (params.page) q.set("page", String(params.page));
       if (params.size) q.set("size", String(params.size));
-      if (params.status && params.status !== "ALL") q.set("status", params.status);
+      if (params.status && params.status !== "ALL") {
+        const queryStatus = params.status === "APPROVED" ? "DONE" : params.status;
+        q.set("status", queryStatus);
+      }
       if (params.category && params.category !== "ALL") q.set("category", params.category);
       if (params.countryCode) q.set("countryCode", params.countryCode);
       if (params.search) q.set("search", params.search);

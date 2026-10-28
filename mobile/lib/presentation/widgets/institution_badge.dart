@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:peggy/data/models/institution_model.dart';
 import 'package:peggy/domain/services/institution_service.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 
 class InstitutionBadge extends StatelessWidget {
   final String institutionName;
@@ -18,7 +19,8 @@ class InstitutionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inst = InstitutionService().findByName(institutionName) ??
+    final inst =
+        InstitutionService().findByName(institutionName) ??
         InstitutionModel(
           id: 'custom',
           name: institutionName,
@@ -44,19 +46,24 @@ class InstitutionBadge extends StatelessWidget {
         ],
       ),
       alignment: Alignment.center,
-      child: inst.type == 'cash'
-          ? Icon(Icons.wallet, color: Colors.white, size: size * 0.6)
-          : Text(
-              monogram,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: size * 0.36,
-                letterSpacing: -0.5,
+      child: MasterDataIcon(
+        source: inst.iconLogo,
+        size: size * 0.72,
+        color: Colors.white,
+        fallback: inst.type == 'cash'
+            ? Icon(Icons.wallet, color: Colors.white, size: size * 0.6)
+            : Text(
+                monogram,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: size * 0.36,
+                  letterSpacing: -0.5,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-            ),
+      ),
     );
 
     if (!showLabel) return badge;
@@ -69,11 +76,9 @@ class InstitutionBadge extends StatelessWidget {
         Flexible(
           child: Text(
             inst.name,
-            style: labelStyle ??
-                const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+            style:
+                labelStyle ??
+                const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             overflow: TextOverflow.ellipsis,
           ),
         ),

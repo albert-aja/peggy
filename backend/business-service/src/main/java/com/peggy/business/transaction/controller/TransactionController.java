@@ -7,6 +7,7 @@ import com.peggy.business.transaction.converter.TransactionConverter;
 import com.peggy.business.transaction.dto.TransactionDTO;
 import com.peggy.business.transaction.entity.Transaction;
 import com.peggy.business.transaction.service.TransactionService;
+import com.peggy.business.transaction.support.NoteTags;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,11 +35,17 @@ public class TransactionController {
 	@GetMapping
 	public BaseResponse<List<TransactionDTO>> list(
 			@RequestHeader("X-User-Id") Long userId,
-			@RequestParam(required = false) Long pocketId) {
-		List<Transaction> entities = pocketId != null
-				? transactionService.listByPocketId(pocketId)
-				: transactionService.listByUserId(userId);
-		return BaseResponse.ok(entities.stream().map(transactionConverter::toDto).toList());
+			@RequestParam(required = false) Long pocketId,
+			@RequestParam(required = false) List<String> tags,
+			@RequestParam(defaultValue = "any") String tagMatchMode) {
+		if (!"any".equals(tagMatchMode) && !"all".equals(tagMatchMode)) {
+			throw new BusinessException("INVALID_TAG_MODE", "tagMatchMode must be any or all");
+		}
+		return BaseResponse.ok(transactionService.listByUserId(userId).stream()
+				.filter(tx -> pocketId == null || pocketId.equals(tx.getPocketId()))
+				.map(transactionConverter::toDto)
+				.filter(tx -> NoteTags.matches(tx.getTags(), tags, "all".equals(tagMatchMode)))
+				.toList());
 	}
 
 	@GetMapping("/{id}")

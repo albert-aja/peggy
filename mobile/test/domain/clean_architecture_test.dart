@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:peggy/data/models/pocket.dart';
@@ -22,6 +23,15 @@ import 'package:peggy/domain/services/expense_group_service.dart';
 
 // In-memory test mock for ITransactionRepository
 class MockTransactionRepository implements ITransactionRepository {
+  @override
+  Future<void> updateNotesBatch(List<Transaction> originals, List<Transaction> updates,
+      List<SyncOutboxItem> outbox, List<TransactionAuditEntry> audit) async {
+    for (final tx in updates) {
+      storage.removeWhere((old) => old.id == tx.id);
+      storage.add(tx);
+    }
+  }
+
   final List<Transaction> storage = [];
   final List<TransactionCategorySplit> splitStorage = [];
 
@@ -296,6 +306,7 @@ class MockExpenseGroupRepository implements IExpenseGroupRepository {
 
 void main() {
   setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding.ensureInitialized();
     FlutterSecureStorage.setMockInitialValues({});
     dotenv.loadFromString(envString: 'API_BASE_URL=http://localhost:8080\nSUPABASE_URL=http://localhost:54321\nSUPABASE_ANON_KEY=mock-key');

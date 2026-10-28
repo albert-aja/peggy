@@ -12,6 +12,7 @@ import { CopyButton } from "../components/CopyButton";
 import { VirtualDataTable } from "../components/VirtualDataTable";
 import { SearchBar } from "../components/SearchBar";
 import { Input } from "../components/Input";
+import { StatusBadge } from "../components/StatusBadge";
 import { apiFetch } from "../lib/apiClient";
 import {
   Database,
@@ -317,40 +318,12 @@ export function HistoricalBalanceMonitor() {
       key: "status",
       label: "Status",
       sortable: true,
-      render: (_val, job) => {
-        switch (job.status) {
-          case "COMPLETED":
-            return (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
-                <CheckCircle2 size={12} />
-                Completed
-              </span>
-            );
-          case "RUNNING":
-            return (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-                <RefreshCw size={12} className="animate-spin" />
-                Running
-              </span>
-            );
-          case "PENDING":
-            return (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-                <Clock size={12} />
-                Pending
-              </span>
-            );
-          case "FAILED":
-            return (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                <XCircle size={12} />
-                Failed
-              </span>
-            );
-          default:
-            return <span className="text-xs font-mono">{job.status}</span>;
-        }
-      },
+      render: (_val, job) => (
+        <StatusBadge
+          status={job.status}
+          pulse={job.status === "RUNNING"}
+        />
+      ),
     },
     {
       key: "recordsProcessed",

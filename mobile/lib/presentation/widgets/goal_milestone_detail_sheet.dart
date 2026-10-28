@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/goal.dart';
@@ -184,7 +185,7 @@ class _GoalMilestoneDetailSheetState extends State<GoalMilestoneDetailSheet> {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Deposited ${widget.symbol} ${NumberFormat('#,###').format(amt)} to ${_currentGoal.title}! 🎉'),
+                        content: Text('Deposited ${widget.symbol} ${PeepMask.fmt(NumberFormat('#,###'), amt)} to ${_currentGoal.title}! 🎉'),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

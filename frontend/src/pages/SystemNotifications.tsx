@@ -8,6 +8,7 @@ import {
   CardDescription,
 } from "../components/Card";
 import { DataTable, Column } from "../components/DataTable";
+import { StatusBadge } from "../components/StatusBadge";
 import { apiFetch } from "../lib/apiClient";
 import {
   Bell,
@@ -159,7 +160,7 @@ export function SystemNotifications() {
   };
 
   const columns: Column<BroadcastRecord>[] = [
-    { key: "id", label: "Broadcast ID", sortable: true },
+    { key: "id", label: "Broadcast ID", sortable: true, copyable: true },
     {
       key: "title",
       label: "Announcement",
@@ -229,12 +230,7 @@ export function SystemNotifications() {
     {
       key: "status",
       label: "Delivery",
-      render: () => (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 size={12} />
-          Delivered
-        </span>
-      ),
+      render: () => <StatusBadge status="DELIVERED" label="Delivered" />,
     },
   ];
 

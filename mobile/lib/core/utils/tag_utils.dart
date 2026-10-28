@@ -6,7 +6,7 @@ class TagUtils {
   // `#` must start a word (so `page#anchor` and `##` are ignored) and the tag
   // must contain at least one letter (so "item #1" is not a tag).
   static final RegExp _tagPattern = RegExp(
-    r'(?<![\p{L}\p{N}_#&/])#([\p{L}\p{N}_]{1,40})',
+    r'(?<![\p{L}\p{N}_#&/])#([\p{L}\p{N}_]{1,40})(?![\p{L}\p{N}_])',
     unicode: true,
   );
   static final RegExp _hasLetter = RegExp(r'\p{L}', unicode: true);
@@ -35,8 +35,30 @@ class TagUtils {
   /// Appends `#tag` to [text] unless it is already present.
   static String append(String text, String tag) {
     final normalized = normalize(tag);
-    if (normalized.isEmpty || extract(text).contains(normalized)) return text;
+    if (!isValid(normalized)) {
+      throw ArgumentError.value(tag, 'tag', 'Invalid hashtag');
+    }
+    if (extract(text).contains(normalized)) return text;
     final trimmed = text.trimRight();
     return trimmed.isEmpty ? '#$normalized' : '$trimmed #$normalized';
+  }
+
+  static bool isValid(String tag) {
+    final normalized = normalize(tag);
+    return extract('#$normalized').singleOrNull == normalized;
+  }
+
+  /// Rewrites only complete hashtag tokens; an empty replacement deletes them.
+  static String rewrite(String text, String oldTag, String? newTag) {
+    final old = normalize(oldTag);
+    final next = newTag == null ? null : normalize(newTag);
+    if (!isValid(old) || (next != null && !isValid(next))) {
+      throw ArgumentError('Invalid hashtag');
+    }
+    return text.replaceAllMapped(_tagPattern, (match) {
+      return match.group(1)!.toLowerCase() == old
+          ? (next == null ? '' : '#$next')
+          : match.group(0)!;
+    });
   }
 }

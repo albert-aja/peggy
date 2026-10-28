@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -321,7 +322,7 @@ class _ObligationFulfillmentSheetState
                     final pId = int.tryParse(p.id) ?? 1;
                     return DropdownMenuItem<int>(
                       value: pId,
-                      child: Text('${p.name} (Rp ${NumberFormat('#,##0', 'id_ID').format(p.balance.round())})'),
+                      child: Text('${p.name} (Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), p.balance.round())})'),
                     );
                   }).toList(),
                   onChanged: (val) {

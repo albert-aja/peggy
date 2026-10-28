@@ -9,6 +9,7 @@ import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/domain/services/entry_preference_memory.dart';
 import 'package:peggy/domain/services/merchant_category_memory.dart';
+import 'package:peggy/domain/services/personalization_metrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 
@@ -98,14 +99,49 @@ void main() {
     tags: tags,
   );
 
-  test('schema version 21 includes local-only evidence and settings', () async {
+  test('schema version 22 includes local-only evidence and settings', () async {
     final db = await AppDatabase().database;
-    expect(await db.getVersion(), 21);
+    expect(await db.getVersion(), 22);
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE name LIKE 'local_preference_%'",
     );
     expect(tables, hasLength(2));
   });
+
+  test(
+    'diagnostics count durable accept/correction once across retries',
+    () async {
+      final metrics = PersonalizationMetrics();
+      await metrics.setEnabled(true);
+      final tx = transaction('feedback');
+      await save(
+        tx,
+        fields: {EntryField.category},
+        shown: {EntryField.category: 'food'},
+      );
+      await save(
+        tx,
+        fields: {EntryField.category},
+        shown: {EntryField.category: 'food'},
+      );
+      var data = await metrics.inspect();
+      expect(data['suggestionRejected'], 1);
+      expect(data['suggestionCorrected'], 1);
+      final accepted = transaction('accepted');
+      await save(accepted, fields: {}, accepted: {EntryField.amount});
+      await save(accepted, fields: {}, accepted: {EntryField.amount});
+      data = await metrics.inspect();
+      expect(data['suggestionAccepted'], 1);
+      expect(
+        data.keys,
+        unorderedEquals([
+          'suggestionRejected',
+          'suggestionCorrected',
+          'suggestionAccepted',
+        ]),
+      );
+    },
+  );
 
   test(
     'version 20 upgrade adds memory tables without altering financial rows',
@@ -133,7 +169,7 @@ void main() {
         await old.close();
         await AppDatabase().initAtDirectory(directory.path);
         final upgraded = await AppDatabase().database;
-        expect(await upgraded.getVersion(), 21);
+        expect(await upgraded.getVersion(), 22);
         expect(await upgraded.query('local_transactions'), [
           {'id': 'preserve', 'amount': 12345.0},
         ]);

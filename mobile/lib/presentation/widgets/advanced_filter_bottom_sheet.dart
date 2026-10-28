@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:peggy/core/constants/app_theme.dart';
@@ -61,6 +62,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
   late DateTime? _endDate;
   late Set<String> _selectedCategories;
   late int? _selectedPocketId;
+  late PocketType? _pocketType;
+  late bool? _hasReceipt;
   late SearchSortOption _sortBy;
 
   final PocketService _pocketService = PocketService();
@@ -86,6 +89,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
     _endDate = f.endDate;
     _selectedCategories = Set<String>.from(f.categories);
     _selectedPocketId = f.pocketId;
+    _pocketType = f.pocketType;
+    _hasReceipt = f.hasReceipt;
     _sortBy = f.sortBy;
 
     _pockets = _pocketService.getAll();
@@ -127,6 +132,10 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
       clearCategories: _selectedCategories.isEmpty,
       pocketId: _selectedPocketId,
       clearPocketId: _selectedPocketId == null,
+      pocketType: _pocketType,
+      clearPocketType: _pocketType == null,
+      hasReceipt: _hasReceipt,
+      clearHasReceipt: _hasReceipt == null,
       type: _type,
       clearType: _type == null,
       status: _status,
@@ -153,6 +162,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
       _endDate = null;
       _selectedCategories.clear();
       _selectedPocketId = null;
+      _pocketType = null;
+      _hasReceipt = null;
       _sortBy = SearchSortOption.dateDesc;
     });
   }
@@ -763,6 +774,75 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                     const SizedBox(height: 20),
                   ],
 
+                  // 7b. Pocket Type / Payment Method Filter
+                  _buildSectionHeader(
+                    'Pocket Type / Payment Method',
+                    Icons.account_balance_wallet_outlined,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildChoicePill(
+                        label: 'All Types',
+                        isSelected: _pocketType == null,
+                        onTap: () => setState(() => _pocketType = null),
+                      ),
+                      _buildChoicePill(
+                        label: l10n?.pocketTypeCash ?? 'Cash',
+                        icon: Icons.payments_outlined,
+                        activeColor: const Color(0xFF059669),
+                        isSelected: _pocketType == PocketType.cash,
+                        onTap: () => setState(() => _pocketType = PocketType.cash),
+                      ),
+                      _buildChoicePill(
+                        label: l10n?.pocketTypeBank ?? 'Bank Accounts',
+                        icon: Icons.account_balance,
+                        activeColor: const Color(0xFF2563EB),
+                        isSelected: _pocketType == PocketType.bank,
+                        onTap: () => setState(() => _pocketType = PocketType.bank),
+                      ),
+                      _buildChoicePill(
+                        label: l10n?.pocketTypeEwallet ?? 'E-Wallets',
+                        icon: Icons.smartphone,
+                        activeColor: const Color(0xFF7C3AED),
+                        isSelected: _pocketType == PocketType.ewallet,
+                        onTap: () => setState(() => _pocketType = PocketType.ewallet),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  // 7c. Receipt / Attachment Filter
+                  _buildSectionHeader(
+                    'Receipt / Proof of Payment',
+                    Icons.receipt_long,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildChoicePill(
+                          label: 'All',
+                          isSelected: _hasReceipt == null,
+                          onTap: () => setState(() => _hasReceipt = null),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildChoicePill(
+                          label: l10n?.filterHasReceipt ?? 'With Receipt',
+                          icon: Icons.receipt_long,
+                          activeColor: Theme.of(context).primaryColor,
+                          isSelected: _hasReceipt == true,
+                          onTap: () => setState(() => _hasReceipt = true),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
                   // 8. Categories (Multi-select)
                   _buildSectionHeader('Categories', Icons.category_outlined),
                   const SizedBox(height: 8),
@@ -779,8 +859,8 @@ class _AdvancedFilterBottomSheetState extends State<AdvancedFilterBottomSheet> {
                       ..._allCategories.map((cat) {
                         final isSelected = _selectedCategories.contains(cat.id);
                         return FilterChip(
-                          avatar: Icon(
-                            cat.icon,
+                          avatar: CategoryIcon(
+                            category: cat,
                             size: 16,
                             color: isSelected ? Colors.white : cat.color,
                           ),

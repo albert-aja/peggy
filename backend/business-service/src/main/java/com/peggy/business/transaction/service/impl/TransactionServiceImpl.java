@@ -1,9 +1,11 @@
 package com.peggy.business.transaction.service.impl;
+import com.peggy.business.transaction.support.NoteTags;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.peggy.business.common.exception.BusinessException;
 import com.peggy.business.pocket.entity.Pocket;
 import com.peggy.business.pocket.service.PocketService;
+import com.peggy.business.pocket.service.PocketEntryEligibilityService;
 import com.peggy.business.transaction.converter.TransactionConverter;
 import com.peggy.business.transaction.dto.SyncConflictResolutionRequest;
 import com.peggy.business.transaction.dto.TransactionBatchSyncRequest;
@@ -35,20 +37,25 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 
 	private final PocketService pocketService;
 	private final TransactionConverter transactionConverter;
+	private final PocketEntryEligibilityService entryEligibility;
 	private BalanceSnapshotService balanceSnapshotService;
 
-	public TransactionServiceImpl(PocketService pocketService, TransactionConverter transactionConverter) {
+	public TransactionServiceImpl(PocketService pocketService, TransactionConverter transactionConverter,
+			PocketEntryEligibilityService entryEligibility) {
 		this.pocketService = pocketService;
 		this.transactionConverter = transactionConverter;
+		this.entryEligibility = entryEligibility;
 	}
 
 	@Autowired
 	public TransactionServiceImpl(
 			PocketService pocketService,
 			TransactionConverter transactionConverter,
+			PocketEntryEligibilityService entryEligibility,
 			@Autowired(required = false) @Lazy BalanceSnapshotService balanceSnapshotService) {
 		this.pocketService = pocketService;
 		this.transactionConverter = transactionConverter;
+		this.entryEligibility = entryEligibility;
 		this.balanceSnapshotService = balanceSnapshotService;
 	}
 
@@ -96,7 +103,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public Transaction createTransaction(Long userId, Transaction transaction) {
-		validatePocketOwned(userId, transaction.getPocketId());
+		entryEligibility.requireEligible(userId, transaction.getPocketId(), transaction.getType());
 
 		transaction.setId(null);
 		transaction.setUserId(userId);
@@ -122,15 +129,13 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 	@Transactional(rollbackFor = Exception.class)
 	public Transaction updateTransaction(Long userId, Long id, Transaction transaction) {
 		Transaction existing = requireOwned(userId, id);
+		entryEligibility.requireEligible(userId, transaction.getPocketId(), transaction.getType());
 
 		// Reverse old effect
 		BigDecimal oldDelta = calculateBalanceDelta(existing);
 		if (oldDelta.compareTo(BigDecimal.ZERO) != 0) {
 			pocketService.adjustBalance(existing.getPocketId(), oldDelta.negate());
 		}
-
-		// Validate (potentially changed) pocket
-		validatePocketOwned(userId, transaction.getPocketId());
 
 		transaction.setId(id);
 		transaction.setUserId(userId);
@@ -224,14 +229,14 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 		}
 
 		Long pocketId = op.getPocketId();
-		if (pocketId != null) {
-			validatePocketOwned(userId, pocketId);
-		} else {
+		if (pocketId == null) {
 			List<Pocket> userPockets = pocketService.listByUserId(userId);
 			if (userPockets != null && !userPockets.isEmpty()) {
 				pocketId = userPockets.get(0).getId();
 			}
 		}
+		entryEligibility.requireEligible(userId, pocketId,
+				op.getTransactionType() != null ? op.getTransactionType() : "expense");
 
 		Transaction tx = new Transaction();
 		tx.setUserId(userId);
@@ -241,7 +246,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 		tx.setStatus(op.getStatus() != null ? op.getStatus() : "completed");
 		tx.setMerchantName(op.getMerchantName() != null ? op.getMerchantName() : op.getDescription());
 		tx.setCategoryId(op.getCategoryId());
-		tx.setMetadata(op.getMetadata());
+		tx.setMetadata(NoteTags.withDescription(op.getMetadata(), op.getDescription()));
 		tx.setClientId(op.getClientId());
 		tx.setVersion(1);
 		tx.setTransactionTime(op.getTransactionTime() != null ? op.getTransactionTime() : LocalDateTime.now());
@@ -327,6 +332,11 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			return;
 		}
 
+		entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
+		entryEligibility.requireEligible(userId,
+				op.getPocketId() != null ? op.getPocketId() : existing.getPocketId(),
+				op.getTransactionType() != null ? op.getTransactionType() : existing.getType());
+
 		// Reverse old balance effect
 		if (existing.getPocketId() != null) {
 			BigDecimal oldDelta = calculateBalanceDelta(existing);
@@ -337,7 +347,6 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 
 		// Apply updates
 		if (op.getPocketId() != null) {
-			validatePocketOwned(userId, op.getPocketId());
 			existing.setPocketId(op.getPocketId());
 		}
 		if (op.getAmount() != null) {
@@ -355,8 +364,10 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 		if (op.getCategoryId() != null) {
 			existing.setCategoryId(op.getCategoryId());
 		}
-		if (op.getMetadata() != null) {
-			existing.setMetadata(op.getMetadata());
+		if (op.getMetadata() != null || op.getDescription() != null) {
+			existing.setMetadata(NoteTags.withDescription(
+					op.getMetadata() != null ? op.getMetadata() : existing.getMetadata(),
+					op.getDescription()));
 		}
 		if (op.getTransactionTime() != null) {
 			existing.setTransactionTime(op.getTransactionTime());
@@ -403,6 +414,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			return;
 		}
 
+		entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
 		// Reverse balance effect
 		if (existing.getPocketId() != null) {
 			BigDecimal delta = calculateBalanceDelta(existing);
@@ -441,6 +453,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			return;
 		}
 
+		entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
 		if (!"voided".equalsIgnoreCase(existing.getStatus())) {
 			if (existing.getPocketId() != null) {
 				BigDecimal delta = calculateBalanceDelta(existing);
@@ -483,6 +496,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 			return;
 		}
 
+		entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
 		if ("voided".equalsIgnoreCase(existing.getStatus()) || "cancelled".equalsIgnoreCase(existing.getStatus())) {
 			existing.setStatus("completed");
 			if (existing.getPocketId() != null) {
@@ -612,6 +626,10 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 				if (localData == null) {
 					throw new BusinessException("INVALID_PAYLOAD", "Local data payload required for KEEP_LOCAL");
 				}
+				entryEligibility.requireEligible(userId,
+						localData.getPocketId() != null ? localData.getPocketId() : existing.getPocketId(),
+						localData.getTransactionType() != null ? localData.getTransactionType() : existing.getType());
+				entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
 
 				// Reverse old balance effect
 				if (existing.getPocketId() != null) {
@@ -623,7 +641,6 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 
 				// Apply local changes
 				if (localData.getPocketId() != null) {
-					validatePocketOwned(userId, localData.getPocketId());
 					existing.setPocketId(localData.getPocketId());
 				}
 				if (localData.getAmount() != null) {
@@ -641,8 +658,10 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 				if (localData.getTransactionTime() != null) {
 					existing.setTransactionTime(localData.getTransactionTime());
 				}
-				if (localData.getMetadata() != null) {
-					existing.setMetadata(localData.getMetadata());
+				if (localData.getMetadata() != null || localData.getDescription() != null) {
+					existing.setMetadata(NoteTags.withDescription(
+							localData.getMetadata() != null ? localData.getMetadata() : existing.getMetadata(),
+							localData.getDescription()));
 				}
 
 				int nextVersion = currentVersion + 1;
@@ -665,6 +684,7 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 				result.setCurrentServerData(transactionConverter.toDto(existing));
 			}
 			case "MERGE_COMPATIBLE" -> {
+				entryEligibility.requireEligible(userId, existing.getPocketId(), existing.getType());
 				TransactionSyncOperationDTO localData = request.getLocalData();
 				if (localData == null) {
 					throw new BusinessException("INVALID_PAYLOAD", "Local data payload required for MERGE_COMPATIBLE");
@@ -676,8 +696,10 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 				if (localData.getCategoryId() != null) {
 					existing.setCategoryId(localData.getCategoryId());
 				}
-				if (localData.getMetadata() != null) {
-					existing.setMetadata(localData.getMetadata());
+				if (localData.getMetadata() != null || localData.getDescription() != null) {
+					existing.setMetadata(NoteTags.withDescription(
+							localData.getMetadata() != null ? localData.getMetadata() : existing.getMetadata(),
+							localData.getDescription()));
 				}
 
 				int nextVersion = currentVersion + 1;
@@ -704,17 +726,8 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
 		if (entity == null || !entity.getUserId().equals(userId)) {
 			throw new BusinessException("TRANSACTION_NOT_FOUND", "Transaction not found: " + id);
 		}
+		entryEligibility.requireEligible(userId, entity.getPocketId(), entity.getType());
 		return entity;
-	}
-
-	private void validatePocketOwned(Long userId, Long pocketId) {
-		if (pocketId == null) {
-			throw new BusinessException("POCKET_REQUIRED", "Pocket ID is required");
-		}
-		Pocket pocket = pocketService.getById(pocketId);
-		if (pocket == null || !pocket.getUserId().equals(userId)) {
-			throw new BusinessException("POCKET_NOT_FOUND", "Pocket not found or not owned: " + pocketId);
-		}
 	}
 
 	/**

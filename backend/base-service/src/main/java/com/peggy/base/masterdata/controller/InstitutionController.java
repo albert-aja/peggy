@@ -5,6 +5,7 @@ import com.peggy.base.masterdata.converter.InstitutionConverter;
 import com.peggy.base.masterdata.dto.InstitutionDTO;
 import com.peggy.base.masterdata.entity.Institution;
 import com.peggy.base.masterdata.service.InstitutionService;
+import com.peggy.base.masterdata.support.SvgIconSanitizer;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class InstitutionController {
 	@PostMapping
 	public BaseResponse<InstitutionDTO> create(@Valid @RequestBody InstitutionDTO dto) {
 		dto.setId(null);
+		dto.setIconLogo(SvgIconSanitizer.sanitizeReference(dto.getIconLogo()));
 		Institution entity = institutionConverter.toEntity(dto);
 		institutionService.save(entity);
 		return BaseResponse.ok(institutionConverter.toDto(entity));
@@ -40,8 +42,12 @@ public class InstitutionController {
 
 	@PutMapping("/{id}")
 	public BaseResponse<InstitutionDTO> update(@PathVariable Long id, @Valid @RequestBody InstitutionDTO dto) {
-		require(id);
+		Institution existing = require(id);
 		dto.setId(id);
+		if (!java.util.Objects.equals(dto.getIconLogo(), existing.getIconLogo()) ||
+				(dto.getIconLogo() != null && dto.getIconLogo().trim().startsWith("<"))) {
+			dto.setIconLogo(SvgIconSanitizer.sanitizeReference(dto.getIconLogo()));
+		}
 		Institution entity = institutionConverter.toEntity(dto);
 		institutionService.updateById(entity);
 		return BaseResponse.ok(institutionConverter.toDto(entity));

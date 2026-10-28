@@ -10,6 +10,7 @@ import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/merchant_category_memory.dart';
 import 'package:peggy/domain/services/entry_preference_memory.dart';
+import 'package:peggy/domain/services/personalization_metrics.dart';
 import 'package:peggy/data/datasources/local/local_transaction_repository.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/core/network/api_client.dart';
@@ -227,6 +228,8 @@ void main() {
           'type': 'cash',
           'balance': 100000,
           'currency': 'IDR',
+          'is_shared': true,
+          'member_count': 2,
         },
       ];
       dio.interceptors.clear();
@@ -235,11 +238,49 @@ void main() {
           onRequest: (options, handler) {
             if (options.path == '/pockets') {
               handler.resolve(Response(requestOptions: options, data: pockets));
-            } else if (options.path == '/pockets/2') {
+            } else if (options.path == '/pockets/entry-eligible') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  data: [
+                    for (final pocket in pockets)
+                      {
+                        'eligible': true,
+                        'roleName': pocket['id'] == 1
+                            ? 'owner'
+                            : 'custom writer',
+                        'capability': 'transactions:write',
+                        'capabilityGranted': true,
+                        'allowedTransactionTypes': [
+                          'expense',
+                          'income',
+                          'transfer',
+                        ],
+                        'pocket': pocket,
+                      },
+                  ],
+                ),
+              );
+            } else if (options.path == '/pockets/2/entry-eligibility') {
               ownershipChecks++;
+              expect(options.queryParameters['type'], 'expense');
               if (pocketAccessAllowed) {
                 handler.resolve(
-                  Response(requestOptions: options, data: pockets[1]),
+                  Response(
+                    requestOptions: options,
+                    data: {
+                      'eligible': true,
+                      'roleName': 'custom writer',
+                      'capability': 'transactions:write',
+                      'capabilityGranted': true,
+                      'allowedTransactionTypes': [
+                        'expense',
+                        'income',
+                        'transfer',
+                      ],
+                      'pocket': pockets[1],
+                    },
+                  ),
                 );
               } else {
                 handler.reject(
@@ -825,6 +866,133 @@ void main() {
         isNull,
       );
       expect(service.getAllTransactions(), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'form metrics count start and lookup, and completion only after a durable save',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final service = TransactionService()..clearAll();
+      final metrics = PersonalizationMetrics();
+      await tester.runAsync(() => metrics.setEnabled(true));
+      Future<Map<String, dynamic>> snapshot() async =>
+          (await tester.runAsync(() => metrics.inspect()))!;
+      // Metrics writes are fire-and-forget SQLite I/O that finish outside the
+      // fake clock; poll a bounded window. Absence checks use the same window
+      // so a wrongly recorded completion would have time to appear.
+      Future<Map<String, dynamic>> waitForMetric(String key) async {
+        for (var i = 0; i < 40; i++) {
+          final data = await snapshot();
+          if (data[key] != null) return data;
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 100)),
+          );
+        }
+        return snapshot();
+      }
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ThemeProvider>.value(
+          value: ThemeProvider(),
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AddTransactionScreen(
+                        initialTitle: 'Indomaret',
+                        initialAmount: 10000,
+                      ),
+                    ),
+                  ),
+                  child: const Text('New entry'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> openForm() async {
+        await tester.tap(find.text('New entry'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 3)),
+        );
+        await settleMemory(tester);
+      }
+
+      await openForm();
+      var data = await waitForMetric('lookupCount');
+      expect(data['entryStarted'], 1);
+      expect(
+        data['lookupCount'],
+        greaterThanOrEqualTo(1),
+        reason: 'Initial merchant lookup is timed',
+      );
+      expect(
+        (data['lookupColdMicros'] as List?)?.length,
+        1,
+        reason: 'Only the first lookup in a form instance is cold',
+      );
+      expect(data['entryCompleted'], isNull);
+      expect(data['completionMicros'], isNull);
+
+      Navigator.of(tester.element(find.byType(AddTransactionScreen))).pop();
+      await settleMemory(tester);
+      data = await waitForMetric('entryCompleted');
+      expect(data['entryCompleted'], isNull, reason: 'Cancel never completes');
+      expect(data['completionMicros'], isNull);
+
+      await openForm();
+      data = await snapshot();
+      expect(data['entryStarted'], 2);
+      final amountField = find.byKey(
+        const ValueKey('transaction_amount_field'),
+      );
+      final save = find.widgetWithText(ElevatedButton, 'Save');
+      await tester.ensureVisible(amountField);
+      await tester.enterText(amountField, '');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await settleMemory(tester);
+      data = await waitForMetric('entryCompleted');
+      expect(
+        data['entryCompleted'],
+        isNull,
+        reason: 'Rejected save never completes',
+      );
+      expect(data['completionMicros'], isNull);
+      expect(service.getAllTransactions(), isEmpty);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(amountField);
+      await tester.enterText(amountField, '10000');
+      await tester.ensureVisible(save);
+      await tester.runAsync(() async {
+        await tester.tap(save);
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await settleMemory(tester);
+      expect(
+        service.getAllTransactions().where((tx) => tx.title == 'Indomaret'),
+        hasLength(1),
+      );
+      expect(find.byType(AddTransactionScreen), findsNothing);
+      data = await waitForMetric('completionMicros');
+      expect(data['entryCompleted'], 1);
+      expect((data['completionMicros'] as List?)?.length, 1);
+      expect(data['entryStarted'], 2);
+      expect(
+        jsonEncode(data),
+        isNot(contains('Indomaret')),
+        reason: 'Diagnostics stay content-free',
+      );
     },
   );
 }

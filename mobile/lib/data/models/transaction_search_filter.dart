@@ -10,6 +10,8 @@ enum SearchSortOption {
   merchantAsc,
 }
 
+enum TagMatchMode { any, all }
+
 extension SearchSortOptionExtension on SearchSortOption {
   String get label {
     switch (this) {
@@ -59,8 +61,12 @@ class TransactionSearchFilter {
   /// Pocket type filter (cash, bank, e-wallet, or null for all).
   final PocketType? pocketType;
 
+  /// Whether transaction has an attached receipt (null = any, true = has receipt, false = no receipt).
+  final bool? hasReceipt;
+
   /// Hashtag filter (normalized, no `#`). A transaction matches if it has any of them.
   final Set<String> tags;
+  final TagMatchMode tagMatchMode;
 
   /// Transaction type filter (income, expense, or null for all).
   final TransactionType? type;
@@ -82,7 +88,9 @@ class TransactionSearchFilter {
     this.categories = const {},
     this.pocketId,
     this.pocketType,
+    this.hasReceipt,
     this.tags = const {},
+    this.tagMatchMode = TagMatchMode.any,
     this.type,
     this.status,
     this.sortBy = SearchSortOption.dateDesc,
@@ -117,6 +125,7 @@ class TransactionSearchFilter {
         categories.isNotEmpty ||
         pocketId != null ||
         pocketType != null ||
+        hasReceipt != null ||
         tags.isNotEmpty ||
         type != null ||
         (status != null && status!.trim().isNotEmpty);
@@ -133,6 +142,7 @@ class TransactionSearchFilter {
     if (categories.isNotEmpty) count++;
     if (pocketId != null) count++;
     if (pocketType != null) count++;
+    if (hasReceipt != null) count++;
     if (tags.isNotEmpty) count++;
     if (type != null) count++;
     if (status != null && status!.trim().isNotEmpty) count++;
@@ -230,10 +240,19 @@ class TransactionSearchFilter {
       return false;
     }
 
+    // 7bb. Has receipt attachment
+    if (hasReceipt != null) {
+      if (hasReceipt! && !tx.hasReceipt) return false;
+      if (!hasReceipt! && tx.hasReceipt) return false;
+    }
+
     // 7c. Hashtags (any-of)
     if (tags.isNotEmpty) {
       final txTags = tx.tags;
-      if (!tags.any((t) => txTags.contains(TagUtils.normalize(t)))) {
+      final matchesTag = (String tag) => txTags.contains(TagUtils.normalize(tag));
+      if (!(tagMatchMode == TagMatchMode.all
+          ? tags.every(matchesTag)
+          : tags.any(matchesTag))) {
         return false;
       }
     }
@@ -285,7 +304,10 @@ class TransactionSearchFilter {
     bool clearPocketId = false,
     PocketType? pocketType,
     bool clearPocketType = false,
+    bool? hasReceipt,
+    bool clearHasReceipt = false,
     Set<String>? tags,
+    TagMatchMode? tagMatchMode,
     bool clearTags = false,
     TransactionType? type,
     bool clearType = false,
@@ -304,7 +326,9 @@ class TransactionSearchFilter {
       categories: clearCategories ? const {} : (categories ?? this.categories),
       pocketId: clearPocketId ? null : (pocketId ?? this.pocketId),
       pocketType: clearPocketType ? null : (pocketType ?? this.pocketType),
+      hasReceipt: clearHasReceipt ? null : (hasReceipt ?? this.hasReceipt),
       tags: clearTags ? const {} : (tags ?? this.tags),
+      tagMatchMode: tagMatchMode ?? this.tagMatchMode,
       type: clearType ? null : (type ?? this.type),
       status: clearStatus ? null : (status ?? this.status),
       sortBy: sortBy ?? this.sortBy,
@@ -323,7 +347,9 @@ class TransactionSearchFilter {
       if (categories.isNotEmpty) 'categories': categories.toList(),
       if (pocketId != null) 'pocket_id': pocketId,
       if (pocketType != null) 'pocket_type': pocketType!.name,
+      if (hasReceipt != null) 'has_receipt': hasReceipt,
       if (tags.isNotEmpty) 'tags': tags.toList(),
+      'tag_match_mode': tagMatchMode.name,
       if (type != null) 'type': type!.name,
       if (status != null) 'status': status,
       'sort_by': sortBy.name,
@@ -344,7 +370,9 @@ class TransactionSearchFilter {
       pocketType: PocketType.values
           .where((e) => e.name == json['pocket_type'])
           .firstOrNull,
+      hasReceipt: json['has_receipt'] as bool?,
       tags: json['tags'] != null ? Set<String>.from(json['tags'] as List) : const {},
+      tagMatchMode: json['tag_match_mode'] == 'all' ? TagMatchMode.all : TagMatchMode.any,
       type: json['type'] != null
           ? (json['type'] == 'income' ? TransactionType.income : TransactionType.expense)
           : null,

@@ -64,6 +64,7 @@ class BulkSyncBatchServiceTest {
 				pocketService,
 				transactionConverter,
 				redisService,
+				com.peggy.business.pocket.PocketEligibilityTestSupport.owners(pocketService),
 				balanceSnapshotService
 		);
 
@@ -76,6 +77,7 @@ class BulkSyncBatchServiceTest {
 		mockPocket.setBalance(new BigDecimal("500000.00"));
 
 		when(pocketService.listByUserId(userId)).thenReturn(List.of(mockPocket));
+		when(pocketService.getById(pocketId)).thenReturn(mockPocket);
 	}
 
 	@Test
@@ -240,5 +242,40 @@ class BulkSyncBatchServiceTest {
 				bulkSyncBatchService.processBatch(userId, request));
 
 		assertEquals("ATOMIC_BATCH_FAILED", ex.getCode());
+	}
+
+	@Test
+	void unauthorizedTargetDoesNotReverseSourceBalanceInNonAtomicBatch() {
+		Transaction existing = new Transaction();
+		existing.setId(903L);
+		existing.setUserId(userId);
+		existing.setPocketId(pocketId);
+		existing.setType("expense");
+		existing.setStatus("completed");
+		existing.setAmount(BigDecimal.TEN);
+		when(transactionMapper.selectList(any())).thenReturn(List.of(existing));
+		var op = BulkSyncOperationDTO.builder().operationId("denied-update").type("UPDATE")
+				.serverTransactionId(903L).pocketId(99L).amount(BigDecimal.ONE).build();
+		var response = bulkSyncBatchService.processBatch(userId,
+				BulkBatchSyncRequest.builder().operations(List.of(op)).build());
+		assertEquals("FAILED", response.getResults().get(0).getStatus());
+		assertEquals(pocketId, existing.getPocketId());
+		assertEquals(BigDecimal.TEN, existing.getAmount());
+		verify(pocketService, never()).adjustBalance(anyLong(), any());
+		verify(transactionMapper, never()).updateById(any(Transaction.class));
+	}
+
+	@Test
+	void sharedPocketCreateUsesEligibilityRatherThanOwnerList() {
+		var eligibility = mock(com.peggy.business.pocket.service.PocketEntryEligibilityService.class);
+		var service = new BulkSyncBatchServiceImpl(transactionMapper, pocketService, transactionConverter,
+				redisService, eligibility, balanceSnapshotService);
+		var op = BulkSyncOperationDTO.builder().operationId("shared-create").type("CREATE").pocketId(99L)
+				.transactionType("expense").amount(BigDecimal.TEN).build();
+		var response = service.processBatch(userId,
+				BulkBatchSyncRequest.builder().operations(List.of(op)).build());
+		assertEquals("SYNCED", response.getResults().get(0).getStatus());
+		verify(eligibility).requireEligible(userId, 99L, "expense");
+		verify(pocketService).adjustBalance(99L, BigDecimal.TEN.negate());
 	}
 }

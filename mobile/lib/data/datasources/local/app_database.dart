@@ -35,7 +35,7 @@ class AppDatabase {
       return await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
-          version: 21,
+          version: 23,
           onCreate: _onCreate,
           onUpgrade: _onUpgrade,
         ),
@@ -47,7 +47,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 21,
+      version: 23,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -127,9 +127,14 @@ class AppDatabase {
     await _createTransactionSplitTables(db);
     await _createInvestmentTables(db);
     await _createPreferenceTables(db);
+    await _createPersonalizationState(db);
+    await _createBillManagerTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 23) {
+      await _createBillManagerTables(db);
+    }
     if (oldVersion < 2) {
       await _createCalendarTables(db);
     }
@@ -222,6 +227,32 @@ class AppDatabase {
     if (oldVersion < 21) {
       await _createPreferenceTables(db);
     }
+    if (oldVersion < 22) {
+      await _createPersonalizationState(db);
+      final columns = await db.rawQuery('PRAGMA table_info(local_pockets)');
+      if (columns.isNotEmpty) {
+        final names = columns.map((row) => row['name']).toSet();
+        if (!names.contains('is_shared')) {
+          await db.execute('ALTER TABLE local_pockets '
+              'ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0');
+        }
+        if (!names.contains('member_count')) {
+          await db.execute('ALTER TABLE local_pockets '
+              'ADD COLUMN member_count INTEGER NOT NULL DEFAULT 1');
+        }
+      }
+    }
+  }
+
+  Future<void> _createPersonalizationState(Database db) async {
+    await db.execute('''
+      CREATE TABLE local_personalization_state (
+        profile TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (profile, key)
+      )
+    ''');
   }
 
   Future<void> _createPreferenceTables(Database db) async {
@@ -343,6 +374,8 @@ class AppDatabase {
         balance REAL NOT NULL,
         currency TEXT NOT NULL DEFAULT 'IDR',
         institution_id TEXT,
+        is_shared INTEGER NOT NULL DEFAULT 0,
+        member_count INTEGER NOT NULL DEFAULT 1,
         version INTEGER NOT NULL DEFAULT 1,
         sync_status TEXT NOT NULL DEFAULT 'synced',
         is_deleted INTEGER NOT NULL DEFAULT 0,
@@ -514,6 +547,24 @@ class AppDatabase {
       CREATE INDEX IF NOT EXISTS idx_reconciliation_pocket
       ON local_reconciliations(pocket_id, reconciled_at DESC)
     ''');
+  }
+
+  Future<void> _createBillManagerTables(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS local_bill_contracts (
+      id TEXT NOT NULL, user_id TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'active', currency TEXT NOT NULL DEFAULT 'IDR',
+      updated_at TEXT NOT NULL, PRIMARY KEY(user_id, id)
+    )''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS local_bill_price_history (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, bill_id TEXT NOT NULL,
+      amount REAL NOT NULL, effective_date TEXT NOT NULL, recorded_at TEXT NOT NULL
+    )''');
+    await db.execute('''CREATE INDEX IF NOT EXISTS idx_bill_prices
+      ON local_bill_price_history(user_id, bill_id, effective_date, recorded_at)''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS local_bill_reminders (
+      user_id TEXT NOT NULL, obligation_id TEXT NOT NULL, due_date TEXT NOT NULL,
+      phase TEXT NOT NULL, PRIMARY KEY(user_id, obligation_id, due_date, phase)
+    )''');
   }
 
   Future<void> _createObligationTables(Database db) async {

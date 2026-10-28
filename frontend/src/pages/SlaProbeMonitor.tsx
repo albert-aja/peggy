@@ -35,6 +35,8 @@ import {
 import { Modal } from "../components/Modal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
+import { StatusBadge } from "../components/StatusBadge";
+import { CopyableId } from "../components/CopyButton";
 import { apiFetch } from "../lib/apiClient";
 import { cn } from "../lib/utils";
 
@@ -303,26 +305,11 @@ export function SlaProbeMonitor() {
   const renderStatusBadge = (status: SlaProbeStatus) => {
     switch (status) {
       case "HEALTHY":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            OPERATIONAL
-          </span>
-        );
+        return <StatusBadge status="APPROVED" label="OPERATIONAL" showDot pulse size="sm" />;
       case "DEGRADED":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            DEGRADED
-          </span>
-        );
+        return <StatusBadge status="PENDING" label="DEGRADED" showDot pulse size="sm" />;
       case "DOWN":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
-            OUTAGE
-          </span>
-        );
+        return <StatusBadge status="REJECTED" label="OUTAGE" showDot pulse size="sm" />;
     }
   };
 
@@ -635,9 +622,9 @@ export function SlaProbeMonitor() {
                         <h3 className="font-bold text-base tracking-tight">{tgt.displayName}</h3>
                         {renderStatusBadge(tgt.currentStatus)}
                       </div>
-                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
-                        {tgt.endpoint}
-                      </p>
+                      <div className="mt-0.5">
+                        <CopyableId value={tgt.endpoint} label="Endpoint" />
+                      </div>
                     </div>
                   </div>
                   <div className="text-right">
@@ -787,6 +774,7 @@ export function SlaProbeMonitor() {
           <table className="w-full text-xs text-left">
             <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border/60">
               <tr>
+                <th className="py-2.5 px-4">Probe ID</th>
                 <th className="py-2.5 px-4">Status</th>
                 <th className="py-2.5 px-4">Target Service</th>
                 <th className="py-2.5 px-4">Latency</th>
@@ -798,13 +786,16 @@ export function SlaProbeMonitor() {
             <tbody className="divide-y divide-border/40">
               {filteredHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <td colSpan={7} className="text-center py-8 text-muted-foreground">
                     No probe records matching active filters
                   </td>
                 </tr>
               ) : (
                 filteredHistory.slice(0, 30).map((row) => (
                   <tr key={row.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="py-2.5 px-4">
+                      <CopyableId value={row.id} truncate={8} label="Probe ID" />
+                    </td>
                     <td className="py-2.5 px-4">{renderStatusBadge(row.status)}</td>
                     <td className="py-2.5 px-4 font-medium flex items-center gap-1.5">
                       {getTargetIcon(row.target)}

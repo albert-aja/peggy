@@ -27,6 +27,12 @@ public class PocketDTO {
 	private BigDecimal balance;
 	private String currency;
 
+	@JsonProperty("is_shared")
+	private boolean shared;
+
+	@JsonProperty("member_count")
+	private int memberCount = 1;
+
 	@JsonProperty("institution_id")
 	private Long institutionId;
 

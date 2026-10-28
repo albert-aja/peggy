@@ -16,6 +16,48 @@ class LocalTransactionRepository implements ITransactionRepository {
 
   Future<Database> get _db => _appDatabase.database;
 
+  @override
+  Future<void> updateNotesBatch(
+    List<Transaction> originals,
+    List<Transaction> updates,
+    List<SyncOutboxItem> outbox,
+    List<TransactionAuditEntry> audit,
+  ) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      for (var i = 0; i < originals.length; i++) {
+        final original = originals[i];
+        final rows = await txn.query('local_transactions',
+          columns: ['version'], where: 'id = ? AND user_id = ? AND is_deleted = 0',
+          whereArgs: [original.id, original.userId]);
+        if (rows.isEmpty || rows.single['version'] != original.version) {
+          throw StateError('Transaction changed. Reload tags before editing.');
+        }
+        final currentSplits = await txn.query('local_transaction_splits',
+          where: 'transaction_id = ?', whereArgs: [original.id]);
+        final expected = {for (final split in original.splits ?? <TransactionCategorySplit>[])
+          split.id: split.note};
+        if (currentSplits.length != expected.length ||
+            currentSplits.any((row) => !expected.containsKey(row['id']) ||
+              expected[row['id']] != row['note'])) {
+          throw StateError('Split notes changed. Reload tags before editing.');
+        }
+      }
+      for (var i = 0; i < updates.length; i++) {
+        final tx = updates[i];
+        await txn.update('local_transactions', tx.toMap(),
+          where: 'id = ? AND user_id = ?', whereArgs: [tx.id, tx.userId]);
+        for (final split in tx.splits ?? <TransactionCategorySplit>[]) {
+          await txn.update('local_transaction_splits', {'note': split.note},
+            where: 'id = ? AND transaction_id = ?', whereArgs: [split.id, tx.id]);
+        }
+        await EntryPreferenceMemory.reconcile(txn, tx);
+        await txn.insert('sync_outbox', outbox[i].toMap());
+        await txn.insert('local_transaction_audit_logs', audit[i].toMap());
+      }
+    });
+  }
+
   /// Retrieve transactions for a user with optional limit and offset pagination
   @override
   Future<List<Transaction>> getTransactions(

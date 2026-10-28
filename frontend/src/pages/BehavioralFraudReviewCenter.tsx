@@ -4,6 +4,8 @@ import { Card, CardContent } from "../components/Card";
 import { CopyableId } from "../components/CopyButton";
 import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
+import { StatusBadge } from "../components/StatusBadge";
+import { getStatusLabel } from "../tokens/statusTokens";
 import { apiFetch } from "../lib/apiClient";
 import {
   ShieldAlert,
@@ -84,20 +86,6 @@ const LEVEL_STYLES: Record<RiskLevel, string> = {
   LOW: "bg-blue-500/15 text-blue-400 border-blue-500/30",
 };
 
-const STATUS_STYLES: Record<ReviewStatus, string> = {
-  PENDING: "bg-amber-500/15 text-amber-500 border-amber-500/30",
-  ESCALATED: "bg-purple-500/15 text-purple-400 border-purple-500/30",
-  CONFIRMED_FRAUD: "bg-red-500/15 text-red-500 border-red-500/30",
-  FALSE_POSITIVE: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-};
-
-const STATUS_LABELS: Record<ReviewStatus, string> = {
-  PENDING: "Pending",
-  ESCALATED: "Escalated",
-  CONFIRMED_FRAUD: "Confirmed fraud",
-  FALSE_POSITIVE: "False positive",
-};
-
 const SIGNAL_LABELS: Record<string, string> = {
   AMOUNT_OUTLIER: "Amount outlier",
   VELOCITY_BURST: "Rapid-fire burst",
@@ -145,18 +133,6 @@ function LevelBadge({ level }: { level: RiskLevel }) {
       }`}
     >
       {level}
-    </span>
-  );
-}
-
-function StatusBadge({ status }: { status: ReviewStatus }) {
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border whitespace-nowrap ${
-        STATUS_STYLES[status] ?? STATUS_STYLES.PENDING
-      }`}
-    >
-      {STATUS_LABELS[status] ?? status}
     </span>
   );
 }
@@ -368,7 +344,7 @@ export function BehavioralFraudReviewCenter() {
       if (res) {
         setSelected(res);
         setNote("");
-        showNotification("success", `Alert marked ${STATUS_LABELS[res.reviewStatus] ?? res.reviewStatus}`);
+        showNotification("success", `Alert marked ${getStatusLabel(res.reviewStatus)}`);
         refreshAll();
       }
     } catch (err: unknown) {

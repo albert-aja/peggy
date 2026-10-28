@@ -30,9 +30,15 @@ class Pocket {
       type: _typeFromString(json['type'] as String? ?? 'cash'),
       balance: (json['balance'] as num?)?.toDouble() ?? 0.0,
       currency: json['currency'] as String? ?? 'IDR',
-      institutionId: json['institution_id']?.toString() ?? json['institutionId']?.toString(),
-      isShared: (json['is_shared'] as bool?) ?? (json['isShared'] as bool?) ?? false,
-      memberCount: (json['member_count'] as num?)?.toInt() ?? (json['memberCount'] as num?)?.toInt() ?? 1,
+      institutionId:
+          json['institution_id']?.toString() ??
+          json['institutionId']?.toString(),
+      isShared:
+          (json['is_shared'] as bool?) ?? (json['isShared'] as bool?) ?? false,
+      memberCount:
+          (json['member_count'] as num?)?.toInt() ??
+          (json['memberCount'] as num?)?.toInt() ??
+          1,
     );
   }
 
@@ -75,6 +81,8 @@ class Pocket {
     'balance': balance,
     'currency': currency,
     'institution_id': institutionId,
+    'is_shared': isShared ? 1 : 0,
+    'member_count': memberCount,
     'version': version,
     'sync_status': syncStatus,
     'is_deleted': isDeleted,
@@ -136,4 +144,56 @@ class Pocket {
         return PocketType.cash;
     }
   }
+}
+
+/// A point-in-time server decision, never restored from the pocket cache.
+class PocketEntryEligibility {
+  final bool eligible;
+  final String? roleId;
+  final String? roleName;
+  final String? capability;
+  final bool capabilityGranted;
+  final List<String> allowedTransactionTypes;
+  final String? reason;
+  final Pocket? pocket;
+
+  const PocketEntryEligibility({
+    required this.eligible,
+    this.roleId,
+    this.roleName,
+    this.capability,
+    required this.capabilityGranted,
+    required this.allowedTransactionTypes,
+    this.reason,
+    this.pocket,
+  });
+
+  factory PocketEntryEligibility.fromJson(Map<String, dynamic> json) =>
+      PocketEntryEligibility(
+        eligible: json['eligible'] == true,
+        roleId: json['roleId']?.toString(),
+        roleName: json['roleName'] as String?,
+        capability: json['capability'] as String?,
+        capabilityGranted: json['capabilityGranted'] == true,
+        allowedTransactionTypes:
+            (json['allowedTransactionTypes'] as List<dynamic>? ?? [])
+                .whereType<String>()
+                .toList(),
+        reason: json['reason'] as String?,
+        pocket: json['pocket'] is Map<String, dynamic>
+            ? Pocket.fromJson(json['pocket'] as Map<String, dynamic>)
+            : null,
+      );
+
+  bool permits({
+    required String pocketId,
+    required String transactionType,
+    required String currency,
+  }) =>
+      eligible &&
+      capabilityGranted &&
+      capability == 'transactions:write' &&
+      allowedTransactionTypes.contains(transactionType) &&
+      pocket?.id == pocketId &&
+      pocket?.currency == currency;
 }

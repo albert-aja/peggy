@@ -1,4 +1,6 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -53,7 +55,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
           id: s.id,
           categoryId: s.category,
           amountController: TextEditingController(
-            text: s.amount > 0 ? NumberFormat('#,###').format(s.amount) : '',
+            text: s.amount > 0 ? PeepMask.fmt(NumberFormat('#,###'), s.amount) : '',
           ),
           noteController: TextEditingController(text: s.note ?? ''),
           subcategoryId: s.subcategoryId,
@@ -76,7 +78,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
           id: const Uuid().v4(),
           categoryId: cat1,
           amountController: TextEditingController(
-            text: half > 0 ? NumberFormat('#,###').format(half) : '',
+            text: half > 0 ? PeepMask.fmt(NumberFormat('#,###'), half) : '',
           ),
           noteController: TextEditingController(),
         ),
@@ -84,7 +86,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
           id: const Uuid().v4(),
           categoryId: cat2,
           amountController: TextEditingController(
-            text: remainder > 0 ? NumberFormat('#,###').format(remainder) : '',
+            text: remainder > 0 ? PeepMask.fmt(NumberFormat('#,###'), remainder) : '',
           ),
           noteController: TextEditingController(),
         ),
@@ -142,7 +144,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
         id: const Uuid().v4(),
         categoryId: nextCat.id,
         amountController: TextEditingController(
-          text: remaining > 0 ? NumberFormat('#,###').format(remaining) : '',
+          text: remaining > 0 ? PeepMask.fmt(NumberFormat('#,###'), remaining) : '',
         ),
         noteController: TextEditingController(),
       ));
@@ -184,21 +186,21 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
           id: const Uuid().v4(),
           categoryId: 'food',
           subcategoryId: 'food_groceries',
-          amountController: TextEditingController(text: NumberFormat('#,###').format(groceriesAmount)),
+          amountController: TextEditingController(text: PeepMask.fmt(NumberFormat('#,###'), groceriesAmount)),
           noteController: TextEditingController(text: 'Groceries (Produce, Meat, Staples)'),
         ),
         _SplitDraftItem(
           id: const Uuid().v4(),
           categoryId: 'health',
           subcategoryId: 'hlth_meds',
-          amountController: TextEditingController(text: NumberFormat('#,###').format(toiletriesAmount)),
+          amountController: TextEditingController(text: PeepMask.fmt(NumberFormat('#,###'), toiletriesAmount)),
           noteController: TextEditingController(text: 'Toiletries & Cleaning Essentials'),
         ),
         _SplitDraftItem(
           id: const Uuid().v4(),
           categoryId: 'shopping',
           subcategoryId: null,
-          amountController: TextEditingController(text: NumberFormat('#,###').format(snacksAmount)),
+          amountController: TextEditingController(text: PeepMask.fmt(NumberFormat('#,###'), snacksAmount)),
           noteController: TextEditingController(text: 'Snacks, Drinks & Treats'),
         ),
       ];
@@ -216,7 +218,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
 
     for (int i = 0; i < count; i++) {
       final alloc = (i == count - 1) ? (eachBase + remainder) : eachBase;
-      _items[i].amountController.text = NumberFormat('#,###').format(alloc);
+      _items[i].amountController.text = PeepMask.fmt(NumberFormat('#,###'), alloc);
     }
     setState(() {});
     _notifyParent();
@@ -229,7 +231,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
     final currentItemAmount = _parseAmount(_items[index].amountController.text);
     final newAmount = currentItemAmount + _difference;
     if (newAmount >= 0) {
-      _items[index].amountController.text = NumberFormat('#,###').format(newAmount);
+      _items[index].amountController.text = PeepMask.fmt(NumberFormat('#,###'), newAmount);
       setState(() {});
       _notifyParent();
     }
@@ -288,7 +290,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
                       return ListTile(
                         leading: CircleAvatar(
                           backgroundColor: cat.color.withValues(alpha: 0.2),
-                          child: Icon(cat.icon, color: cat.color, size: 20),
+                          child: CategoryIcon(category: cat, size: 20),
                         ),
                         title: Text(
                           l10n != null ? cat.getName(l10n) : cat.id,
@@ -468,8 +470,8 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
                         isBalanced
                             ? '✓ Perfectly Balanced (100% Allocated)'
                             : isOver
-                                ? 'Over-allocated by ${widget.currencySymbol} ${NumberFormat('#,###').format(diff.abs())}'
-                                : 'Remaining: ${widget.currencySymbol} ${NumberFormat('#,###').format(diff)}',
+                                ? 'Over-allocated by ${widget.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), diff.abs())}'
+                                : 'Remaining: ${widget.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), diff)}',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -481,7 +483,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
                         ),
                       ),
                       Text(
-                        'Total: ${widget.currencySymbol} ${NumberFormat('#,###').format(widget.totalAmount)} • Allocated: ${widget.currencySymbol} ${NumberFormat('#,###').format(allocated)}',
+                        'Total: ${widget.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), widget.totalAmount)} • Allocated: ${widget.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), allocated)}',
                         style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                       ),
                     ],
@@ -580,7 +582,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
         Expanded(
           flex: flex,
           child: Tooltip(
-            message: '${category.label ?? category.id}: ${widget.currencySymbol} ${NumberFormat('#,###').format(amount)} (${(amount / total * 100).toStringAsFixed(1)}%)',
+            message: '${category.label ?? category.id}: ${widget.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), amount)} (${(amount / total * 100).toStringAsFixed(1)}%)',
             child: Container(
               height: 10,
               decoration: BoxDecoration(
@@ -658,7 +660,7 @@ class _CategorySplitEditorState extends State<CategorySplitEditor> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(category.icon, size: 16, color: category.color),
+                      CategoryIcon(category: category, size: 16),
                       const SizedBox(width: 6),
                       Text(
                         l10n != null ? category.getName(l10n) : category.id,

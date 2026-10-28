@@ -285,7 +285,7 @@ public class MasterDataRequestService extends ServiceImpl<MasterDataRequestMappe
 			institution.setName(request.getRequestedName());
 			institution.setCode(code);
 			institution.setType(type);
-			institution.setIconLogo(iconLogo);
+			institution.setIconLogo(com.peggy.base.masterdata.support.SvgIconSanitizer.sanitizeReference(iconLogo));
 			institutionService.save(institution);
 
 			request.setStatus("DONE");

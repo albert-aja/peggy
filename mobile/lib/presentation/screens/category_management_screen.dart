@@ -3,6 +3,7 @@ import 'package:peggy/data/models/category.dart';
 import 'package:peggy/data/models/subcategory.dart';
 import 'package:peggy/domain/services/category_service.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 
 class CategoryManagementScreen extends StatefulWidget {
   final String userId;
@@ -319,7 +320,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen>
               ListTile(
                 leading: CircleAvatar(
                   backgroundColor: cat.color.withValues(alpha: 0.15),
-                  child: Icon(cat.icon, color: cat.color),
+                  child: CategoryIcon(category: cat),
                 ),
                 title: Row(
                   children: [

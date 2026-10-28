@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/screens/bill_manager_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -28,6 +29,7 @@ import 'package:peggy/core/utils/currency_amount_helper.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
 import 'package:peggy/presentation/widgets/active_filters_banner.dart';
+import 'package:peggy/presentation/widgets/pocket_type_filter_bar.dart';
 
 enum _CalendarViewMode { obligations, activities }
 
@@ -172,6 +174,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     var count = activityProvider.hasAmountFilter ? 1 : 0;
     if (_viewMode == _CalendarViewMode.obligations) {
       if (obligationProvider.activeFilter != 'all') count++;
+      if (obligationProvider.hasPocketTypeFilter) count++;
       if (obligationProvider.hasAmountFilter &&
           !activityProvider.hasAmountFilter) {
         count++;
@@ -183,6 +186,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void _clearCalendarFilters() {
     context.read<FinancialObligationProvider>()
       ..setFilter('all')
+      ..clearPocketTypeFilter()
       ..clearAmountFilter();
     context.read<ActivityProvider>().clearAmountFilter();
   }
@@ -246,6 +250,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: l10n?.billsTitle,
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () async {
+              await Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => const BillManagerScreen()));
+              if (context.mounted) await context.read<FinancialObligationProvider>().refresh();
+            },
+          ),
           // Holiday & Calendar Intelligence Hub
           IconButton(
             icon: const Icon(
@@ -690,6 +703,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             // Amount Range Filter & Preset Chips Strip (Handles all currencies)
             SliverToBoxAdapter(child: _buildAmountFilterStrip(context, isDark)),
+
+            // Pocket Type Filter Bar
+            if (_viewMode == _CalendarViewMode.obligations)
+              SliverToBoxAdapter(
+                child: PocketTypeFilterBar(
+                  selected: obligationProv.pocketType,
+                  onChanged: (type) => context.read<FinancialObligationProvider>().setPocketTypeFilter(type),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                ),
+              ),
 
             // Agenda Header for Selected Day
             SliverToBoxAdapter(

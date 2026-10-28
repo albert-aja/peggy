@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:peggy/domain/services/peep_shield_service.dart';
 
 /// Preset range model for filtering transactions and calendar feeds.
 class CurrencyRangePreset {
@@ -78,6 +79,8 @@ class CurrencyAmountHelper {
     final code = currencyCode.toUpperCase().trim();
     final symbol = includeSymbol ? '${getSymbol(code)} ' : '';
     final isZeroDec = isZeroDecimal(code);
+
+    if (PeepMask.active) return '${symbol}${PeepMask.stars}';
 
     if (compact) {
       if (isZeroDec) {

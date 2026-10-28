@@ -7,6 +7,7 @@ import com.peggy.business.infrastructure.cache.RedisKeyConstants;
 import com.peggy.business.infrastructure.cache.RedisService;
 import com.peggy.business.pocket.entity.Pocket;
 import com.peggy.business.pocket.service.PocketService;
+import com.peggy.business.pocket.service.PocketEntryEligibilityService;
 import com.peggy.business.sync.dto.BulkBatchSyncRequest;
 import com.peggy.business.sync.dto.BulkBatchSyncResponse;
 import com.peggy.business.sync.dto.BulkSyncOperationDTO;
@@ -46,18 +47,21 @@ public class BulkSyncBatchServiceImpl implements BulkSyncBatchService {
 	private final TransactionConverter transactionConverter;
 	private final RedisService redisService;
 	private final BalanceSnapshotService balanceSnapshotService;
+	private final PocketEntryEligibilityService entryEligibility;
 
 	public BulkSyncBatchServiceImpl(
 			TransactionMapper transactionMapper,
 			PocketService pocketService,
 			TransactionConverter transactionConverter,
 			RedisService redisService,
+			PocketEntryEligibilityService entryEligibility,
 			@Autowired(required = false) @Lazy BalanceSnapshotService balanceSnapshotService) {
 		this.transactionMapper = transactionMapper;
 		this.pocketService = pocketService;
 		this.transactionConverter = transactionConverter;
 		this.redisService = redisService;
 		this.balanceSnapshotService = balanceSnapshotService;
+		this.entryEligibility = entryEligibility;
 	}
 
 	@Override
@@ -143,9 +147,6 @@ public class BulkSyncBatchServiceImpl implements BulkSyncBatchService {
 		}
 
 		List<Pocket> userPockets = pocketService.listByUserId(userId);
-		Map<Long, Pocket> userPocketMap = userPockets != null
-				? userPockets.stream().collect(Collectors.toMap(Pocket::getId, p -> p, (a, b) -> a))
-				: Collections.emptyMap();
 		Long defaultPocketId = (userPockets != null && !userPockets.isEmpty()) ? userPockets.get(0).getId() : null;
 
 		// 2. In-Memory Processing & Delta Accumulation
@@ -171,6 +172,21 @@ public class BulkSyncBatchServiceImpl implements BulkSyncBatchService {
 
 			try {
 				String opType = op.getType() != null ? op.getType().toUpperCase() : "CREATE";
+				if (!"CREATE".equals(opType)) {
+					Transaction prior = existingByServerId.get(op.getServerTransactionId());
+					if (prior == null) prior = existingByClientId.get(op.getClientId());
+					if (prior != null) {
+						if (!Objects.equals(prior.getUserId(), userId)) {
+							throw new BusinessException("TRANSACTION_NOT_FOUND", "Transaction does not belong to user");
+						}
+						entryEligibility.requireEligible(userId, prior.getPocketId(), prior.getType());
+						if ("UPDATE".equals(opType)) {
+							entryEligibility.requireEligible(userId,
+									op.getPocketId() != null ? op.getPocketId() : prior.getPocketId(),
+									op.getTransactionType() != null ? op.getTransactionType() : prior.getType());
+						}
+					}
+				}
 				switch (opType) {
 					case "CREATE" -> {
 						// Idempotency check: does transaction exist by clientId?
@@ -184,9 +200,8 @@ public class BulkSyncBatchServiceImpl implements BulkSyncBatchService {
 							duplicateCount++;
 						} else {
 							Long pocketId = op.getPocketId() != null ? op.getPocketId() : defaultPocketId;
-							if (pocketId != null && !userPocketMap.containsKey(pocketId)) {
-								throw new BusinessException("POCKET_NOT_FOUND", "Pocket ID " + pocketId + " not owned by user");
-							}
+							entryEligibility.requireEligible(userId, pocketId,
+									op.getTransactionType() != null ? op.getTransactionType() : "expense");
 
 							Transaction tx = new Transaction();
 							tx.setUserId(userId);
@@ -291,9 +306,6 @@ public class BulkSyncBatchServiceImpl implements BulkSyncBatchService {
 
 						// Apply updates
 						if (op.getPocketId() != null) {
-							if (!userPocketMap.containsKey(op.getPocketId())) {
-								throw new BusinessException("POCKET_NOT_FOUND", "Pocket ID " + op.getPocketId() + " not owned");
-							}
 							existing.setPocketId(op.getPocketId());
 						}
 						if (op.getAmount() != null) existing.setAmount(op.getAmount());

@@ -13,8 +13,13 @@ export async function copyText(text: string): Promise<boolean> {
     // fall through to legacy path
   }
 
+  const activeElement = document.activeElement;
+  const selection = window.getSelection();
+  const ranges = selection
+    ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index).cloneRange())
+    : [];
+  const el = document.createElement('textarea')
   try {
-    const el = document.createElement('textarea')
     el.value = text
     el.setAttribute('readonly', '')
     el.style.position = 'fixed'
@@ -22,9 +27,15 @@ export async function copyText(text: string): Promise<boolean> {
     document.body.appendChild(el)
     el.select()
     const ok = document.execCommand('copy')
-    document.body.removeChild(el)
     return ok
   } catch {
     return false
+  } finally {
+    el.remove();
+    if (activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true });
+    if (selection) {
+      selection.removeAllRanges();
+      ranges.forEach((range) => selection.addRange(range));
+    }
   }
 }

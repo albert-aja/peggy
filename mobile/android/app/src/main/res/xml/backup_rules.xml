@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- /data/user/0/<package>/databases/peggy_local.db (+ WAL/SHM).
+         Learning shares this database with the local ledger. -->
+    <exclude domain="database" path="." />
+    <!-- /data/user/0/<package>/shared_prefs/FlutterSharedPreferences.xml
+         contains legacy merchant memory and decay preferences. -->
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

@@ -36,6 +36,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
 import { apiFetch } from "../lib/apiClient";
 import { cn } from "../lib/utils";
+import { CopyableId } from "../components/CopyButton";
 
 export interface RedisServerOverviewDTO {
   connected: boolean;
@@ -758,25 +759,8 @@ export function RedisCacheInspector() {
                               />
                             </td>
                             <td className="py-2.5 px-3">
-                              <div className="flex items-center gap-2 max-w-[260px] sm:max-w-xs md:max-w-sm">
-                                <span className="font-mono text-xs font-semibold text-foreground truncate" title={item.key}>
-                                  {item.key}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    copyText(item.key, true);
-                                  }}
-                                  className="text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100 transition-opacity"
-                                  title="Copy key name"
-                                >
-                                  {copiedKey === item.key ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                  ) : (
-                                    <Copy className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
+                              <div className="max-w-[260px] sm:max-w-xs md:max-w-sm">
+                                <CopyableId value={item.key} label="Redis Key" />
                               </div>
                             </td>
                             <td className="py-2.5 px-3">

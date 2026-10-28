@@ -1,4 +1,6 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/utils/csv_file_export.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:peggy/core/constants/app_theme.dart';
@@ -21,6 +23,10 @@ import 'package:peggy/presentation/widgets/tag_filter_bar.dart';
 import 'package:peggy/presentation/widgets/saved_searches_sheet.dart';
 import 'package:peggy/presentation/widgets/transaction_card.dart';
 import 'package:peggy/presentation/widgets/active_filters_banner.dart';
+import 'package:peggy/domain/services/local_workflow_memory.dart';
+import 'package:peggy/domain/services/supabase_auth_service.dart';
+import 'package:peggy/domain/services/entry_preference_memory.dart';
+import 'package:peggy/presentation/screens/local_personalization_screen.dart';
 
 class AdvancedSearchScreen extends StatefulWidget {
   final TransactionSearchFilter? initialFilter;
@@ -54,6 +60,52 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
   Map<int, PocketType> _pocketTypes = {};
   List<String> _allTags = [];
   bool _isLoading = true;
+  String? _memoryScope;
+  Map<String, String> _aliases = {};
+  List<String> _recentQueries = [];
+  bool _workflowEnabled = false;
+
+  Future<void> _loadWorkflow() async {
+    final scope = SupabaseAuthService().currentUserId;
+    final memory = LocalWorkflowMemory(userScope: scope);
+    try {
+      final enabled = await memory.enabled;
+      final aliases = await memory.aliases();
+      final recent = await memory.recentSearches();
+      if (!mounted || SupabaseAuthService().currentUserId != scope) return;
+      setState(() {
+        _memoryScope = scope;
+        _workflowEnabled = enabled;
+        _aliases = aliases;
+        _recentQueries = recent;
+      });
+      _performSearch();
+    } on Exception catch (error) {
+      debugPrint('Local search memory unavailable: ${error.runtimeType}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Local search memory unavailable; standard search still works.')));
+      }
+    }
+  }
+
+  Future<void> _submitQuery(String query) async {
+    _performSearch();
+    final scope = SupabaseAuthService().currentUserId;
+    if (query.trim().isEmpty) return;
+    try {
+      await LocalWorkflowMemory(userScope: scope).recordSearch(query);
+      if (mounted && SupabaseAuthService().currentUserId == scope) {
+        await _loadWorkflow();
+      }
+    } on Exception catch (error) {
+      debugPrint('Local search feedback failed: ${error.runtimeType}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Search completed; local history could not be saved.')));
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -82,6 +134,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
       }
       _cachePocketNames();
       _performSearch();
+      if (widget.autoInitializeServices) await _loadWorkflow();
     } catch (_) {
       // Graceful offline handling
     } finally {
@@ -131,8 +184,13 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
       clearQuery: _searchController.text.trim().isEmpty,
     );
 
+    final alias = SupabaseAuthService().currentUserId == _memoryScope &&
+            _workflowEnabled
+        ? _aliases[EntryPreferenceMemory.merchantKey(
+            _searchController.text.trim())]
+        : null;
     final matches = _txService.searchTransactions(
-      searchFilter,
+      alias == null ? searchFilter : searchFilter.copyWith(query: alias),
       pocketNames: _pocketNames,
       pocketTypes: _pocketTypes,
     );
@@ -315,7 +373,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
     _performSearch();
   }
 
-  void _exportSearchResults() {
+  Future<void> _exportSearchResults() async {
     if (_results.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No transactions to export')),
@@ -323,27 +381,40 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
       return;
     }
 
-    final buffer = StringBuffer();
-    buffer.writeln(
-      'ID,Date,Title,Type,Category,Amount,Status,Institution,CorrectionReason,Description',
-    );
-    for (final tx in _results) {
-      final dateStr = tx.date.toIso8601String().split('T').first;
-      final safeTitle = '"${tx.title.replaceAll('"', '""')}"';
-      final type = tx.type.name;
-      final safeCategory = '"${tx.category.replaceAll('"', '""')}"';
-      final amount = tx.amount.toStringAsFixed(2);
-      final status = tx.status;
-      final safeInstitution =
-          '"${(tx.institution ?? '').replaceAll('"', '""')}"';
-      final safeCorrection =
-          '"${(tx.correctionReason ?? '').replaceAll('"', '""')}"';
-      final safeDesc = '"${(tx.description ?? '').replaceAll('"', '""')}"';
-      buffer.writeln(
-        '${tx.id},$dateStr,$safeTitle,$type,$safeCategory,$amount,$status,$safeInstitution,$safeCorrection,$safeDesc',
-      );
-    }
+    final pockets = _pocketService.getAll();
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
 
+    final csv = CsvFileExport.encode([
+      ['ID', 'Date', 'Title', 'Type', 'Category', 'Amount', 'Status',
+        'PocketType', 'HasReceipt', 'Institution', 'CorrectionReason', 'Description', 'Tags'],
+      for (final tx in _results)
+        [
+          tx.id,
+          tx.date.toIso8601String().split('T').first,
+          tx.title,
+          tx.type.name,
+          tx.category,
+          tx.amount,
+          tx.status,
+          tx.pocketId != null ? (pocketTypes[tx.pocketId]?.name ?? '') : '',
+          tx.hasReceipt ? 'Yes' : 'No',
+          tx.institution,
+          tx.correctionReason,
+          tx.description,
+          tx.tags.map((tag) => '#$tag').join(' '),
+        ],
+    ]);
+    try {
+      final saved = await CsvFileExport.save('peggy_search.csv', csv);
+      if (!mounted || !saved) return;
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export failed: $error')));
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -428,6 +499,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                     key: const ValueKey('search_input_field'),
                     controller: _searchController,
                     onChanged: _onQueryChanged,
+                    onSubmitted: _submitQuery,
                     decoration: InputDecoration(
                       hintText: 'Search merchant, notes, category...',
                       prefixIcon: const Icon(Icons.search),
@@ -464,6 +536,35 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                     ),
                   ),
                 ),
+                if (_workflowEnabled &&
+                    SupabaseAuthService().currentUserId == _memoryScope)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      for (final query in _recentQueries.where((q) =>
+                          q.toLowerCase().contains(
+                              _searchController.text.trim().toLowerCase())).take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(
+                            label: Text(query),
+                            onPressed: () {
+                              _searchController.text = query;
+                              _submitQuery(query);
+                            },
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: () async {
+                          await Navigator.push(context, MaterialPageRoute<void>(
+                              builder: (_) => const LocalPersonalizationScreen()));
+                          if (mounted) _loadWorkflow();
+                        },
+                        child: const Text('Search aliases'),
+                      ),
+                    ]),
+                  ),
                 ActiveFiltersBanner(
                   count: activeCount,
                   onReset: _clearAllFilters,
@@ -529,6 +630,11 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                   availableTags: _allTags,
                   selected: _filter.tags,
                   onToggle: _toggleTag,
+                  matchMode: _filter.tagMatchMode,
+                  onMatchModeChanged: (mode) {
+                    setState(() => _filter = _filter.copyWith(tagMatchMode: mode));
+                    _performSearch();
+                  },
                 ),
 
                 // 3. Active Removable Filter Chips (if any)
@@ -598,7 +704,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Net: $symbol ${NumberFormat('#,###').format(summary.netBalance)}',
+                                'Net: $symbol ${PeepMask.fmt(NumberFormat('#,###'), summary.netBalance)}',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
@@ -613,7 +719,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                           Row(
                             children: [
                               Text(
-                                'In: +$symbol ${NumberFormat('#,###').format(summary.totalIncome)}',
+                                'In: +$symbol ${PeepMask.fmt(NumberFormat('#,###'), summary.totalIncome)}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Colors.green,
@@ -621,7 +727,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                               ),
                               const SizedBox(width: 10),
                               Text(
-                                'Out: -$symbol ${NumberFormat('#,###').format(summary.totalExpense)}',
+                                'Out: -$symbol ${PeepMask.fmt(NumberFormat('#,###'), summary.totalExpense)}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Colors.red,
@@ -794,10 +900,10 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
 
     if (_filter.minAmount != null || _filter.maxAmount != null) {
       final text = _filter.minAmount != null && _filter.maxAmount != null
-          ? 'Rp ${NumberFormat.compact().format(_filter.minAmount)} – ${NumberFormat.compact().format(_filter.maxAmount)}'
+          ? 'Rp ${PeepMask.fmt(NumberFormat.compact(), _filter.minAmount)} – ${PeepMask.fmt(NumberFormat.compact(), _filter.maxAmount)}'
           : (_filter.minAmount != null
-                ? '> Rp ${NumberFormat.compact().format(_filter.minAmount)}'
-                : '< Rp ${NumberFormat.compact().format(_filter.maxAmount)}');
+                ? '> Rp ${PeepMask.fmt(NumberFormat.compact(), _filter.minAmount)}'
+                : '< Rp ${PeepMask.fmt(NumberFormat.compact(), _filter.maxAmount)}');
       chips.add(
         _buildRemovableChip(text, () {
           setState(

@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,7 @@ import 'package:peggy/data/datasources/local/local_financial_obligation_reposito
 import 'package:peggy/data/models/calendar_activity.dart';
 import 'package:peggy/data/models/cash_flow_summary.dart';
 import 'package:peggy/data/models/financial_obligation.dart';
+import 'package:peggy/data/models/bill_contract.dart';
 import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
@@ -181,7 +183,7 @@ class FinancialObligationService {
               projectedBalanceAtDate: runningBalance,
               shortfallAmount: shortfall,
               message:
-                  'On $dateStr, "${ob.title}" will cause a cash deficit of Rp ${NumberFormat('#,##0', 'id_ID').format(shortfall.round())} before expected inflows.',
+                  'On $dateStr, "${ob.title}" will cause a cash deficit of Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), shortfall.round())} before expected inflows.',
               recommendedAction:
                   'Ensure your liquid pockets have adequate buffer or consider adjusting non-essential outflows.',
             ),
@@ -277,7 +279,7 @@ class FinancialObligationService {
     DateTime nextDate = dueDate;
 
     for (int i = 1; i < maxCount; i++) {
-      nextDate = _computeNextDate(nextDate, recurrenceRule);
+      nextDate = billOccurrenceDate(dueDate, recurrenceRule, i);
       if (recurrenceRule.until != null) {
         final untilDate = DateTime.tryParse(recurrenceRule.until!);
         if (untilDate != null && nextDate.isAfter(untilDate)) {
@@ -316,27 +318,6 @@ class FinancialObligationService {
     return primary;
   }
 
-  DateTime _computeNextDate(DateTime base, RecurrenceRule rule) {
-    switch (rule.freq) {
-      case RecurrenceFreq.daily:
-        return base.add(Duration(days: rule.interval));
-      case RecurrenceFreq.weekly:
-        return base.add(Duration(days: 7 * rule.interval));
-      case RecurrenceFreq.monthly:
-        var year = base.year;
-        var month = base.month + rule.interval;
-        while (month > 12) {
-          year++;
-          month -= 12;
-        }
-        final maxDay = DateTime(year, month + 1, 0).day;
-        final day = math.min(base.day, maxDay);
-        return DateTime(year, month, day);
-      case RecurrenceFreq.yearly:
-        return DateTime(base.year + rule.interval, base.month, base.day);
-    }
-  }
-
   // ─────────────────────────────────────────────────────────────────────────
   // Fulfill Obligation -> Bridge to Real Transaction
   // ─────────────────────────────────────────────────────────────────────────
@@ -358,6 +339,9 @@ class FinancialObligationService {
     final ob = await _repo.getObligationById(obligationId);
     if (ob == null) {
       throw StateError('Obligation not found: $obligationId');
+    }
+    if (ob.userId != _activeUserId || !isUnresolvedBill(ob)) {
+      throw StateError('Obligation is not outstanding in the current account');
     }
 
     final effectiveAmount = actualAmount ?? ob.amount;
@@ -400,6 +384,9 @@ class FinancialObligationService {
     if (ob == null) {
       throw StateError('Obligation not found: $id');
     }
+    if (ob.userId != _activeUserId || !isUnresolvedBill(ob)) {
+      throw StateError('Obligation is not outstanding in the current account');
+    }
     final newDueDateStr = DateFormat('yyyy-MM-dd').format(newDueDate);
     final updated = ob.copyWith(
       originalDueDate: ob.originalDueDate ?? ob.dueDate,
@@ -416,6 +403,9 @@ class FinancialObligationService {
     final ob = await _repo.getObligationById(id);
     if (ob == null) {
       throw StateError('Obligation not found: $id');
+    }
+    if (ob.userId != _activeUserId || !isUnresolvedBill(ob)) {
+      throw StateError('Obligation is not outstanding in the current account');
     }
     final restoredDueDate = ob.originalDueDate ?? ob.dueDate;
     final updated = ob.copyWith(

@@ -1,4 +1,19 @@
 {
+  "tagging": {
+    "report": "Pengeluaran per #Tag",
+    "refresh": "Muat ulang",
+    "loading": "Memuat transaksi...",
+    "mode": "Mode pencocokan tag",
+    "any": "Salah satu tag",
+    "all": "Semua tag",
+    "export": "Ekspor CSV",
+    "overlap": "Transaksi dengan beberapa tag dihitung pada setiap tag; total dapat tumpang tindih.",
+    "empty": "Tidak ada transaksi bertag yang cocok.",
+    "tag": "Tag",
+    "count": "Transaksi",
+    "expense": "Pengeluaran",
+    "income": "Pemasukan"
+  },
   "categories": {
     "anErrorOccurred": "Terjadi kesalahan",
     "columns": {
@@ -449,5 +464,41 @@
     "tableTitle": "Terjemahan",
     "title": "Editor Terjemahan",
     "unsavedChanges": "Perubahan belum disimpan"
+  },
+  "iconAssets": {
+    "title": "Pustaka aset ikon",
+    "help": "Pilih ikon atau impor SVG. Hanya jalur statis dan bentuk dasar yang disimpan. SVG disesuaikan ke 24 kali 24; impor PNG/JPEG: maksimal 512 KiB, 1024 kali 1024.",
+    "search": "Cari ikon",
+    "select": "Pilih ikon {{name}}",
+    "upload": "Impor SVG, PNG atau JPEG",
+    "markup": "Tempel kode SVG",
+    "sanitize": "Bersihkan dan gunakan",
+    "clear": "Hapus ikon / draf",
+    "preview": "Pratinjau ikon tervalidasi",
+    "validating": "Membersihkan dan memeriksa tampilan gambar...",
+    "removed": "Konten tidak didukung dihapus: {{items}}",
+    "retry": "Muat ulang pustaka",
+    "tooLarge": "Ikon melebihi batas ukuran impor.",
+    "fileType": "Hanya berkas SVG, PNG dan JPEG yang didukung.",
+    "fileReadFailed": "Tidak dapat membaca ikon yang dipilih.",
+    "renderFailed": "Ikon gagal dalam pemeriksaan tampilan gambar.",
+    "invalidResponse": "Respons layanan ikon tidak valid.",
+    "importSvg": "Impor kode SVG, bukan tautan SVG eksternal."
+  },
+  "copy": {
+    "copy": "Salin",
+    "copyLabel": "Salin {{label}}",
+    "copied": "Disalin!",
+    "copyFailed": "Gagal menyalin",
+    "copyAll": "Salin semua {{count}} {{label}}",
+    "allCopied": "Berhasil menyalin {{count}} {{label}}!",
+    "maskedTooltip": "Referensi sensitif disamarkan - klik untuk menyalin nilai lengkap",
+    "copyRaw": "Salin nilai mentah",
+    "copyHash": "Salin dengan awalan #",
+    "copyLink": "Salin tautan ke rekaman",
+    "chooseFormat": "Pilih format salinan",
+    "hideSensitive": "Samarkan referensi sensitif",
+    "revealSensitive": "Referensi sensitif disamarkan - klik untuk melihat",
+    "rowShortcut": "Fokuskan baris, lalu Alt+Shift+C untuk menyalin ID"
   }
 }

@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/presentation/screens/subpocket_detail_screen.dart';
 import 'package:flutter/material.dart';
@@ -769,7 +770,7 @@ class _PocketScreenState extends State<PocketScreen> {
                           setState(() {});
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Transferred ${fromPocket.currencySymbol} ${NumberFormat('#,###').format(amt)} to ${toPocket.name}'),
+                              content: Text('Transferred ${fromPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), amt)} to ${toPocket.name}'),
                             ),
                           );
                         }
@@ -949,7 +950,7 @@ class _PocketScreenState extends State<PocketScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${theme.currencySymbol} ${NumberFormat('#,###').format(totalBalance)}',
+                              '${theme.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), totalBalance)}',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 32,
@@ -980,7 +981,7 @@ class _PocketScreenState extends State<PocketScreen> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '${theme.currencySymbol} ${NumberFormat('#,###').format(totalAvailableToSpend)}',
+                                            '${theme.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), totalAvailableToSpend)}',
                                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                           ),
                                         ],
@@ -1002,7 +1003,7 @@ class _PocketScreenState extends State<PocketScreen> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '${theme.currencySymbol} ${NumberFormat('#,###').format(totalReservedBills)}',
+                                            '${theme.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), totalReservedBills)}',
                                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                           ),
                                         ],
@@ -1424,7 +1425,7 @@ class _PocketCard extends StatelessWidget {
                       const Icon(Icons.lock_clock_outlined, size: 10, color: Colors.orange),
                       const SizedBox(width: 2),
                       Text(
-                        'Bills: ${pocket.currencySymbol} ${NumberFormat('#,###').format(allocSummary.totalReservedBills)}',
+                        'Bills: ${pocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), allocSummary.totalReservedBills)}',
                         style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange),
                       ),
                     ],
@@ -1464,7 +1465,7 @@ class _PocketCard extends StatelessWidget {
                   Text(
                     allocSummary.isOverallocated
                         ? '⚠️ Over-allocated'
-                        : 'Avail: ${pocket.currencySymbol} ${NumberFormat('#,###').format(allocSummary.availableToSpend)}',
+                        : 'Avail: ${pocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), allocSummary.availableToSpend)}',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,

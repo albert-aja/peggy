@@ -14,6 +14,7 @@ class Category {
   final String type; // 'expense' or 'income'
   final String? userId;
   final List<Subcategory> subcategories;
+  final String? svgPath;
 
   Category({
     required this.id,
@@ -24,6 +25,7 @@ class Category {
     this.type = 'expense',
     this.userId,
     this.subcategories = const [],
+    this.svgPath,
   });
 
   /// Get the localized or custom name for this category
@@ -98,6 +100,7 @@ class Category {
       type: catType,
       userId: json['user_id']?.toString() ?? json['userId']?.toString(),
       subcategories: subs,
+      svgPath: (json['svgPath'] ?? json['svg_path']) as String?,
     );
   }
 
@@ -111,6 +114,7 @@ class Category {
       'color_value': color.toARGB32(),
       if (userId != null) 'user_id': userId,
       'subcategories': subcategories.map((s) => s.toJson()).toList(),
+      if (svgPath != null) 'svgPath': svgPath,
     };
   }
 
@@ -155,6 +159,7 @@ class Category {
     String? type,
     String? userId,
     List<Subcategory>? subcategories,
+    String? svgPath,
   }) {
     return Category(
       id: id ?? this.id,
@@ -165,6 +170,7 @@ class Category {
       type: type ?? this.type,
       userId: userId ?? this.userId,
       subcategories: subcategories ?? this.subcategories,
+      svgPath: svgPath ?? this.svgPath,
     );
   }
 }

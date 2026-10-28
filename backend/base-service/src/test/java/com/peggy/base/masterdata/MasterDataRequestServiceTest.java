@@ -193,7 +193,7 @@ class MasterDataRequestServiceTest {
 		req.setId("req-ins");
 		req.setCategory("INS");
 		req.setRequestedName("Bank of Test");
-		req.setPayload("{\"type\":\"bank\",\"code\":\"BOT\"}");
+		req.setPayload("{\"type\":\"bank\",\"code\":\"BOT\",\"iconLogo\":\"<svg viewBox='0 0 48 48' onload='bad()'><script>bad()</script><circle r='10'/></svg>\"}");
 		req.setStatus("PROCESSING");
 		req.setDeleted(0);
 
@@ -207,6 +207,7 @@ class MasterDataRequestServiceTest {
 
 		doAnswer(invocation -> {
 			Institution inst = invocation.getArgument(0);
+			assertThat(inst.getIconLogo()).contains("viewBox=\"0 0 24 24\"").doesNotContain("bad", "script", "onload");
 			inst.setId(77L);
 			return true;
 		}).when(institutionService).save(any(Institution.class));
@@ -219,6 +220,20 @@ class MasterDataRequestServiceTest {
 		assertThat(req.getStatus()).isEqualTo("DONE");
 		assertThat(req.getResultEntityId()).isEqualTo("77");
 		assertThat(req.getResultEntityType()).isEqualTo("INS");
+	}
+
+	@Test
+	void testAdminApproveRejectsInvalidInstitutionIconBeforeMasterWrite() {
+		MasterDataRequest req = new MasterDataRequest();
+		req.setId("req-invalid-icon");
+		req.setCategory("INS");
+		req.setRequestedName("Bank");
+		req.setPayload("{\"iconLogo\":\"<svg viewBox='0 0 24 24'><script/></svg>\"}");
+		when(masterDataRequestMapper.update(any(), any())).thenReturn(1);
+		when(masterDataRequestMapper.selectById(req.getId())).thenReturn(req);
+		assertThatThrownBy(() -> requestService.adminApprove("admin-1", req.getId(), new AdminReviewRequestDTO()))
+				.isInstanceOf(BusinessException.class);
+		verifyNoInteractions(institutionService, pendingPocketIntentService);
 	}
 
 	@Test

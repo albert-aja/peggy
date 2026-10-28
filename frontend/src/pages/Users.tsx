@@ -10,6 +10,7 @@ import {
 import { DataTable, Column } from "../components/DataTable";
 import { SearchBar } from "../components/SearchBar";
 import { CopyableId } from "../components/CopyButton";
+import { StatusBadge } from "../components/StatusBadge";
 import { apiFetch } from "../lib/apiClient";
 import { Users as UsersIcon, RefreshCw, Shield, CheckCircle, Ban } from "lucide-react";
 
@@ -95,16 +96,10 @@ export function Users() {
       key: "status",
       label: "Status",
       render: (_val, u) => (
-        <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-            u.status === "active"
-              ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-              : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
-          }`}
-        >
-          {u.status === "active" ? <CheckCircle size={12} /> : <Ban size={12} />}
-          {u.status}
-        </span>
+        <StatusBadge
+          status={u.status}
+          label={u.status === "active" ? "Active" : "Disabled (Suspended)"}
+        />
       ),
     },
     {

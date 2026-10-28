@@ -164,7 +164,7 @@ class LocalFinancialObligationRepository {
       FROM local_financial_obligations
       WHERE user_id = ?
         AND due_date LIKE ?
-        AND status NOT IN ('cancelled', 'skipped')
+        AND status NOT IN ('cancelled', 'skipped', 'paused', 'expired')
       ''',
       [userId, '$month%'],
     );

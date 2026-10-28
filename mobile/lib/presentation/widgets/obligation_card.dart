@@ -1,7 +1,9 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/financial_obligation.dart';
+import 'package:peggy/gen_l10n/app_localizations.dart';
 
 /// Card widget for a single financial obligation in the calendar agenda.
 class ObligationCard extends StatelessWidget {
@@ -25,7 +27,7 @@ class ObligationCard extends StatelessWidget {
   });
 
   String _fmt(double val) {
-    return NumberFormat('#,##0', 'id_ID').format(val.abs().round());
+    return PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), val.abs().round());
   }
 
   @override
@@ -148,7 +150,7 @@ class ObligationCard extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            else if (isDueToday && !isFulfilled)
+                            else if (isDueToday && !isFulfilled && !isSkipped && !obligation.isCancelled)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
@@ -169,7 +171,15 @@ class ObligationCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            if (isSnoozed && !isFulfilled) ...[
+                            if (obligation.status == ObligationStatus.paused ||
+                                obligation.status == ObligationStatus.expired)
+                              _MiniChip(
+                                icon: Icons.pause_circle_outline,
+                                label: obligation.status == ObligationStatus.paused
+                                    ? AppLocalizations.of(context)!.billsPaused
+                                    : AppLocalizations.of(context)!.billsExpired,
+                              ),
+                            if (isSnoozed && !isFulfilled && !isSkipped && !obligation.isCancelled) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
@@ -304,7 +314,7 @@ class ObligationCard extends StatelessWidget {
                           }
                         },
                         itemBuilder: (ctx) => [
-                          if (!isFulfilled)
+                          if (!isFulfilled && !isSkipped && !obligation.isCancelled)
                             PopupMenuItem(
                               value: 'settle',
                               child: Row(
@@ -340,7 +350,7 @@ class ObligationCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          if (isSnoozed && !isFulfilled)
+                          if (isSnoozed && !isFulfilled && !isSkipped && !obligation.isCancelled)
                             const PopupMenuItem(
                               value: 'unsnooze',
                               child: Row(

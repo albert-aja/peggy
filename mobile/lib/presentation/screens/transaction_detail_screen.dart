@@ -1,6 +1,8 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:collection/collection.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,8 @@ import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/screens/add_transaction_screen.dart';
+import 'package:peggy/presentation/screens/advanced_search_screen.dart';
+import 'package:peggy/data/models/transaction_search_filter.dart';
 import 'package:peggy/presentation/widgets/transaction_conversation_sheet.dart';
 import 'package:peggy/presentation/widgets/institution_badge.dart';
 import 'package:peggy/domain/models/receipt_attestation.dart';
@@ -254,7 +258,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Pocket Impact: Voiding this ${isIncome ? 'income' : 'expense'} will ${isIncome ? 'deduct' : 'refund'} $symbol ${NumberFormat('#,###').format(_tx.amount)} ${isIncome ? 'from' : 'to'} ${pocket?.name ?? 'your pocket'}.',
+                        'Pocket Impact: Voiding this ${isIncome ? 'income' : 'expense'} will ${isIncome ? 'deduct' : 'refund'} $symbol ${PeepMask.fmt(NumberFormat('#,###'), _tx.amount)} ${isIncome ? 'from' : 'to'} ${pocket?.name ?? 'your pocket'}.',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.deepOrange),
                       ),
                     ),
@@ -371,7 +375,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Restoring "${_tx.title}" will reactivate it and re-apply its financial impact to ${pocket?.name ?? 'your pocket'} (${isIncome ? '+' : '-'}$symbol ${NumberFormat('#,###').format(_tx.amount)}).',
+              'Restoring "${_tx.title}" will reactivate it and re-apply its financial impact to ${pocket?.name ?? 'your pocket'} (${isIncome ? '+' : '-'}$symbol ${PeepMask.fmt(NumberFormat('#,###'), _tx.amount)}).',
             ),
             const SizedBox(height: 16),
             TextField(
@@ -806,7 +810,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: cat.color.withValues(alpha: 0.18),
-                    child: Icon(cat.icon, color: cat.color, size: 18),
+                    child: CategoryIcon(category: cat, size: 18),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -848,7 +852,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     ),
                   ),
                   Text(
-                    '$symbol ${NumberFormat('#,###').format(split.amount)}',
+                    '$symbol ${PeepMask.fmt(NumberFormat('#,###'), split.amount)}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -1015,7 +1019,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '${isIncome ? '+' : '-'} $symbol ${NumberFormat('#,###').format(_tx.amount)}',
+                    '${isIncome ? '+' : '-'} $symbol ${PeepMask.fmt(NumberFormat('#,###'), _tx.amount)}',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 34,
@@ -1055,6 +1059,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     // Category
                     _buildDetailRow(
                       icon: _tx.isSplit ? Icons.call_split_rounded : category.icon,
+                      leadingWidget: _tx.isSplit ? null : CategoryIcon(category: category, size: 18),
                       iconColor: _tx.isSplit ? Colors.deepPurpleAccent : category.color,
                       label: 'Category',
                       value: _tx.isSplit
@@ -1095,6 +1100,20 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       ),
                     ],
 
+                    if (_tx.tags.isNotEmpty) ...[
+                      const Divider(height: 24),
+                      Wrap(spacing: 6, children: [
+                        for (final tag in _tx.tags)
+                          ActionChip(
+                            label: Text('#$tag'),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(
+                              builder: (_) => AdvancedSearchScreen(
+                                initialFilter: TransactionSearchFilter(tags: {tag}),
+                              ),
+                            )),
+                          ),
+                      ]),
+                    ],
                     // Notes / Description
                     if (_tx.description != null && _tx.description!.isNotEmpty) ...[
                       const Divider(height: 24),
@@ -1341,7 +1360,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         title: 'Transaction Created',
         dateStr: DateFormat('MMM dd, yyyy • HH:mm').format(_tx.createdAt),
         reason: 'Initial record creation',
-        balanceText: 'Pocket Impact: ${initialDelta >= 0 ? '+' : ''}$symbol ${NumberFormat('#,###').format(initialDelta)}',
+        balanceText: 'Pocket Impact: ${initialDelta >= 0 ? '+' : ''}$symbol ${PeepMask.fmt(NumberFormat('#,###'), initialDelta)}',
         balanceColor: initialDelta >= 0 ? Colors.green : Colors.deepOrange,
         diffs: ['Initial values established'],
         isLast: true,
@@ -1378,7 +1397,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         if (delta.abs() > 0.001) {
           final sign = delta > 0 ? '+' : '-';
           final pocketLabel = entry.pocketName ?? pocket?.name ?? 'Pocket';
-          balanceText = 'Pocket balance: $sign$symbol ${NumberFormat('#,###').format(delta.abs())} ($pocketLabel)';
+          balanceText = 'Pocket balance: $sign$symbol ${PeepMask.fmt(NumberFormat('#,###'), delta.abs())} ($pocketLabel)';
           balanceColor = delta > 0 ? Colors.green : Colors.deepOrange;
         }
 
@@ -1495,6 +1514,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     required String label,
     required String value,
     Widget? trailingWidget,
+    Widget? leadingWidget,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1505,7 +1525,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             color: iconColor.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon, color: iconColor, size: 18),
+          child: leadingWidget ?? Icon(icon, color: iconColor, size: 18),
         ),
         const SizedBox(width: 12),
         Expanded(

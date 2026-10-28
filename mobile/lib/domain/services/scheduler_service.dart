@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import 'package:peggy/data/models/recurring_transaction.dart';
@@ -7,6 +8,7 @@ import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/domain/services/notification_service.dart';
 import 'package:peggy/data/datasources/remote/api_data_service.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
 
 class SchedulerService {
   static final SchedulerService _instance = SchedulerService._internal();
@@ -20,32 +22,78 @@ class SchedulerService {
   List<RecurringTransaction> _rules = [];
   bool _isRunning = false;
   bool _loaded = false;
+  String? _loadedScope;
+  String? Function()? _scopeForTesting;
+  String? get _scope => _scopeForTesting != null
+      ? _scopeForTesting!()
+      : _authService.currentUserId;
 
   factory SchedulerService() => _instance;
   SchedulerService._internal();
 
   bool get isRunning => _isRunning;
-  List<RecurringTransaction> get rules => List.unmodifiable(_rules);
+  List<RecurringTransaction> get rules =>
+      _loaded && _loadedScope == _scope ? List.unmodifiable(_rules) : [];
 
   Future<void> loadRules() async {
-    if (_loaded) return;
+    final scope = _scope;
+    if (_loaded && _loadedScope == scope) return;
+    _rules = [];
+    _loaded = false;
+    _loadedScope = scope;
     try {
-      final json = await _storage.read(key: _storageKey);
-      if (json != null) {
-        final list = jsonDecode(json) as List<dynamic>;
-        _rules = list
-            .map((e) => RecurringTransaction.fromJson(e as Map<String, dynamic>))
-            .toList();
+      final json = await _storage.read(
+        key: scope == null ? _storageKey : '${_storageKey}_$scope',
+      );
+      if (_scope != scope || _loadedScope != scope) {
+        throw StateError('Account changed while loading recurring rules');
       }
-    } catch (_) {
-      _rules = [];
+      if (json != null) {
+        final list = jsonDecode(json);
+        if (list is! List<dynamic>) {
+          throw const FormatException('Recurring storage must contain a list');
+        }
+        final parsed = <RecurringTransaction>[];
+        for (final item in list) {
+          if (item is! Map<String, dynamic>) {
+            throw const FormatException('Invalid recurring rule record');
+          }
+          try {
+            parsed.add(RecurringTransaction.fromJson(item));
+          } on TypeError {
+            throw const FormatException('Invalid recurring rule fields');
+          }
+        }
+        _rules = parsed;
+      }
+    } on Exception {
+      _loaded = false;
+      rethrow;
     }
     _loaded = true;
   }
 
   Future<void> _saveRules() async {
+    final scope = _loadedScope;
+    if (_scope != scope) {
+      throw StateError('Account changed before saving recurring rules');
+    }
     final json = jsonEncode(_rules.map((r) => r.toJson()).toList());
-    await _storage.write(key: _storageKey, value: json);
+    try {
+      await _storage.write(
+        key: scope == null ? _storageKey : '${_storageKey}_$scope',
+        value: json,
+      );
+    } on Exception {
+      if (_loadedScope == scope) {
+        _loaded = false;
+        _rules = [];
+      }
+      rethrow;
+    }
+    if (_scope != scope || _loadedScope != scope) {
+      throw StateError('Account changed while saving recurring rules');
+    }
   }
 
   Future<RecurringTransaction> addRule({
@@ -56,6 +104,9 @@ class SchedulerService {
     required RecurringFrequency frequency,
     String? description,
     DateTime? nextExecutionDate,
+    int? pocketId,
+    String? currency,
+    bool isActive = true,
   }) async {
     await loadRules();
     final now = DateTime.now();
@@ -69,6 +120,9 @@ class SchedulerService {
       startDate: now,
       nextExecutionDate: nextExecutionDate ?? now,
       description: description,
+      pocketId: pocketId,
+      currency: currency,
+      isActive: isActive,
     );
     _rules.add(rule);
     await _saveRules();
@@ -157,18 +211,23 @@ class SchedulerService {
   /// Get count of rules that are due right now
   int getDueRulesCount() {
     final now = DateTime.now();
-    return _rules.where((r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now)).length;
+    return rules
+        .where((r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now))
+        .length;
   }
 
   /// Send reminder notifications for transactions due in the next 24 hours
   int sendDueReminders() {
     final now = DateTime.now();
     final threshold = now.add(const Duration(hours: 24));
-    final upcoming = _rules.where(
-      (r) => r.isActive &&
-          r.effectiveNextExecutionDate.isAfter(now) &&
-          !r.effectiveNextExecutionDate.isAfter(threshold),
-    ).toList();
+    final upcoming = rules
+        .where(
+          (r) =>
+              r.isActive &&
+              r.effectiveNextExecutionDate.isAfter(now) &&
+              !r.effectiveNextExecutionDate.isAfter(threshold),
+        )
+        .toList();
 
     for (final rule in upcoming) {
       _notificationService.dispatchRecurringNotification(
@@ -190,26 +249,41 @@ class SchedulerService {
 
     try {
       await loadRules();
+      final executionScope = _scope;
       final now = DateTime.now();
       final due = _rules
-          .where((r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now))
+          .where(
+            (r) => r.isActive && !r.effectiveNextExecutionDate.isAfter(now),
+          )
           .toList();
 
       for (final rule in due) {
-        final tx = Transaction(
-          id: const Uuid().v4(),
-          title: rule.title,
-          amount: rule.amount,
-          type: rule.type == 'income'
-              ? TransactionType.income
-              : TransactionType.expense,
-          category: rule.category,
-          date: now,
-          description: rule.description,
-        );
+        if (_scope != executionScope) {
+          throw StateError('Account changed during recurring execution');
+        }
         try {
+          _validateFunding(rule);
+          final tx = Transaction(
+            id: const Uuid().v4(),
+            title: rule.title,
+            amount: rule.amount,
+            type: rule.type == 'income'
+                ? TransactionType.income
+                : TransactionType.expense,
+            category: rule.category,
+            date: now,
+            description: rule.description,
+            pocketId: rule.pocketId,
+          );
           await _txService.addTransaction(tx);
-          DateTime nextDate = rule.computeNextDate(fromDate: rule.nextExecutionDate);
+          if (_scope != executionScope || _loadedScope != executionScope) {
+            throw StateError(
+              'Account changed after recurring transaction save',
+            );
+          }
+          DateTime nextDate = rule.computeNextDate(
+            fromDate: rule.nextExecutionDate,
+          );
           while (!nextDate.isAfter(now)) {
             nextDate = rule.computeNextDate(fromDate: nextDate);
           }
@@ -229,13 +303,13 @@ class SchedulerService {
           );
 
           created++;
-        } catch (_) {
-          // Continue processing remaining rules on individual failure
+        } on Exception catch (error) {
+          debugPrint('Recurring execution failed: ${error.runtimeType}');
         }
       }
       if (created > 0) await _saveRules();
-    } catch (_) {
-      // Handle scheduler errors silently
+    } on Exception catch (error) {
+      debugPrint('Recurring scheduler stopped: ${error.runtimeType}');
     } finally {
       _isRunning = false;
     }
@@ -246,16 +320,21 @@ class SchedulerService {
   /// Immediately executes a single recurring rule by ID, creating a completed ledger
   /// transaction, advancing the cadence anchor cleanly to the following cycle, and
   /// clearing any active snooze window.
-  Future<Transaction> executeRuleNow(String id, {bool bypassAuth = false}) async {
+  Future<Transaction> executeRuleNow(
+    String id, {
+    bool bypassAuth = false,
+  }) async {
     if (!_authService.isAuthenticated && !bypassAuth) {
       throw StateError('User not authenticated');
     }
     await loadRules();
+    final executionScope = _scope;
     final idx = _rules.indexWhere((r) => r.id == id);
     if (idx < 0) {
       throw StateError('Recurring rule not found: $id');
     }
     final rule = _rules[idx];
+    _validateFunding(rule);
     final now = DateTime.now();
 
     final tx = Transaction(
@@ -267,10 +346,15 @@ class SchedulerService {
           : TransactionType.expense,
       category: rule.category,
       date: now,
-      description: rule.description ?? 'Executed recurring commitment: ${rule.title}',
+      description:
+          rule.description ?? 'Executed recurring commitment: ${rule.title}',
+      pocketId: rule.pocketId,
     );
 
     await _txService.addTransaction(tx);
+    if (_scope != executionScope || _loadedScope != executionScope) {
+      throw StateError('Account changed after recurring transaction save');
+    }
 
     DateTime nextDate = rule.computeNextDate(fromDate: rule.nextExecutionDate);
     while (!nextDate.isAfter(now)) {
@@ -293,6 +377,18 @@ class SchedulerService {
     return tx;
   }
 
+  void _validateFunding(RecurringTransaction rule) {
+    if (_scope != _loadedScope) {
+      throw StateError('Account changed before recurring execution');
+    }
+    if (rule.pocketId == null) {
+      return; // Existing unlinked schedules keep their behavior.
+    }
+    final pocket = PocketService().getPocketById(rule.pocketId.toString());
+    if (pocket == null || rule.currency != pocket.currency || pocket.isShared) {
+      throw StateError('Review recurring pocket and currency before execution');
+    }
+  }
 
   /// Sync local recurring rules with backend
   Future<void> syncWithRemote({ApiDataService? api}) async {
@@ -301,14 +397,17 @@ class SchedulerService {
       final client = api ?? ApiDataService();
       final payload = _rules.map((r) => r.toJson()).toList();
       await client.syncRecurringRules(payload);
-    } catch (_) {
-      // Offline fallback: local rules remain authoritative locally
+    } on Exception catch (error) {
+      debugPrint('Recurring sync unavailable: ${error.runtimeType}');
     }
   }
 
-  void clearRulesForTesting() {
+  @visibleForTesting
+  void clearRulesForTesting({String? Function()? scopeProvider}) {
+    _scopeForTesting = scopeProvider;
     _rules.clear();
     _loaded = true;
+    _loadedScope = _scope;
   }
 
   void addRuleForTesting(RecurringTransaction rule) {

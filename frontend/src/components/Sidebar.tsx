@@ -26,6 +26,7 @@ import {
   ShieldAlert,
   KeyRound,
   Sliders,
+  Package,
   LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -322,6 +323,12 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
         label: "Feature Flags & Remote Config",
         href: "#/feature-flags",
         icon: Sliders,
+      },
+      {
+        id: "module-registry",
+        label: "Module & Extension Center",
+        href: "#/module-registry",
+        icon: Package,
       },
     ],
   },

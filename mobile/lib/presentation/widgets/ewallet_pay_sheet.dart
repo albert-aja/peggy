@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/domain/services/ewallet_deep_link_service.dart';
@@ -85,7 +86,7 @@ class _EWalletPaySheetState extends State<EWalletPaySheet> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final amountLabel = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(widget.amount);
+    final amountLabel = PeepMask.fmt(NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0), widget.amount);
 
     final result = await _service.dispatch(
       provider,
@@ -118,7 +119,7 @@ class _EWalletPaySheetState extends State<EWalletPaySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final amountLabel = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(widget.amount);
+    final amountLabel = PeepMask.fmt(NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0), widget.amount);
     final entered = _recipientController.text.trim().isNotEmpty;
 
     return Padding(

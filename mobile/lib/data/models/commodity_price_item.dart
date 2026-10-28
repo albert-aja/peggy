@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -224,7 +225,7 @@ class CommodityPriceItem {
   String get formattedPrice {
     final formatter = NumberFormat('#,###.##');
     if (currencyCode == 'IDR') {
-      return '$currencySymbol ${NumberFormat('#,###').format(price)}';
+      return '$currencySymbol ${PeepMask.fmt(NumberFormat('#,###'), price)}';
     }
     return '$currencySymbol ${formatter.format(price)}';
   }

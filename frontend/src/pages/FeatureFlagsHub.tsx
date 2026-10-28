@@ -32,6 +32,8 @@ import { apiFetch } from "../lib/apiClient";
 import { useToast } from "../components/Toast";
 import { Modal } from "../components/Modal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { StatusBadge } from "../components/StatusBadge";
+import { CopyableId } from "../components/CopyButton";
 
 export interface FeatureFlag {
   id: number;
@@ -643,20 +645,14 @@ export function FeatureFlagsHub() {
                     <tr key={evalItem.flagKey} className="hover:bg-muted/20 transition-colors">
                       <td className="py-2 px-3 font-medium text-foreground">
                         <div className="font-semibold">{evalItem.flagName}</div>
-                        <span className="font-mono text-[10px] text-muted-foreground">{evalItem.flagKey}</span>
+                        <CopyableId value={evalItem.flagKey} label="Flag Key" />
                       </td>
                       <td className="py-2 px-3">
-                        {evalItem.enabled ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px]">
-                            <CheckCircle2 className="h-3 w-3" />
-                            ACTIVE
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-red-500/15 text-red-400 border border-red-500/30 text-[10px]">
-                            <XCircle className="h-3 w-3" />
-                            GATED / OFF
-                          </span>
-                        )}
+                        <StatusBadge
+                          status={evalItem.enabled ? "APPROVED" : "DISABLED"}
+                          label={evalItem.enabled ? "Active" : "Gated / Disabled"}
+                          size="xs"
+                        />
                       </td>
                       <td className="py-2 px-3 font-mono">{evalItem.rolloutPercentage}%</td>
                       <td className="py-2 px-3 font-mono text-purple-400">
@@ -783,10 +779,13 @@ export function FeatureFlagsHub() {
                         </span>
 
                         {isFullActive && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            100% Production
-                          </span>
+                          <StatusBadge
+                            status="APPROVED"
+                            label="100% Production"
+                            size="xs"
+                            showDot
+                            pulse
+                          />
                         )}
 
                         {isPhased && (
@@ -797,29 +796,18 @@ export function FeatureFlagsHub() {
                         )}
 
                         {isKillSwitched && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/30 flex items-center gap-1">
-                            <ShieldAlert className="h-3 w-3" />
-                            Kill-Switched
-                          </span>
+                          <StatusBadge
+                            status="DISABLED"
+                            label="Kill-Switched"
+                            size="xs"
+                          />
                         )}
                       </div>
 
                       <h3 className="text-base font-bold text-foreground leading-snug">{flag.name}</h3>
 
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyKey(flag.key)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted/60 hover:bg-muted text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                          title="Click to copy flag key"
-                        >
-                          {copiedKey === flag.key ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          {flag.key}
-                        </button>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <CopyableId value={flag.key} label="Flag Key" />
                       </div>
                     </div>
 
@@ -1197,7 +1185,7 @@ export function FeatureFlagsHub() {
                 {auditLogs.map((log) => (
                   <div key={log.id} className="p-3 rounded-xl bg-card border border-border/60 text-xs space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-foreground font-mono">{log.flagKey}</span>
+                      <CopyableId value={log.flagKey} label="Flag Key" />
                       <span className="text-[10px] text-muted-foreground">{log.createTime}</span>
                     </div>
                     <div className="flex items-center gap-2">

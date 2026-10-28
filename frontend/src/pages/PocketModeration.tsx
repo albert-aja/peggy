@@ -11,6 +11,8 @@ import { DataTable, Column } from "../components/DataTable";
 import { CopyableId } from "../components/CopyButton";
 import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
+import { StatusBadge } from "../components/StatusBadge";
+import { StatusFilterGroup } from "../components/StatusFilterGroup";
 import { apiFetch } from "../lib/apiClient";
 import {
   FolderKanban,
@@ -25,6 +27,7 @@ import {
   MessageSquare,
   AlertCircle,
   Archive,
+  Ban,
 } from "lucide-react";
 
 export interface AdminPocket {
@@ -38,7 +41,7 @@ export interface AdminPocket {
   currency: string;
   memberCount: number;
   activityCount: number;
-  status: "ACTIVE" | "FROZEN" | "ARCHIVED";
+  status: "ACTIVE" | "FROZEN" | "ARCHIVED" | "DISABLED";
   createTime?: string;
 }
 
@@ -165,7 +168,10 @@ export function PocketModeration() {
       p.type.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesStatus =
-      statusFilter === "ALL" || p.status.toUpperCase() === statusFilter;
+      statusFilter === "ALL" ||
+      (statusFilter === "DISABLED" || statusFilter === "FROZEN"
+        ? p.status === "FROZEN" || p.status === "DISABLED"
+        : p.status.toUpperCase() === statusFilter);
 
     return matchesSearch && matchesStatus;
   });
@@ -220,30 +226,18 @@ export function PocketModeration() {
     {
       key: "status",
       label: "Status",
-      render: (_val, p) => {
-        if (p.status === "ACTIVE") {
-          return (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-              <CheckCircle2 size={12} />
-              Active
-            </span>
-          );
-        }
-        if (p.status === "FROZEN") {
-          return (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-              <ShieldAlert size={12} />
-              Frozen / Suspended
-            </span>
-          );
-        }
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            <Archive size={12} />
-            Archived
-          </span>
-        );
-      },
+      render: (_val, p) => (
+        <StatusBadge
+          status={p.status}
+          label={
+            p.status === "FROZEN"
+              ? "Disabled (Frozen)"
+              : p.status === "ACTIVE"
+              ? "Active"
+              : "Archived"
+          }
+        />
+      ),
     },
     {
       key: "actions",
@@ -345,14 +339,14 @@ export function PocketModeration() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Suspended / Frozen
+                  Disabled / Suspended
                 </p>
-                <p className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
+                <p className="text-2xl font-bold mt-1 text-slate-600 dark:text-slate-400">
                   {frozenPocketsCount}
                 </p>
               </div>
-              <div className="p-2.5 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-                <ShieldAlert size={20} />
+              <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                <Ban size={20} />
               </div>
             </div>
           </CardContent>
@@ -388,22 +382,32 @@ export function PocketModeration() {
               </CardDescription>
             </div>
 
-            {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 bg-muted p-1 rounded-lg">
-              {["ALL", "ACTIVE", "FROZEN", "ARCHIVED"].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
-                    statusFilter === status
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
+            {/* Standardized Status Filter Pills */}
+            <StatusFilterGroup
+              options={[
+                { id: "ALL", label: "All Pockets", count: pockets.length },
+                {
+                  id: "ACTIVE",
+                  label: "Active",
+                  token: "APPROVED",
+                  count: activePocketsCount,
+                },
+                {
+                  id: "DISABLED",
+                  label: "Disabled",
+                  token: "DISABLED",
+                  count: frozenPocketsCount,
+                },
+                {
+                  id: "ARCHIVED",
+                  label: "Archived",
+                  token: "ARCHIVED",
+                  count: pockets.filter((p) => p.status === "ARCHIVED").length,
+                },
+              ]}
+              value={statusFilter}
+              onChange={(status) => setStatusFilter(status)}
+            />
           </div>
         </CardHeader>
 
@@ -457,15 +461,18 @@ export function PocketModeration() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase font-medium">Status</p>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 mt-0.5 rounded text-xs font-semibold ${
-                    selectedPocket.status === "ACTIVE"
-                      ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                      : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
-                  }`}
-                >
-                  {selectedPocket.status}
-                </span>
+                <div className="mt-1">
+                  <StatusBadge
+                    status={selectedPocket.status}
+                    label={
+                      selectedPocket.status === "FROZEN"
+                        ? "Disabled (Frozen)"
+                        : selectedPocket.status === "ACTIVE"
+                        ? "Active"
+                        : "Archived"
+                    }
+                  />
+                </div>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground uppercase font-medium">Collaborators</p>

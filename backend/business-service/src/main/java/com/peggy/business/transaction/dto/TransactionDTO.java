@@ -3,6 +3,8 @@ package com.peggy.business.transaction.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.peggy.business.transaction.support.NoteTags;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -12,6 +14,16 @@ import java.time.LocalDateTime;
  */
 @Data
 public class TransactionDTO {
+	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
+	public java.util.List<String> getTags() {
+		return NoteTags.fromMetadata(metadata);
+	}
+
+	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
+	public String getDescription() {
+		return NoteTags.description(metadata);
+	}
+
 
 	private Long id;
 	private Long userId;

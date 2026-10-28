@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -802,7 +803,7 @@ class _CurrencyExchangeScreenState extends State<CurrencyExchangeScreen> with Si
 
   String _formatRate(double rate) {
     if (rate >= 1000) {
-      return NumberFormat('#,##0.##').format(rate);
+      return PeepMask.fmt(NumberFormat('#,##0.##'), rate);
     } else if (rate >= 1) {
       return rate.toStringAsFixed(4);
     } else if (rate >= 0.0001) {

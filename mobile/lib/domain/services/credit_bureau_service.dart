@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/credit_score_report.dart';
@@ -236,7 +237,7 @@ class CreditBureauService {
       status: dtiStatus,
       metricSummary: '${dtiPct.toStringAsFixed(1)}% DTI ratio',
       detail:
-          'Monthly debt obligations of Rp ${NumberFormat('#,##0', 'id_ID').format(effectiveMonthlyDebt.round())} against monthly income of Rp ${NumberFormat('#,##0', 'id_ID').format(effectiveIncome.round())}.',
+          'Monthly debt obligations of Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), effectiveMonthlyDebt.round())} against monthly income of Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), effectiveIncome.round())}.',
     );
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -275,7 +276,7 @@ class CreditBureauService {
       status: liquidityStatus,
       metricSummary: '${runwayMonths.toStringAsFixed(1)} months survival runway',
       detail:
-          'Liquid reserves of Rp ${NumberFormat('#,##0', 'id_ID').format(effectiveLiquidReserves.round())} covers ${runwayMonths.toStringAsFixed(1)} months of typical outflows.',
+          'Liquid reserves of Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), effectiveLiquidReserves.round())} covers ${runwayMonths.toStringAsFixed(1)} months of typical outflows.',
     );
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -46,7 +46,8 @@ class TransactionSyncServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		transactionService = spy(new TransactionServiceImpl(pocketService, transactionConverter));
+		transactionService = spy(new TransactionServiceImpl(pocketService, transactionConverter,
+				com.peggy.business.pocket.PocketEligibilityTestSupport.owners(pocketService)));
 		doReturn(transactionMapper).when(transactionService).getBaseMapper();
 
 		// Mock pocket ownership
@@ -79,6 +80,8 @@ class TransactionSyncServiceTest {
 								.transactionType("income")
 								.category("salary")
 								.merchantName("Employer")
+								.description("Bonus #Work")
+								.metadata("{\"splits\":[{\"amount\":50000,\"note\":\"#bonus\"}]}")
 								.transactionTime(LocalDateTime.now())
 								.version(1)
 								.build()
@@ -94,6 +97,10 @@ class TransactionSyncServiceTest {
 		assertEquals(clientId, result.getClientId());
 		assertEquals("SYNCED", result.getStatus());
 		assertEquals(1, result.getServerVersion());
+		ArgumentCaptor<Transaction> saved = ArgumentCaptor.forClass(Transaction.class);
+		verify(transactionService).save(saved.capture());
+		assertEquals("Bonus #Work", transactionConverter.toDto(saved.getValue()).getDescription());
+		assertEquals(List.of("work", "bonus"), transactionConverter.toDto(saved.getValue()).getTags());
 
 		// Verify pocket adjusted by +50000
 		verify(pocketService).adjustBalance(pocketId, new BigDecimal("50000.00"));

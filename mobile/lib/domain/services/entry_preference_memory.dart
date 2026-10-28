@@ -5,6 +5,7 @@ import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/models/preference_memory.dart';
 import 'package:peggy/domain/services/merchant_category_memory.dart';
 import 'package:peggy/domain/services/merchant_service.dart';
+import 'package:peggy/domain/services/personalization_metrics.dart';
 import 'package:sqflite/sqflite.dart' hide Transaction;
 
 enum EntryField { category, pocket, amount, note, tag }
@@ -260,6 +261,7 @@ class EntryPreferenceMemory {
     if (!await isEnabled()) return;
     final transactionId = savedTransaction.id;
     final db = await database.database;
+    final diagnosticEvents = <PersonalizationEvent>[];
     await db.transaction((txn) async {
       final settings = await txn.query(
         'local_preference_settings',
@@ -369,6 +371,21 @@ class EntryPreferenceMemory {
             },
             conflictAlgorithm: ConflictAlgorithm.ignore,
           );
+          final inserted =
+              Sqflite.firstIntValue(await txn.rawQuery('SELECT changes()')) ==
+              1;
+          if (inserted) {
+            if (acceptedValues[field]?.contains(value) == true) {
+              diagnosticEvents.add(PersonalizationEvent.suggestionAccepted);
+            }
+            if (field != EntryField.tag &&
+                explicit &&
+                shown != null &&
+                shown != value) {
+              diagnosticEvents.add(PersonalizationEvent.suggestionRejected);
+              diagnosticEvents.add(PersonalizationEvent.suggestionCorrected);
+            }
+          }
         }
       }
       await txn.rawDelete(
@@ -382,6 +399,10 @@ class EntryPreferenceMemory {
         [profile],
       );
     });
+    final metrics = PersonalizationMetrics(userScope: userScope, database: db);
+    for (final event in diagnosticEvents) {
+      await metrics.event(event);
+    }
   }
 
   /// Called inside transaction persistence, including server/conflict updates.
@@ -472,6 +493,11 @@ class EntryPreferenceMemory {
         'local_preference_evidence',
         where: 'profile = ?',
         whereArgs: [profile],
+      );
+      await txn.delete(
+        'local_personalization_state',
+        where: 'profile = ? AND key = ?',
+        whereArgs: [profile, 'workflow_v1'],
       );
       await txn.rawInsert(
         '''

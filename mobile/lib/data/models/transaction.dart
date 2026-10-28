@@ -54,6 +54,7 @@ class Transaction {
   bool get isExpense => type == TransactionType.expense;
   bool get isVoided => status.toLowerCase() == 'voided';
   double get signedAmount => isIncome ? amount : -amount;
+  bool get hasReceipt => attachmentUrl != null && attachmentUrl!.isNotEmpty;
 
   /// Whether this transaction is split across multiple categories
   bool get isSplit => splits != null && splits!.isNotEmpty;

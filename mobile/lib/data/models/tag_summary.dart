@@ -29,7 +29,10 @@ class TagSummary {
     final income = <String, double>{};
 
     for (final tx in transactions) {
-      if (tx.isDeleted || tx.isVoided) continue;
+      if (tx.isDeleted || tx.isVoided ||
+          tx.status.toLowerCase() == 'cancelled' || tx.status.toLowerCase() == 'deleted') {
+        continue;
+      }
       final isIncome = tx.type == TransactionType.income;
       final txLevel = TagUtils.extract(tx.description).toSet();
       final amounts = <String, double>{for (final t in txLevel) t: tx.amount};

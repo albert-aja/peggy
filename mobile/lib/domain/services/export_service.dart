@@ -4,7 +4,9 @@ import 'package:archive/archive.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/core/network/api_client.dart';
 import 'package:peggy/data/models/export_models.dart';
+import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 
 class ExportService {
@@ -108,9 +110,15 @@ class ExportService {
     final list = getFilteredTransactions(filter: filter);
     final buffer = StringBuffer();
 
+    final pockets = PocketService().getAll();
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
+
     // UTF-8 BOM
     buffer.write('\uFEFF');
-    buffer.writeln('ID,Date,Time,Title,Type,Category,Amount,Status,PocketID,Institution,Notes');
+    buffer.writeln('ID,Date,Time,Title,Type,Category,Amount,Status,PocketID,PocketType,HasReceipt,Institution,Notes,Tags');
 
     for (final tx in list) {
       final dateStr = _dateFormat.format(tx.date);
@@ -121,10 +129,13 @@ class ExportService {
       final amount = tx.amount.toStringAsFixed(2);
       final status = tx.status;
       final pocketId = tx.pocketId?.toString() ?? '';
+      final pocketType = tx.pocketId != null ? (pocketTypes[tx.pocketId]?.name ?? '') : '';
+      final hasReceipt = tx.hasReceipt ? 'YES' : 'NO';
       final safeInstitution = _escapeCsv(tx.institution ?? '');
       final safeDesc = _escapeCsv(tx.description ?? '');
 
-      buffer.writeln('${tx.id},$dateStr,$timeStr,$safeTitle,$type,$safeCategory,$amount,$status,$pocketId,$safeInstitution,$safeDesc');
+      final safeTags = _escapeCsv(tx.tags.map((tag) => '#$tag').join(' '));
+      buffer.writeln('${tx.id},$dateStr,$timeStr,$safeTitle,$type,$safeCategory,$amount,$status,$pocketId,$pocketType,$hasReceipt,$safeInstitution,$safeDesc,$safeTags');
     }
 
     final csvText = buffer.toString();

@@ -222,6 +222,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterAll => 'All';
 
   @override
+  String get filterPocketCashOnly => 'Cash Only';
+
+  @override
+  String get filterPocketBankOnly => 'Bank Accounts Only';
+
+  @override
+  String get filterPocketEwalletOnly => 'E-Wallets Only';
+
+  @override
+  String get filterHasReceipt => 'Has Receipt';
+
+  @override
   String get recurringTitle => 'Recurring Transactions';
 
   @override
@@ -464,4 +476,172 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncedOfflineOperations => 'Synced offline operations';
+
+  @override
+  String get billsTitle => 'Bills & Subscriptions';
+
+  @override
+  String get billsActive => 'Active';
+
+  @override
+  String get billsPaused => 'Paused';
+
+  @override
+  String get billsCancelled => 'Cancelled';
+
+  @override
+  String get billsExpired => 'Expired';
+
+  @override
+  String get billsStateNotice =>
+      'Changes apply to today and future unpaid occurrences. Earlier overdue bills and recorded payments stay in history. This does not cancel a provider contract or move money.';
+
+  @override
+  String get billsConfirm => 'Confirm';
+
+  @override
+  String get billsLinkNotice =>
+      'Select an existing completed expense that paid this bill. Linking records your confirmation only: no new transaction, no bank payment, no balance change. One transaction can settle one occurrence.';
+
+  @override
+  String get billsNoPayments =>
+      'No unlinked completed IDR expenses with a valid pocket found.';
+
+  @override
+  String get billsLinkPayment => 'Link recorded payment';
+
+  @override
+  String get billsExpected => 'Expected';
+
+  @override
+  String get billsActual => 'Recorded';
+
+  @override
+  String get billsVariance => 'Difference';
+
+  @override
+  String get billsRefresh => 'Refresh bills';
+
+  @override
+  String get billsAdd => 'Add bill or subscription';
+
+  @override
+  String get billsRetry => 'Retry';
+
+  @override
+  String get billsNoAutopay =>
+      'Planning only. Peggy never pays these bills automatically. IDR bills only; calendar bills without a pocket are assumed IDR. Bills tied to foreign-currency pockets stay in the financial calendar.';
+
+  @override
+  String get billsMonthlyEquivalent => 'Monthly recurring equivalent';
+
+  @override
+  String get billsAnnualEquivalent => 'Annual recurring equivalent';
+
+  @override
+  String get billsCommittedMonth => 'Unpaid commitments this month';
+
+  @override
+  String get billsOverdue => 'Overdue';
+
+  @override
+  String get billsSummaryNotice =>
+      'Recurring equivalents cover active contracts only: annual / 12, weekly × 52 / 12, daily × 365 / 12. They are estimates, not this month\'s invoice total. One-off bills count only in dated commitments.';
+
+  @override
+  String get billsSearch => 'Search bills';
+
+  @override
+  String get billsAll => 'All statuses';
+
+  @override
+  String get billsUpcoming => 'Upcoming';
+
+  @override
+  String get billsContracts => 'Contracts';
+
+  @override
+  String get billsPayments => 'Payment history';
+
+  @override
+  String get billsCalendar => 'Payment calendar';
+
+  @override
+  String get billsEmpty => 'No matching bills.';
+
+  @override
+  String get billsPause => 'Pause';
+
+  @override
+  String get billsResume => 'Resume';
+
+  @override
+  String get billsCancelContract => 'Cancel tracking';
+
+  @override
+  String get billsExpire => 'Mark expired';
+
+  @override
+  String get billsChangePrice => 'Change expected price';
+
+  @override
+  String get billsPriceHistory => 'Price-change history';
+
+  @override
+  String get billsNoPriceHistory =>
+      'No recorded price changes for this existing bill.';
+
+  @override
+  String get billsMissingPayment =>
+      'Missing, voided or deleted payment; review ledger';
+
+  @override
+  String get billsName => 'Bill name';
+
+  @override
+  String get billsInvalid => 'Enter a name and a finite positive amount.';
+
+  @override
+  String get billsBill => 'Bill';
+
+  @override
+  String get billsSubscription => 'Subscription';
+
+  @override
+  String get billsOnce => 'One-off';
+
+  @override
+  String get billsWeekly => 'Weekly';
+
+  @override
+  String get billsMonthly => 'Monthly';
+
+  @override
+  String get billsYearly => 'Yearly';
+
+  @override
+  String get billsDueDate => 'Next due date';
+
+  @override
+  String get billsReminder => 'Remind me';
+
+  @override
+  String get billsDaysBefore => 'days before';
+
+  @override
+  String get billsReminderNotice =>
+      'In-app reminders are checked on launch, resume and while Peggy is open. No closed-app alarm or provider payment is scheduled.';
+
+  @override
+  String get billsSave => 'Save plan';
+
+  @override
+  String get billsPriceNotice =>
+      'Effective today for unpaid, non-exception occurrences. Paid history and older overdue amounts stay unchanged.';
+
+  @override
+  String get billsReminderTitle => 'Bill due';
+
+  @override
+  String get billsOverdueTitle => 'Overdue bill';
 }

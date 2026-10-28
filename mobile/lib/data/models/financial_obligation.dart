@@ -140,6 +140,8 @@ enum ObligationStatus {
   skipped,
   cancelled,
   snoozed,
+  paused,
+  expired,
 }
 
 extension ObligationStatusX on ObligationStatus {
@@ -162,6 +164,10 @@ extension ObligationStatusX on ObligationStatus {
         return ObligationStatus.cancelled;
       case 'snoozed':
         return ObligationStatus.snoozed;
+      case 'paused':
+        return ObligationStatus.paused;
+      case 'expired':
+        return ObligationStatus.expired;
       default:
         return ObligationStatus.pending;
     }
@@ -267,7 +273,8 @@ class FinancialObligation {
   double get signedAmount => isInflow ? amount : -amount;
 
   bool get isFulfilled => status == ObligationStatus.fulfilled;
-  bool get isSkipped => status == ObligationStatus.skipped;
+  bool get isSkipped => status == ObligationStatus.skipped ||
+      status == ObligationStatus.paused || status == ObligationStatus.expired;
   bool get isCancelled => status == ObligationStatus.cancelled;
   bool get isSnoozed => status == ObligationStatus.snoozed || originalDueDate != null;
   bool get isRecurring => recurrenceRule != null;

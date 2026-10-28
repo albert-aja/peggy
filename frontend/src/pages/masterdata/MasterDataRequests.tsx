@@ -15,6 +15,8 @@ import { DataTable, Column } from "../../components/DataTable";
 import { CopyButton, CopyableId } from "../../components/CopyButton";
 import { SearchBar } from "../../components/SearchBar";
 import { Modal } from "../../components/Modal";
+import { StatusBadge } from "../../components/StatusBadge";
+import { StatusFilterGroup } from "../../components/StatusFilterGroup";
 import {
   Building2,
   Store,
@@ -149,10 +151,11 @@ export function MasterDataRequests() {
   };
 
   // Metrics calculation
-  const pendingCount = items.filter((i) => i.status === "PENDING").length;
+  const pendingCount = items.filter((i) => i.status === "PENDING" || i.status === "PROCESSING").length;
   const insCount = items.filter((i) => i.category === "INS").length;
   const mrcCount = items.filter((i) => i.category === "MRC").length;
-  const doneCount = items.filter((i) => i.status === "DONE").length;
+  const doneCount = items.filter((i) => i.status === "DONE" || i.status === "APPROVED").length;
+  const rejectedCount = items.filter((i) => i.status === "REJECTED").length;
 
   const columns: Column<MasterDataRequest>[] = [
     {
@@ -219,43 +222,12 @@ export function MasterDataRequests() {
     {
       key: "status",
       label: "Status",
-      render: (_val, r) => {
-        const statusConfigs: Record<
-          string,
-          { bg: string; text: string; icon: typeof Clock }
-        > = {
-          PENDING: {
-            bg: "bg-amber-100 dark:bg-amber-900/30",
-            text: "text-amber-800 dark:text-amber-300",
-            icon: Clock,
-          },
-          PROCESSING: {
-            bg: "bg-blue-100 dark:bg-blue-900/30",
-            text: "text-blue-800 dark:text-blue-300",
-            icon: RefreshCw,
-          },
-          DONE: {
-            bg: "bg-emerald-100 dark:bg-emerald-900/30",
-            text: "text-emerald-800 dark:text-emerald-300",
-            icon: CheckCircle2,
-          },
-          REJECTED: {
-            bg: "bg-rose-100 dark:bg-rose-900/30",
-            text: "text-rose-800 dark:text-rose-300",
-            icon: XCircle,
-          },
-        };
-        const config = statusConfigs[r.status] || statusConfigs.PENDING;
-        const IconComponent = config.icon;
-        return (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${config.bg} ${config.text}`}
-          >
-            <IconComponent className="w-3.5 h-3.5" />
-            {r.status}
-          </span>
-        );
-      },
+      render: (_val, r) => (
+        <StatusBadge
+          status={r.status}
+          label={r.status === "DONE" ? "Approved" : undefined}
+        />
+      ),
     },
     {
       key: "createTime",
@@ -381,7 +353,7 @@ export function MasterDataRequests() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-muted-foreground">Fulfilled / Done</p>
+                <p className="text-xs font-medium text-muted-foreground">Fulfilled / Approved</p>
                 <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                   {doneCount}
                 </p>
@@ -419,22 +391,32 @@ export function MasterDataRequests() {
               ))}
             </div>
 
-            {/* Status pills */}
-            <div className="flex flex-wrap gap-1.5 items-center">
-              {["ALL", "PENDING", "PROCESSING", "DONE", "REJECTED"].map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setSelectedStatus(st)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-full border transition-all ${
-                    selectedStatus === st
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background text-muted-foreground border-border hover:bg-muted"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
+            {/* Standardized Status Filter Pills */}
+            <StatusFilterGroup
+              options={[
+                { id: "ALL", label: "All Statuses", count: items.length },
+                {
+                  id: "PENDING",
+                  label: "Pending",
+                  token: "PENDING",
+                  count: pendingCount,
+                },
+                {
+                  id: "APPROVED",
+                  label: "Approved",
+                  token: "APPROVED",
+                  count: doneCount,
+                },
+                {
+                  id: "REJECTED",
+                  label: "Rejected",
+                  token: "REJECTED",
+                  count: rejectedCount,
+                },
+              ]}
+              value={selectedStatus}
+              onChange={(st) => setSelectedStatus(st)}
+            />
 
             {/* Search */}
             <div className="w-full lg:w-72">
@@ -517,7 +499,10 @@ export function MasterDataRequests() {
               </div>
               <div>
                 <span className="text-muted-foreground block mb-0.5">Status</span>
-                <span className="font-semibold text-foreground">{selectedDetail.status}</span>
+                <StatusBadge
+                  status={selectedDetail.status}
+                  label={selectedDetail.status === "DONE" ? "Approved" : undefined}
+                />
               </div>
               <div>
                 <span className="text-muted-foreground block mb-0.5">Scope</span>

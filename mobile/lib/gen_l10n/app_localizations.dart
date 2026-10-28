@@ -524,6 +524,30 @@ abstract class AppLocalizations {
   /// **'All'**
   String get filterAll;
 
+  /// No description provided for @filterPocketCashOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Only'**
+  String get filterPocketCashOnly;
+
+  /// No description provided for @filterPocketBankOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank Accounts Only'**
+  String get filterPocketBankOnly;
+
+  /// No description provided for @filterPocketEwalletOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'E-Wallets Only'**
+  String get filterPocketEwalletOnly;
+
+  /// No description provided for @filterHasReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Has Receipt'**
+  String get filterHasReceipt;
+
   /// No description provided for @recurringTitle.
   ///
   /// In en, this message translates to:
@@ -1003,6 +1027,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synced offline operations'**
   String get syncedOfflineOperations;
+
+  /// No description provided for @billsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills & Subscriptions'**
+  String get billsTitle;
+
+  /// No description provided for @billsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get billsActive;
+
+  /// No description provided for @billsPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get billsPaused;
+
+  /// No description provided for @billsCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get billsCancelled;
+
+  /// No description provided for @billsExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get billsExpired;
+
+  /// No description provided for @billsStateNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply to today and future unpaid occurrences. Earlier overdue bills and recorded payments stay in history. This does not cancel a provider contract or move money.'**
+  String get billsStateNotice;
+
+  /// No description provided for @billsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get billsConfirm;
+
+  /// No description provided for @billsLinkNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an existing completed expense that paid this bill. Linking records your confirmation only: no new transaction, no bank payment, no balance change. One transaction can settle one occurrence.'**
+  String get billsLinkNotice;
+
+  /// No description provided for @billsNoPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'No unlinked completed IDR expenses with a valid pocket found.'**
+  String get billsNoPayments;
+
+  /// No description provided for @billsLinkPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Link recorded payment'**
+  String get billsLinkPayment;
+
+  /// No description provided for @billsExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected'**
+  String get billsExpected;
+
+  /// No description provided for @billsActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get billsActual;
+
+  /// No description provided for @billsVariance.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get billsVariance;
+
+  /// No description provided for @billsRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh bills'**
+  String get billsRefresh;
+
+  /// No description provided for @billsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add bill or subscription'**
+  String get billsAdd;
+
+  /// No description provided for @billsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get billsRetry;
+
+  /// No description provided for @billsNoAutopay.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning only. Peggy never pays these bills automatically. IDR bills only; calendar bills without a pocket are assumed IDR. Bills tied to foreign-currency pockets stay in the financial calendar.'**
+  String get billsNoAutopay;
+
+  /// No description provided for @billsMonthlyEquivalent.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly recurring equivalent'**
+  String get billsMonthlyEquivalent;
+
+  /// No description provided for @billsAnnualEquivalent.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual recurring equivalent'**
+  String get billsAnnualEquivalent;
+
+  /// No description provided for @billsCommittedMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid commitments this month'**
+  String get billsCommittedMonth;
+
+  /// No description provided for @billsOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get billsOverdue;
+
+  /// No description provided for @billsSummaryNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring equivalents cover active contracts only: annual / 12, weekly × 52 / 12, daily × 365 / 12. They are estimates, not this month\'s invoice total. One-off bills count only in dated commitments.'**
+  String get billsSummaryNotice;
+
+  /// No description provided for @billsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search bills'**
+  String get billsSearch;
+
+  /// No description provided for @billsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses'**
+  String get billsAll;
+
+  /// No description provided for @billsUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get billsUpcoming;
+
+  /// No description provided for @billsContracts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contracts'**
+  String get billsContracts;
+
+  /// No description provided for @billsPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment history'**
+  String get billsPayments;
+
+  /// No description provided for @billsCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment calendar'**
+  String get billsCalendar;
+
+  /// No description provided for @billsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching bills.'**
+  String get billsEmpty;
+
+  /// No description provided for @billsPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get billsPause;
+
+  /// No description provided for @billsResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get billsResume;
+
+  /// No description provided for @billsCancelContract.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel tracking'**
+  String get billsCancelContract;
+
+  /// No description provided for @billsExpire.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark expired'**
+  String get billsExpire;
+
+  /// No description provided for @billsChangePrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Change expected price'**
+  String get billsChangePrice;
+
+  /// No description provided for @billsPriceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Price-change history'**
+  String get billsPriceHistory;
+
+  /// No description provided for @billsNoPriceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded price changes for this existing bill.'**
+  String get billsNoPriceHistory;
+
+  /// No description provided for @billsMissingPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing, voided or deleted payment; review ledger'**
+  String get billsMissingPayment;
+
+  /// No description provided for @billsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill name'**
+  String get billsName;
+
+  /// No description provided for @billsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and a finite positive amount.'**
+  String get billsInvalid;
+
+  /// No description provided for @billsBill.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill'**
+  String get billsBill;
+
+  /// No description provided for @billsSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get billsSubscription;
+
+  /// No description provided for @billsOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'One-off'**
+  String get billsOnce;
+
+  /// No description provided for @billsWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get billsWeekly;
+
+  /// No description provided for @billsMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get billsMonthly;
+
+  /// No description provided for @billsYearly.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get billsYearly;
+
+  /// No description provided for @billsDueDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Next due date'**
+  String get billsDueDate;
+
+  /// No description provided for @billsReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get billsReminder;
+
+  /// No description provided for @billsDaysBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'days before'**
+  String get billsDaysBefore;
+
+  /// No description provided for @billsReminderNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app reminders are checked on launch, resume and while Peggy is open. No closed-app alarm or provider payment is scheduled.'**
+  String get billsReminderNotice;
+
+  /// No description provided for @billsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save plan'**
+  String get billsSave;
+
+  /// No description provided for @billsPriceNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective today for unpaid, non-exception occurrences. Paid history and older overdue amounts stay unchanged.'**
+  String get billsPriceNotice;
+
+  /// No description provided for @billsReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill due'**
+  String get billsReminderTitle;
+
+  /// No description provided for @billsOverdueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue bill'**
+  String get billsOverdueTitle;
 }
 
 class _AppLocalizationsDelegate

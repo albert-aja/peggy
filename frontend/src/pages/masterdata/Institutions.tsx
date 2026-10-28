@@ -1,7 +1,6 @@
 import {
   useEffect,
   useState,
-  useRef,
   type FormEvent,
   type ChangeEvent,
 } from "react";
@@ -27,17 +26,22 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AlertCircle, Plus } from "lucide-react";
 import { ExportExcelButton } from "../../components/ExportExcelButton";
 import { exportToExcel, formatInstitutionsForExport, getExportDateSuffix } from "../../lib/excelExport";
+import { SmartphoneMockupPreview } from "../../components/masterdata/SmartphoneMockupPreview";
+import { IconAssetPicker } from "../../components/masterdata/IconAssetPicker";
+import { prepareIcon, iconPreviewSource } from "../../lib/iconAssets";
 
 interface InstitutionFormFields {
   name: string;
   code?: string;
   institution_type_id?: string;
+  color?: string;
 }
 
 const defaultFormData: InstitutionFormFields = {
   name: "",
   code: "",
   institution_type_id: "",
+  color: "#2563EB",
 };
 
 export function Institutions() {
@@ -71,9 +75,8 @@ export function Institutions() {
     string | number | null
   >(null);
   const [imagePreview, setImagePreview] = useState<string>("");
-  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [iconBusy, setIconBusy] = useState(false);
   const [codeAutoSync, setCodeAutoSync] = useState(true);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const toSlug = (value: string) =>
     value
@@ -95,14 +98,14 @@ export function Institutions() {
     setEditingItem(null);
     setFormData(defaultFormData);
     setImagePreview("");
-    setLogoFile(null);
+    setIconBusy(false);
     setCodeAutoSync(true);
     setSubmitError("");
     setIsModalOpen(true);
   };
 
   const getInstitutionTypeName = (id?: string) => {
-    const t = institutionTypes.find((t) => t.id === id);
+    const t = institutionTypes.find((t) => t.id === id || t.name.toLowerCase() === id?.toLowerCase());
     return t ? t.name : id || "";
   };
 
@@ -111,10 +114,11 @@ export function Institutions() {
     setFormData({
       name: item.name || "",
       code: item.code || "",
-      institution_type_id: item.institution_type_id || "",
+      institution_type_id: item.institution_type_id || item.type || "",
+      color: "#2563EB",
     });
     setImagePreview(item.icon_logo || "");
-    setLogoFile(null);
+    setIconBusy(false);
     setCodeAutoSync(false);
     setSubmitError("");
     setIsModalOpen(true);
@@ -138,15 +142,18 @@ export function Institutions() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (iconBusy) return;
     setSubmitLoading(true);
     setSubmitError("");
     try {
-      const fd = new FormData();
-      fd.append("name", formData.name);
-      if (formData.code) fd.append("code", formData.code);
-      if (formData.institution_type_id)
-        fd.append("institution_type_id", formData.institution_type_id);
-      if (logoFile) fd.append("icon_logo", logoFile);
+      const fd = {
+        name: formData.name,
+        code: formData.code ?? "",
+        type: institutionTypes.find(type => type.id === formData.institution_type_id)?.name.toLowerCase()
+          ?? (formData.institution_type_id || editingItem?.type || "bank"),
+        itemOrder: editingItem?.itemOrder ?? 0,
+        iconLogo: await prepareIcon(imagePreview, editingItem?.icon_logo),
+      };
       if (editingItem) {
         await updateItem(editingItem.id, fd);
       } else {
@@ -155,12 +162,10 @@ export function Institutions() {
       setIsModalOpen(false);
       setFormData(defaultFormData);
       setImagePreview("");
-      setLogoFile(null);
+      setIconBusy(false);
     } catch (err) {
-      setSubmitError(
-        (err as Error).message ||
-          t("common.anErrorOccurred", { defaultValue: "An error occurred" }),
-      );
+      const message = err instanceof Error ? err.message : "common.anErrorOccurred";
+      setSubmitError(t(message, { defaultValue: message }));
     } finally {
       setSubmitLoading(false);
     }
@@ -174,6 +179,9 @@ export function Institutions() {
     },
     { key: "name", label: "Name", sortable: true },
     { key: "code", label: "Code", sortable: true },
+    { key: "icon_logo", label: t("iconAssets.preview"), render: value => typeof value === "string" && value
+      ? <img src={iconPreviewSource(value)} alt={t("iconAssets.preview")} className="h-8 w-8 object-contain" />
+      : "-" },
     {
       key: "institution_type_id",
       label: "Type",
@@ -279,130 +287,128 @@ export function Institutions() {
             ? t("common.edit") + " " + t("menu.institutions")
             : t("common.add") + " " + t("menu.institutions")
         }
-        size="md"
+        size="4xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {submitError && (
-            <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
-              <p className="text-sm text-destructive">{submitError}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Form Side */}
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-4">
+            {submitError && (
+              <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
+                <p className="text-sm text-destructive">{submitError}</p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Name *</label>
+              <Input
+                type="text"
+                value={formData.name}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  const name = e.target.value;
+                  setFormData((prev) => ({
+                    ...prev,
+                    name,
+                    ...(codeAutoSync ? { code: toSlug(name) } : {}),
+                  }));
+                }}
+                placeholder="Enter institution name (e.g. Bank Central Asia)"
+                required
+              />
             </div>
-          )}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Name *</label>
-            <Input
-              type="text"
-              value={formData.name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const name = e.target.value;
-                setFormData((prev) => ({
-                  ...prev,
-                  name,
-                  ...(codeAutoSync ? { code: toSlug(name) } : {}),
-                }));
-              }}
-              placeholder="Enter institution name"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Code</label>
-            <Input
-              type="text"
-              value={formData.code}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                setCodeAutoSync(false);
-                setFormData({ ...formData, code: e.target.value });
-              }}
-              placeholder="Institution code"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Institution Type</label>
-            <select
-              value={formData.institution_type_id}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                setFormData({
-                  ...formData,
-                  institution_type_id: e.target.value,
-                })
-              }
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="">Select institution type</option>
-              {institutionTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Icon / Logo</label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                setLogoFile(file);
-                setImagePreview(URL.createObjectURL(file));
-              }}
-            />
-            <div className="flex items-center gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Code</label>
+              <Input
+                type="text"
+                value={formData.code}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  setCodeAutoSync(false);
+                  setFormData({ ...formData, code: e.target.value });
+                }}
+                placeholder="Institution code (e.g. BCA, MANDIRI)"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Institution Type</label>
+              <select
+                value={formData.institution_type_id}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                  setFormData({
+                    ...formData,
+                    institution_type_id: e.target.value,
+                  })
+                }
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">Select institution type</option>
+                {institutionTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Brand / Theme Hex Color Picker */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Brand Hex Color</label>
+                <span className="text-xs font-mono text-muted-foreground">{formData.color || "#2563EB"}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={formData.color || "#2563EB"}
+                  onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                  className="w-10 h-10 rounded-lg cursor-pointer border border-input p-1 bg-background flex-shrink-0"
+                />
+                <Input
+                  type="text"
+                  value={formData.color || "#2563EB"}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setFormData({ ...formData, color: e.target.value })
+                  }
+                  placeholder="#2563EB"
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <IconAssetPicker value={imagePreview} onChange={setImagePreview} onBusyChange={setIconBusy} />
+
+            <div className="flex gap-2 justify-end pt-4 border-t border-border/40">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => setIsModalOpen(false)}
+                disabled={submitLoading}
               >
-                Choose Image
+                {t("common.cancel")}
               </Button>
-              {imagePreview && (
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline"
-                  onClick={() => {
-                    setImagePreview("");
-                    setLogoFile(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                >
-                  Remove
-                </button>
-              )}
+              <Button
+                type="submit"
+                disabled={submitLoading || iconBusy || !formData.name.trim()}
+              >
+                {submitLoading
+                  ? t("common.saving")
+                  : editingItem
+                    ? t("common.update")
+                    : t("common.create")}
+              </Button>
             </div>
-            {imagePreview && (
-              <div className="mt-2 rounded-md border border-input overflow-hidden w-24 h-24 flex items-center justify-center bg-muted">
-                <img
-                  src={imagePreview}
-                  alt="Preview"
-                  className="object-contain w-full h-full"
-                />
-              </div>
-            )}
+          </form>
+
+          {/* Real-time Smartphone Canvas Mockup */}
+          <div className="lg:col-span-5 flex justify-center sticky top-0 bg-muted/20 p-4 rounded-2xl border border-border/40">
+            <SmartphoneMockupPreview
+              mode="institution"
+              name={formData.name}
+              code={formData.code}
+              institutionType={getInstitutionTypeName(formData.institution_type_id)}
+              icon={imagePreview}
+              color={formData.color || "#2563EB"}
+              onColorChange={(hex) => setFormData({ ...formData, color: hex })}
+            />
           </div>
-          <div className="flex gap-2 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsModalOpen(false)}
-              disabled={submitLoading}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              disabled={submitLoading || !formData.name.trim()}
-            >
-              {submitLoading
-                ? t("common.saving")
-                : editingItem
-                  ? t("common.update")
-                  : t("common.create")}
-            </Button>
-          </div>
-        </form>
+        </div>
       </Modal>
       <ConfirmDialog
         isOpen={confirmOpen}

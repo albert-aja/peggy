@@ -24,6 +24,11 @@ import 'package:peggy/presentation/screens/settings_screen.dart';
 import 'package:peggy/presentation/screens/support_center_screen.dart';
 import 'package:peggy/presentation/screens/bill_splitter_screen.dart';
 import 'package:peggy/presentation/screens/transaction_detail_screen.dart';
+import 'package:peggy/presentation/screens/economy_news_screen.dart';
+import 'package:peggy/presentation/screens/education_path_screen.dart';
+import 'package:peggy/presentation/screens/feature_center_screen.dart';
+import 'package:peggy/core/feature_registry/feature_registry.dart';
+import 'package:peggy/core/feature_registry/widgets/feature_gate_sheet.dart';
 
 enum DeepLinkDispatchStatus {
   dispatched,
@@ -199,14 +204,21 @@ class DeepLinkService {
           break;
 
         case DeepLinkType.currency:
-          await Navigator.of(targetContext).push(
-            MaterialPageRoute(
-              builder: (ctx) => CurrencyExchangeScreen(
-                initialFrom: action.fromCurrency,
-                initialTo: action.toCurrency,
+          if (!FeatureRegistry().isModuleActive('financial_intelligence')) {
+            final mod = FeatureRegistry().getModule('financial_intelligence');
+            if (mod != null && targetContext.mounted) {
+              await FeatureGateSheet.show(targetContext, module: mod);
+            }
+          } else if (targetContext.mounted) {
+            await Navigator.of(targetContext).push(
+              MaterialPageRoute(
+                builder: (ctx) => CurrencyExchangeScreen(
+                  initialFrom: action.fromCurrency,
+                  initialTo: action.toCurrency,
+                ),
               ),
-            ),
-          );
+            );
+          }
           break;
 
         case DeepLinkType.notifications:
@@ -234,11 +246,56 @@ class DeepLinkService {
           break;
 
         case DeepLinkType.aquascape:
+          if (!FeatureRegistry().isModuleActive('aquascape')) {
+            final mod = FeatureRegistry().getModule('aquascape');
+            if (mod != null && targetContext.mounted) {
+              await FeatureGateSheet.show(targetContext, module: mod);
+            }
+          } else if (targetContext.mounted) {
+            await Navigator.of(targetContext).push(
+              MaterialPageRoute(
+                builder: (ctx) => AquascapeMainScreen(onOpenDlcManager: () {}),
+              ),
+            );
+          }
+          break;
+
+        case DeepLinkType.featureCenter:
           await Navigator.of(targetContext).push(
             MaterialPageRoute(
-              builder: (ctx) => AquascapeMainScreen(onOpenDlcManager: () {}),
+              builder: (ctx) => const FeatureCenterScreen(),
             ),
           );
+          break;
+
+        case DeepLinkType.news:
+          if (!FeatureRegistry().isModuleActive('financial_news')) {
+            final mod = FeatureRegistry().getModule('financial_news');
+            if (mod != null && targetContext.mounted) {
+              await FeatureGateSheet.show(targetContext, module: mod);
+            }
+          } else if (targetContext.mounted) {
+            await Navigator.of(targetContext).push(
+              MaterialPageRoute(
+                builder: (ctx) => const EconomyNewsScreen(),
+              ),
+            );
+          }
+          break;
+
+        case DeepLinkType.learning:
+          if (!FeatureRegistry().isModuleActive('financial_learning')) {
+            final mod = FeatureRegistry().getModule('financial_learning');
+            if (mod != null && targetContext.mounted) {
+              await FeatureGateSheet.show(targetContext, module: mod);
+            }
+          } else if (targetContext.mounted) {
+            await Navigator.of(targetContext).push(
+              MaterialPageRoute(
+                builder: (ctx) => const EducationPathScreen(),
+              ),
+            );
+          }
           break;
 
         case DeepLinkType.search:

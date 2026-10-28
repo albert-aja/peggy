@@ -18,6 +18,9 @@ enum DeepLinkType {
   search,
   playground,
   billSplit,
+  featureCenter,
+  news,
+  learning,
   unknown,
 }
 
@@ -218,6 +221,23 @@ class DeepLinkAction {
         type = DeepLinkType.aquascape;
         break;
 
+      case 'feature-center':
+      case 'feature_center':
+      case 'features':
+      case 'modules':
+        type = DeepLinkType.featureCenter;
+        break;
+
+      case 'news':
+      case 'economy-news':
+        type = DeepLinkType.news;
+        break;
+
+      case 'learning':
+      case 'education':
+        type = DeepLinkType.learning;
+        break;
+
       case 'search':
         type = DeepLinkType.search;
         break;
@@ -315,6 +335,15 @@ class DeepLinkAction {
       case DeepLinkType.billSplit:
         host = 'bill-split';
         break;
+      case DeepLinkType.featureCenter:
+        host = 'feature-center';
+        break;
+      case DeepLinkType.news:
+        host = 'news';
+        break;
+      case DeepLinkType.learning:
+        host = 'learning';
+        break;
       case DeepLinkType.unknown:
         host = 'home';
         break;
@@ -404,6 +433,18 @@ class DeepLinkAction {
           h = 'bill-split';
           p = '';
           break;
+        case DeepLinkType.featureCenter:
+          h = 'feature-center';
+          p = '';
+          break;
+        case DeepLinkType.news:
+          h = 'news';
+          p = '';
+          break;
+        case DeepLinkType.learning:
+          h = 'learning';
+          p = '';
+          break;
         case DeepLinkType.unknown:
           h = 'home';
           p = '';
@@ -469,6 +510,15 @@ class DeepLinkAction {
       case DeepLinkType.billSplit:
         subpath = '/bill-split';
         break;
+      case DeepLinkType.featureCenter:
+        subpath = '/features';
+        break;
+      case DeepLinkType.news:
+        subpath = '/news';
+        break;
+      case DeepLinkType.learning:
+        subpath = '/learning';
+        break;
       case DeepLinkType.unknown:
         subpath = '/home';
         break;
@@ -514,6 +564,12 @@ class DeepLinkAction {
         return 'Deep Link Laboratory';
       case DeepLinkType.billSplit:
         return 'Multi-Payer Bill Splitter';
+      case DeepLinkType.featureCenter:
+        return 'Feature Center';
+      case DeepLinkType.news:
+        return 'Financial News';
+      case DeepLinkType.learning:
+        return 'Financial Education';
       case DeepLinkType.unknown:
         return 'Unknown Destination';
     }
@@ -553,6 +609,12 @@ class DeepLinkAction {
         return Icons.hub_outlined;
       case DeepLinkType.billSplit:
         return Icons.receipt_long_outlined;
+      case DeepLinkType.featureCenter:
+        return Icons.extension;
+      case DeepLinkType.news:
+        return Icons.newspaper;
+      case DeepLinkType.learning:
+        return Icons.school;
       case DeepLinkType.unknown:
         return Icons.help_outline;
     }

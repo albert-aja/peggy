@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,12 @@ import 'package:peggy/domain/services/goal_service.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/goal_milestone_detail_sheet.dart';
+import 'package:peggy/domain/services/local_workflow_memory.dart';
+import 'package:peggy/domain/services/supabase_auth_service.dart';
+import 'package:peggy/presentation/screens/local_personalization_screen.dart';
+import 'package:peggy/presentation/screens/zero_base_budget_wizard_screen.dart';
+import 'package:peggy/presentation/widgets/zero_base_budget_card.dart';
+import 'package:uuid/uuid.dart';
 
 class BudgetGoalScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -31,6 +38,49 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
   bool _isLoading = true;
   bool _isLoadingGoals = true;
   String _selectedGoalFilter = 'all'; // 'all', 'shared', 'wishlist', 'saving', 'purchased'
+  Map<String, double> _categoryWeights = {};
+  Map<String, double> _goalWeights = {};
+  String? _preferenceScope;
+  bool _personalizedOrder = false;
+
+  Future<void> _loadChoiceOrder() async {
+    final scope = SupabaseAuthService().currentUserId;
+    final memory = LocalWorkflowMemory(userScope: scope);
+    try {
+      final categories = await memory.choiceWeights('budget_category');
+      final goals = await memory.choiceWeights('allocation_target');
+      if (!mounted || SupabaseAuthService().currentUserId != scope) return;
+      setState(() {
+        _preferenceScope = scope;
+        _categoryWeights = categories;
+        _goalWeights = goals;
+      });
+    } on Exception catch (error) {
+      debugPrint('Local budget ordering unavailable: ${error.runtimeType}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Local choice ordering unavailable; original order retained.')));
+      }
+    }
+  }
+
+  List<T> _ordered<T>(Iterable<T> items, String Function(T) id,
+      Map<String, double> weights) {
+    final result = items.toList();
+    if (!_personalizedOrder ||
+        SupabaseAuthService().currentUserId != _preferenceScope) {
+      return result;
+    }
+    final original = {for (var i = 0; i < result.length; i++) id(result[i]): i};
+    result.sort((a, b) {
+      final left = weights[id(a)] ?? 0;
+      final right = weights[id(b)] ?? 0;
+      final compared = (right >= 3 ? right : 0)
+          .compareTo(left >= 3 ? left : 0);
+      return compared != 0 ? compared : original[id(a)]!.compareTo(original[id(b)]!);
+    });
+    return result;
+  }
 
   @override
   void initState() {
@@ -42,6 +92,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
     _goalService.addListener(_onGoalsUpdated);
     _loadBudgets();
     _loadGoals();
+    _loadChoiceOrder();
   }
 
   @override
@@ -97,6 +148,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
   }
 
   void _showSetBudgetDialog({CategoryBudgetReportItem? existing}) {
+    final draftScope = SupabaseAuthService().currentUserId;
     String selectedCatId = existing?.categoryId ?? 'food';
     final limitCtrl = TextEditingController(
       text: existing != null ? existing.monthlyLimit.toStringAsFixed(0) : '1500000',
@@ -222,16 +274,55 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (SupabaseAuthService().currentUserId != draftScope) {
+                    Navigator.pop(ctx);
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text('Account changed. Reopen this budget.')));
+                    return;
+                  }
                   final limit = double.tryParse(limitCtrl.text.trim());
-                  if (limit == null || limit <= 0) return;
+                  if (limit == null || !limit.isFinite || limit <= 0) {
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text('Enter a positive finite budget limit.')));
+                    return;
+                  }
                   Navigator.pop(ctx);
-                  await _budgetService.setBudget(
-                    categoryId: selectedCatId,
-                    monthlyLimit: limit,
-                    rollover: rollover,
-                    warningThreshold: warningPct,
-                  );
-                  _loadBudgets();
+                  final scope = SupabaseAuthService().currentUserId;
+                  final eventId = const Uuid().v4();
+                  try {
+                    await _budgetService.setBudget(
+                      categoryId: selectedCatId,
+                      monthlyLimit: limit,
+                      rollover: rollover,
+                      warningThreshold: warningPct,
+                    );
+                  } on Exception catch (error) {
+                    debugPrint('Budget save failed: ${error.runtimeType}');
+                    if (mounted) {
+                      messenger.showSnackBar(const SnackBar(
+                          content: Text('Budget could not be saved. Try again.')));
+                    }
+                    return;
+                  }
+                  if (SupabaseAuthService().currentUserId == scope) {
+                    try {
+                      await LocalWorkflowMemory(userScope: scope).recordChoice(
+                          context: 'budget_category', value: selectedCatId,
+                          eventId: eventId);
+                    } on Exception catch (error) {
+                      debugPrint('Budget preference save failed: ${error.runtimeType}');
+                      if (mounted) {
+                        messenger.showSnackBar(
+                            const SnackBar(content: Text(
+                                'Budget saved; local preference could not be saved.')));
+                      }
+                    }
+                  }
+                  if (mounted) {
+                    _loadChoiceOrder();
+                    _loadBudgets();
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
@@ -573,15 +664,35 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
     );
   }
 
-  void _showAllocateDialog(Goal goal) {
+  Future<void> _showAllocateDialog(Goal goal) async {
     final controller = TextEditingController(
       text: goal.remainingAmount > 0
           ? (goal.remainingAmount > 500000 ? '500000' : goal.remainingAmount.toStringAsFixed(0))
           : '100000',
     );
     final pockets = _pocketService.getAll();
+    if (pockets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Create an available pocket before allocating funds.')));
+      return;
+    }
+    final scope = SupabaseAuthService().currentUserId;
+    List<String> suggestedSources = [];
+    try {
+      suggestedSources = await LocalWorkflowMemory(userScope: scope)
+          .rankedChoices('goal_source:${goal.id}',
+              pockets.where((p) => p.currency == goal.currency && !p.isShared)
+                  .map((p) => p.id).toSet());
+    } on Exception catch (error) {
+      debugPrint('Allocation suggestions unavailable: ${error.runtimeType}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Local allocation suggestions unavailable.')));
+      }
+    }
+    if (!mounted || SupabaseAuthService().currentUserId != scope) return;
     String? selectedPocketId = goal.pocketId;
-    if (selectedPocketId == null && pockets.isNotEmpty) {
+    if (!pockets.any((p) => p.id == selectedPocketId)) {
       selectedPocketId = pockets.first.id;
     }
 
@@ -606,6 +717,12 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                     style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
+                  for (final id in suggestedSources)
+                    TextButton(
+                      onPressed: () => setDialogState(() => selectedPocketId = id),
+                      child: Text('Use previously chosen source: '
+                          '${pockets.firstWhere((p) => p.id == id).name}'),
+                    ),
                   if (pockets.isNotEmpty) ...[
                     DropdownButtonFormField<String>(
                       value: selectedPocketId,
@@ -642,6 +759,12 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
               ElevatedButton(
                 onPressed: () async {
+                  if (SupabaseAuthService().currentUserId != scope) {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Account changed. Reopen this allocation.')));
+                    return;
+                  }
                   final amt = double.tryParse(controller.text.trim());
                   if (amt == null || amt <= 0) return;
 
@@ -651,16 +774,19 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                       amount: amt,
                       pocketId: selectedPocketId,
                     );
+                    if (!mounted || !ctx.mounted) return;
+                    _loadChoiceOrder();
                     Navigator.pop(ctx);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Virtually allocated Rp ${NumberFormat('#,###').format(amt)} to ${goal.title}!'),
+                          content: Text('Virtually allocated Rp ${PeepMask.fmt(NumberFormat('#,###'), amt)} to ${goal.title}!'),
                           behavior: SnackBarBehavior.floating,
                         ),
                       );
                     }
                   } catch (e) {
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Allocation failed: $e')),
                     );
@@ -720,7 +846,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Released Rp ${NumberFormat('#,###').format(amt)} from ${goal.title}'),
+                      content: Text('Released Rp ${PeepMask.fmt(NumberFormat('#,###'), amt)} from ${goal.title}'),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -830,6 +956,39 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
       appBar: AppBar(
         title: const Text('Budgets & Goals'),
         actions: [
+          IconButton(
+            tooltip: _personalizedOrder
+                ? 'Restore original ordering'
+                : 'Order by repeated saved choices',
+            icon: Icon(_personalizedOrder ? Icons.sort : Icons.sort_by_alpha),
+            onPressed: () async {
+              await _loadChoiceOrder();
+              if (mounted) setState(() => _personalizedOrder = !_personalizedOrder);
+            },
+          ),
+          IconButton(
+            tooltip: 'Local patterns and memory',
+            icon: const Icon(Icons.memory),
+            onPressed: () async {
+              await Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => const LocalPersonalizationScreen()));
+              if (mounted) _loadChoiceOrder();
+            },
+          ),
+          IconButton(
+            tooltip: 'Zero-Base Envelope Wizard',
+            icon: const Icon(Icons.auto_awesome_mosaic_rounded),
+            onPressed: () async {
+              final monthKey = DateFormat('yyyy-MM').format(_selectedMonth);
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ZeroBaseBudgetWizardScreen(initialMonthKey: monthKey),
+                ),
+              );
+              if (mounted) _loadBudgets();
+            },
+          ),
           if (isBudgetsTab)
             IconButton(
               icon: const Icon(Icons.file_download_outlined),
@@ -864,6 +1023,12 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                       // Month Navigator
                       _buildMonthNavigator(),
                       const SizedBox(height: 12),
+                      // Zero-Base Budget ("Envelope Sweep") Summary Card
+                      ZeroBaseBudgetCard(
+                        selectedMonth: _selectedMonth,
+                        onPlanUpdated: _loadBudgets,
+                      ),
+                      const SizedBox(height: 12),
                       // Summary Analytics Card
                       if (_report != null) _buildSummaryAnalyticsCard(symbol),
                       const SizedBox(height: 16),
@@ -887,7 +1052,9 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                           child: Center(child: Text('No budgets configured. Tap + to set a category budget.')),
                         )
                       else
-                        ..._report!.items.map((item) => _buildBudgetCard(item, symbol)),
+                        ..._ordered(_report!.items,
+                            (item) => item.categoryId, _categoryWeights)
+                            .map((item) => _buildBudgetCard(item, symbol)),
                     ],
                   ),
                 ),
@@ -925,6 +1092,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
         break;
     }
 
+    filtered = _ordered(filtered, (goal) => goal.id, _goalWeights);
     return RefreshIndicator(
       onRefresh: _loadGoals,
       child: ListView(

@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -523,7 +524,7 @@ class _BalanceReconciliationScreenState extends State<BalanceReconciliationScree
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Duplicate Entry?'),
         content: Text(
-          'Are you sure you want to delete "${tx.title}" (${_selectedPocket.currencySymbol} ${NumberFormat("#,###").format(tx.amount)})?\n\nThis will reverse its balance effect and help reconcile ${_selectedPocket.name}.',
+          'Are you sure you want to delete "${tx.title}" (${_selectedPocket.currencySymbol} ${PeepMask.fmt(NumberFormat("#,###"), tx.amount)})?\n\nThis will reverse its balance effect and help reconcile ${_selectedPocket.name}.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),

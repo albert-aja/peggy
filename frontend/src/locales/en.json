@@ -1,4 +1,19 @@
 {
+  "tagging": {
+    "report": "Spending by #Tag",
+    "refresh": "Refresh",
+    "loading": "Loading transactions...",
+    "mode": "Tag match mode",
+    "any": "Any tag",
+    "all": "All tags",
+    "export": "Export CSV",
+    "overlap": "Multi-tag transactions count under each tag; totals can overlap.",
+    "empty": "No tagged transactions match.",
+    "tag": "Tag",
+    "count": "Transactions",
+    "expense": "Expense",
+    "income": "Income"
+  },
   "categories": {
     "anErrorOccurred": "An error occurred",
     "columns": {
@@ -449,5 +464,41 @@
     "tableTitle": "Translations",
     "title": "Translation Editor",
     "unsavedChanges": "Unsaved changes"
+  },
+  "iconAssets": {
+    "title": "Icon asset library",
+    "help": "Choose an icon or import SVG. Only static paths and basic shapes are kept. SVG is fitted to 24 by 24; PNG/JPEG imports: 512 KiB, 1024 by 1024 maximum.",
+    "search": "Search icons",
+    "select": "Select {{name}} icon",
+    "upload": "Import SVG, PNG or JPEG",
+    "markup": "Paste SVG markup",
+    "sanitize": "Sanitize and use",
+    "clear": "Clear icon / draft",
+    "preview": "Validated icon preview",
+    "validating": "Sanitizing and checking image rendering...",
+    "removed": "Removed unsupported content: {{items}}",
+    "retry": "Reload library",
+    "tooLarge": "Icon exceeds the import size limit.",
+    "fileType": "Only SVG, PNG and JPEG files are supported.",
+    "fileReadFailed": "Could not read the selected icon.",
+    "renderFailed": "Icon failed the image rendering check.",
+    "invalidResponse": "Invalid response from the icon service.",
+    "importSvg": "Import SVG markup instead of an external SVG link."
+  },
+  "copy": {
+    "copy": "Copy",
+    "copyLabel": "Copy {{label}}",
+    "copied": "Copied!",
+    "copyFailed": "Copy failed",
+    "copyAll": "Copy all {{count}} {{label}}",
+    "allCopied": "Copied {{count}} {{label}}!",
+    "maskedTooltip": "Masked sensitive reference - click to copy full value",
+    "copyRaw": "Copy raw",
+    "copyHash": "Copy with # prefix",
+    "copyLink": "Copy link to record",
+    "chooseFormat": "Choose copy format",
+    "hideSensitive": "Mask sensitive reference",
+    "revealSensitive": "Masked sensitive reference - click to reveal",
+    "rowShortcut": "Focus row, then Alt+Shift+C to copy its ID"
   }
 }

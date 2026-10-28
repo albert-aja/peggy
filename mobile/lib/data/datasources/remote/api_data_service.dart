@@ -3,6 +3,53 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:peggy/core/network/api_client.dart';
 
+enum EntryEligibilityFailureKind { unreachable, denied, error }
+
+/// Entry-eligibility failure. Only [EntryEligibilityFailureKind.unreachable]
+/// (no HTTP response at all) may enable the owner-only offline entry path;
+/// explicit denials and every other server/client error fail closed.
+class EntryEligibilityFailure implements Exception {
+  final EntryEligibilityFailureKind kind;
+  final int? statusCode;
+  final String message;
+
+  const EntryEligibilityFailure(this.kind, this.message, {this.statusCode});
+
+  bool get serverUnreachable => kind == EntryEligibilityFailureKind.unreachable;
+  bool get explicitDenial => kind == EntryEligibilityFailureKind.denied;
+
+  static const _deniedStatuses = {401, 403, 404};
+
+  factory EntryEligibilityFailure.fromDio(DioException e, String message) {
+    final status = e.response?.statusCode;
+    if (status != null) {
+      return EntryEligibilityFailure(
+        _deniedStatuses.contains(status)
+            ? EntryEligibilityFailureKind.denied
+            : EntryEligibilityFailureKind.error,
+        message,
+        statusCode: status,
+      );
+    }
+    final unreachable = switch (e.type) {
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => true,
+      _ => false,
+    };
+    return EntryEligibilityFailure(
+      unreachable
+          ? EntryEligibilityFailureKind.unreachable
+          : EntryEligibilityFailureKind.error,
+      message,
+    );
+  }
+
+  @override
+  String toString() => message;
+}
+
 /// Remote data source for all data operations.
 ///
 /// Communicates with the Peggy Go backend instead of hitting Supabase
@@ -176,7 +223,7 @@ class ApiDataService {
     }
   }
 
-  /// The server checks ownership for this uncached single-pocket route.
+  /// Owner-only metadata route. This is not transaction-entry authorization.
   Future<Map<String, dynamic>> getOwnedPocket(String id) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>('/pockets/$id');
@@ -184,6 +231,46 @@ class ApiDataService {
       return response.data!;
     } on DioException catch (e) {
       throw _handleError(e, 'Could not verify pocket access');
+    }
+  }
+
+  /// Always consults the server; a cached pocket is not an authorization grant.
+  Future<Map<String, dynamic>> getPocketEntryEligibility(
+    String id, {
+    required String transactionType,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/pockets/$id/entry-eligibility',
+        queryParameters: {'type': transactionType},
+        options: Options(headers: {'Cache-Control': 'no-cache, no-store'}),
+      );
+      if (response.data == null)
+        throw StateError('Eligibility response is empty');
+      return response.data!;
+    } on DioException catch (e) {
+      throw EntryEligibilityFailure.fromDio(
+        e,
+        _handleError(e, 'Could not verify pocket entry access'),
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getEntryEligiblePockets({
+    required String transactionType,
+  }) async {
+    try {
+      final response = await _dio.get<List<dynamic>>(
+        '/pockets/entry-eligible',
+        queryParameters: {'type': transactionType},
+        options: Options(headers: {'Cache-Control': 'no-cache, no-store'}),
+      );
+      return (response.data ?? []).cast<Map<String, dynamic>>();
+    } on DioException catch (e) {
+      throw EntryEligibilityFailure.fromDio(
+        e,
+        _handleError(e, 'Could not load eligible pockets'),
+      );
     }
   }
 

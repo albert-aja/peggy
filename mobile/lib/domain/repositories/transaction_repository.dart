@@ -5,6 +5,14 @@ import 'package:peggy/data/models/transaction_category_split.dart';
 
 /// Abstract contract for transaction storage, outbox queuing, and synchronization.
 abstract class ITransactionRepository {
+  /// Atomically writes note-only edits, their audit entries and sync operations.
+  Future<void> updateNotesBatch(
+    List<Transaction> originals,
+    List<Transaction> updates,
+    List<SyncOutboxItem> outbox,
+    List<TransactionAuditEntry> audit,
+  );
+
   /// Retrieve transactions for a user with optional limit and offset pagination
   Future<List<Transaction>> getTransactions(
     String userId, {
@@ -105,4 +113,3 @@ abstract class ITransactionRepository {
   /// Save or replace category splits for a specific transaction
   Future<void> saveSplits(String transactionId, List<TransactionCategorySplit> splits);
 }
-

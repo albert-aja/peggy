@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/data/models/pocket.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/data/models/transaction.dart';
@@ -11,6 +14,7 @@ class TransactionCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onDuplicate;
   final ValueChanged<String>? onTagTap;
+  final PocketType? pocketType;
 
   const TransactionCard({
     super.key,
@@ -19,6 +23,7 @@ class TransactionCard extends StatelessWidget {
     this.onDelete,
     this.onDuplicate,
     this.onTagTap,
+    this.pocketType,
   });
 
   @override
@@ -26,6 +31,10 @@ class TransactionCard extends StatelessWidget {
     final category = CategoryManager.getCategoryById(transaction.category);
     final isIncome = transaction.type == TransactionType.income;
     final l10n = AppLocalizations.of(context)!;
+    final resolvedPocketType = pocketType ??
+        (transaction.pocketId != null
+            ? PocketService().getPocketById(transaction.pocketId.toString())?.type
+            : null);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -46,14 +55,9 @@ class TransactionCard extends StatelessWidget {
                 backgroundColor: transaction.isSplit
                     ? Colors.deepPurple.withValues(alpha: 0.2)
                     : category.color.withValues(alpha: 0.2),
-                child: Icon(
-                  transaction.isSplit
-                      ? Icons.call_split_rounded
-                      : category.icon,
-                  color: transaction.isSplit
-                      ? Colors.deepPurpleAccent
-                      : category.color,
-                ),
+                child: transaction.isSplit
+                    ? const Icon(Icons.call_split_rounded, color: Colors.deepPurpleAccent)
+                    : CategoryIcon(category: category),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -110,9 +114,60 @@ class TransactionCard extends StatelessWidget {
                       ),
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        DateFormat('MMM dd, yyyy').format(transaction.date),
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            DateFormat('MMM dd, yyyy').format(transaction.date),
+                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          ),
+                          if (resolvedPocketType != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              key: ValueKey('tx_card_pocket_type_${transaction.id}'),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: _pocketTypeColor(resolvedPocketType).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: _pocketTypeColor(resolvedPocketType).withValues(alpha: 0.3),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _pocketTypeIcon(resolvedPocketType),
+                                    size: 11,
+                                    color: _pocketTypeColor(resolvedPocketType),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    _pocketTypeLabel(resolvedPocketType, l10n),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: _pocketTypeColor(resolvedPocketType),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (transaction.hasReceipt) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: l10n.filterHasReceipt,
+                              child: Icon(
+                                Icons.receipt_long,
+                                key: ValueKey('tx_card_receipt_${transaction.id}'),
+                                size: 13,
+                                color: Colors.blueGrey[600],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     if (transaction.tags.isNotEmpty)
@@ -292,5 +347,38 @@ class TransactionCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static IconData _pocketTypeIcon(PocketType type) {
+    switch (type) {
+      case PocketType.cash:
+        return Icons.payments_outlined;
+      case PocketType.bank:
+        return Icons.account_balance;
+      case PocketType.ewallet:
+        return Icons.smartphone;
+    }
+  }
+
+  static Color _pocketTypeColor(PocketType type) {
+    switch (type) {
+      case PocketType.cash:
+        return const Color(0xFF059669);
+      case PocketType.bank:
+        return const Color(0xFF2563EB);
+      case PocketType.ewallet:
+        return const Color(0xFF7C3AED);
+    }
+  }
+
+  static String _pocketTypeLabel(PocketType type, AppLocalizations l10n) {
+    switch (type) {
+      case PocketType.cash:
+        return l10n.pocketTypeCash;
+      case PocketType.bank:
+        return l10n.pocketTypeBank;
+      case PocketType.ewallet:
+        return l10n.pocketTypeEwallet;
+    }
   }
 }

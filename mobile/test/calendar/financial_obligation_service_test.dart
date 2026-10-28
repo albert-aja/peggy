@@ -29,6 +29,29 @@ void main() {
       await appDatabase.close();
     });
 
+    test('bill lifecycle exclusions reach cashflow, calendar markers and fulfillment', () async {
+      final date = DateTime(2026, 10, 20);
+      final ob = await service.createObligation(title: 'Paused internet',
+        type: ObligationType.subscription, direction: ObligationDirection.outflow,
+        amount: 100, dueDate: date);
+      await repository.updateObligation(ob.copyWith(status: ObligationStatus.paused));
+      expect(await service.getActiveDatesForMonth(DateTime(2026, 10)), isEmpty);
+      await expectLater(service.fulfillObligation(obligationId: ob.id, pocketId: 1), throwsStateError);
+      await expectLater(service.snoozeObligation(ob.id, DateTime(2026, 11)), throwsStateError);
+      await expectLater(service.unsnoozeObligation(ob.id), throwsStateError);
+      expect((await repository.getObligationById(ob.id))!.status, ObligationStatus.paused);
+      expect(await (await appDatabase.database).query('local_transactions'), isEmpty);
+    });
+
+    test('calendar-created monthly bills use original month-end anchor', () async {
+      await service.createObligation(title: 'Month-end subscription',
+        type: ObligationType.subscription, direction: ObligationDirection.outflow,
+        amount: 100, dueDate: DateTime(2026, 1, 31),
+        recurrenceRule: const RecurrenceRule(freq: RecurrenceFreq.monthly, count: 3));
+      expect((await service.getAllObligations()).map((ob) => ob.dueDate),
+        ['2026-01-31', '2026-02-28', '2026-03-31']);
+    });
+
     test('creates single obligation without touching transactions or pocket balances', () async {
       final ob = await service.createObligation(
         title: 'PLN Electricity Token',

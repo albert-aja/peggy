@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -458,7 +459,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
                       child: const Icon(Icons.account_balance_wallet, color: Colors.purple, size: 20),
                     ),
                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Balance: Rp ${NumberFormat('#,###', 'id_ID').format(p.balance)}'),
+                    subtitle: Text('Balance: Rp ${PeepMask.fmt(NumberFormat('#,###', 'id_ID'), p.balance)}'),
                     trailing: const Icon(Icons.check, size: 16),
                     onTap: () async {
                       Navigator.pop(ctx);

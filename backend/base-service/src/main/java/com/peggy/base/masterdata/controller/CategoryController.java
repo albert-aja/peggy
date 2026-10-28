@@ -5,6 +5,7 @@ import com.peggy.base.masterdata.converter.CategoryConverter;
 import com.peggy.base.masterdata.dto.CategoryDTO;
 import com.peggy.base.masterdata.entity.Category;
 import com.peggy.base.masterdata.service.CategoryService;
+import com.peggy.base.masterdata.support.SvgIconSanitizer;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class CategoryController {
 	@PostMapping
 	public BaseResponse<CategoryDTO> create(@Valid @RequestBody CategoryDTO dto) {
 		dto.setId(null);
+		dto.setSvgPath(SvgIconSanitizer.sanitizeReference(dto.getSvgPath()));
 		Category entity = categoryConverter.toEntity(dto);
 		categoryService.save(entity);
 		return BaseResponse.ok(categoryConverter.toDto(entity));
@@ -41,8 +43,12 @@ public class CategoryController {
 
 	@PutMapping("/{id}")
 	public BaseResponse<CategoryDTO> update(@PathVariable Long id, @Valid @RequestBody CategoryDTO dto) {
-		require(id);
+		Category existing = require(id);
 		dto.setId(id);
+		if (!java.util.Objects.equals(dto.getSvgPath(), existing.getSvgPath()) ||
+				(dto.getSvgPath() != null && dto.getSvgPath().trim().startsWith("<"))) {
+			dto.setSvgPath(SvgIconSanitizer.sanitizeReference(dto.getSvgPath()));
+		}
 		Category entity = categoryConverter.toEntity(dto);
 		categoryService.updateById(entity);
 		return BaseResponse.ok(categoryConverter.toDto(entity));

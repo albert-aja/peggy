@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -172,7 +173,7 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${widget.item.currencySymbol} ${NumberFormat('#,###.##').format(activePoint.price)} / ${widget.item.unit}',
+                  '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###.##'), activePoint.price)} / ${widget.item.unit}',
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 18,
@@ -256,9 +257,9 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildStatPill('LOW', '${widget.item.currencySymbol} ${NumberFormat('#,###').format(minPrice)}', Colors.greenAccent),
-            _buildStatPill('AVG', '${widget.item.currencySymbol} ${NumberFormat('#,###').format(avgPrice)}', Colors.amberAccent),
-            _buildStatPill('HIGH', '${widget.item.currencySymbol} ${NumberFormat('#,###').format(maxPrice)}', Colors.redAccent),
+            _buildStatPill('LOW', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), minPrice)}', Colors.greenAccent),
+            _buildStatPill('AVG', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), avgPrice)}', Colors.amberAccent),
+            _buildStatPill('HIGH', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), maxPrice)}', Colors.redAccent),
           ],
         ),
       ],

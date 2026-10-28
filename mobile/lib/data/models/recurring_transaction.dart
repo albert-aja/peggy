@@ -13,7 +13,6 @@ extension RecurringFrequencyX on RecurringFrequency {
   }
 }
 
-
 class RecurringTransaction {
   final String id;
   final String title;
@@ -27,6 +26,8 @@ class RecurringTransaction {
   final String? description;
   final DateTime? snoozedUntil;
   final DateTime? lastSkippedDate;
+  final int? pocketId;
+  final String? currency;
 
   const RecurringTransaction({
     required this.id,
@@ -41,6 +42,8 @@ class RecurringTransaction {
     this.description,
     this.snoozedUntil,
     this.lastSkippedDate,
+    this.pocketId,
+    this.currency,
   });
 
   bool get isSnoozed => snoozedUntil != null;
@@ -48,7 +51,8 @@ class RecurringTransaction {
   /// Effective date the rule is scheduled to execute (either snoozed date or regular cadence).
   DateTime get effectiveNextExecutionDate => snoozedUntil ?? nextExecutionDate;
 
-  bool get isDue => isActive && !effectiveNextExecutionDate.isAfter(DateTime.now());
+  bool get isDue =>
+      isActive && !effectiveNextExecutionDate.isAfter(DateTime.now());
 
   factory RecurringTransaction.fromJson(Map<String, dynamic> json) {
     return RecurringTransaction(
@@ -57,7 +61,9 @@ class RecurringTransaction {
       amount: (json['amount'] as num).toDouble(),
       type: json['type'] as String,
       category: json['category'] as String,
-      frequency: _frequencyFromString(json['frequency'] as String? ?? 'monthly'),
+      frequency: _frequencyFromString(
+        json['frequency'] as String? ?? 'monthly',
+      ),
       startDate: DateTime.parse(json['start_date'] as String),
       nextExecutionDate: DateTime.parse(json['next_execution_date'] as String),
       isActive: json['is_active'] as bool? ?? true,
@@ -68,6 +74,8 @@ class RecurringTransaction {
       lastSkippedDate: json['last_skipped_date'] != null
           ? DateTime.tryParse(json['last_skipped_date'] as String)
           : null,
+      pocketId: (json['pocket_id'] as num?)?.toInt(),
+      currency: json['currency'] as String?,
     );
   }
 
@@ -84,6 +92,8 @@ class RecurringTransaction {
     'description': description,
     'snoozed_until': snoozedUntil?.toIso8601String(),
     'last_skipped_date': lastSkippedDate?.toIso8601String(),
+    if (pocketId != null) 'pocket_id': pocketId,
+    if (currency != null) 'currency': currency,
   };
 
   RecurringTransaction copyWith({
@@ -100,6 +110,8 @@ class RecurringTransaction {
     DateTime? snoozedUntil,
     bool clearSnooze = false,
     DateTime? lastSkippedDate,
+    int? pocketId,
+    String? currency,
   }) {
     return RecurringTransaction(
       id: id ?? this.id,
@@ -114,6 +126,8 @@ class RecurringTransaction {
       description: description ?? this.description,
       snoozedUntil: clearSnooze ? null : (snoozedUntil ?? this.snoozedUntil),
       lastSkippedDate: lastSkippedDate ?? this.lastSkippedDate,
+      pocketId: pocketId ?? this.pocketId,
+      currency: currency ?? this.currency,
     );
   }
 

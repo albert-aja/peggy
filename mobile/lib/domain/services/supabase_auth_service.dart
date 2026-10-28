@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:peggy/domain/services/push_notification_service.dart';
+import 'package:peggy/domain/services/local_personalization_lifecycle.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseAuthService {
@@ -124,6 +125,7 @@ class SupabaseAuthService {
   /// Sign out
   Future<void> signOut() async {
     try {
+      await LocalPersonalizationLifecycle(userScope: currentUserId).beforeSignOut();
       await PushNotificationService().unregisterCurrentDevice();
       await _supabase.auth.signOut();
     } on AuthException catch (e) {

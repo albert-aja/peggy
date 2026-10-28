@@ -1,7 +1,10 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
+import 'package:peggy/presentation/widgets/tag_autocomplete.dart';
 import 'package:flutter/services.dart';
 import 'package:collection/collection.dart';
 import 'package:intl/intl.dart';
@@ -21,6 +24,7 @@ import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/merchant_service.dart';
 import 'package:peggy/domain/services/merchant_category_memory.dart';
 import 'package:peggy/domain/services/entry_preference_memory.dart';
+import 'package:peggy/domain/services/personalization_metrics.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/domain/services/receipt_ocr_service.dart';
 import 'package:peggy/domain/services/ai/gemini_ai_service.dart';
@@ -44,9 +48,12 @@ import 'package:peggy/presentation/widgets/category_split_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/data/models/pocket.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
+import 'package:peggy/domain/services/offline_entry_pocket_cache.dart';
 import 'package:peggy/domain/models/money_availability_summary.dart';
 import 'package:peggy/domain/services/money_availability_service.dart';
 import 'package:peggy/domain/services/step_up_auth_service.dart';
+import 'package:peggy/data/models/auto_categorization_rule.dart';
+import 'package:peggy/domain/services/auto_categorization_rule_service.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? transaction;
@@ -104,6 +111,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final InstitutionService _institutionService = InstitutionService();
 
   List<Pocket> _pockets = [];
+  final OfflineEntryPocketCache _offlineEntryPocketCache =
+      const OfflineEntryPocketCache();
+  bool _entryPocketsOffline = false;
   List<Category> _categories = [];
   List<InstitutionModel> _institutions = [];
   List<Map<String, dynamic>> _merchantCandidates = [];
@@ -115,6 +125,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _memoryDecaySaving = false;
   int _memorySettingsRevision = 0;
   int _merchantQueryRevision = 0;
+  final Stopwatch _entryWatch = Stopwatch();
+  String? _metricsScope;
+  bool _metricsLookupDone = false;
+  bool _metricsCompleted = false;
+  int? _metricsShownRevision;
   String? _selectedInstitution;
   String? _attachmentUrl;
   ReceiptAttestation? _receiptAttestation;
@@ -133,6 +148,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   String? _detectedReceiptCurrency;
   double? _detectedReceiptForeignAmount;
   String? _detectedReceiptSymbol;
+  final AutoCategorizationRuleService _autoRuleService =
+      AutoCategorizationRuleService();
+  AutoCategorizationRule? _activeMatchedRule;
 
   String _getActiveCurrency() {
     if (_selectedPocketId != null) {
@@ -543,8 +561,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     key: ValueKey('recent_category_${category.id}'),
-                    avatar: Icon(
-                      category.icon,
+                    avatar: CategoryIcon(
+                      category: category,
                       size: 16,
                       color: category.color,
                     ),
@@ -642,17 +660,43 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
-    final autoCategory = _merchantService.inferCategoryForMerchant(trimmed);
-    setState(() {
-      _categoryWasManuallySelected = false;
-      _categoryMemoryApplied = false;
-      if (autoCategory != null &&
-          _categories.any((category) => category.id == autoCategory)) {
-        _selectedCategory = autoCategory;
-      }
-    });
+    final parsedAmount = double.tryParse(
+      _amountController.text.trim().replaceAll(',', ''),
+    );
+    final ruleMatch = _autoRuleService.match(trimmed, amount: parsedAmount);
+    if (ruleMatch != null) {
+      setState(() {
+        _categoryWasManuallySelected = false;
+        _categoryMemoryApplied = false;
+        _activeMatchedRule = ruleMatch.rule;
+        if (_categories
+            .any((category) => category.id == ruleMatch.targetCategoryId)) {
+          _selectedCategory = ruleMatch.targetCategoryId;
+        }
+        if (ruleMatch.targetSubcategoryId != null) {
+          _selectedSubcategoryId = ruleMatch.targetSubcategoryId;
+        }
+        if (ruleMatch.targetTags.isNotEmpty) {
+          for (final tag in ruleMatch.targetTags) {
+            _descriptionController.text =
+                TagUtils.append(_descriptionController.text, tag);
+          }
+        }
+      });
+    } else {
+      _activeMatchedRule = null;
+      final autoCategory = _merchantService.inferCategoryForMerchant(trimmed);
+      setState(() {
+        _categoryWasManuallySelected = false;
+        _categoryMemoryApplied = false;
+        if (autoCategory != null &&
+            _categories.any((category) => category.id == autoCategory)) {
+          _selectedCategory = autoCategory;
+        }
+      });
 
-    await _applySavedMerchantCategory(trimmed, revision: revision);
+      await _applySavedMerchantCategory(trimmed, revision: revision);
+    }
 
     if (!mounted || revision != _merchantQueryRevision) return;
     setState(() => _isSearchingMerchants = true);
@@ -702,25 +746,41 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     try {
       final type = _selectedType;
       final currency = _getActiveCurrency();
-      final suggestions = await memory.suggest(
+      // "cold" means the first lookup within this form instance, not a
+      // process-level cold start.
+      final cold = !_metricsLookupDone;
+      _metricsLookupDone = true;
+      final lookupWatch = Stopwatch()..start();
+      final suggestionsFuture = memory.suggest(
         merchant: memoryMerchant,
         type: type,
         currency: currency,
         categories: _categories.map((category) => category.id).toSet(),
-        // Shared-pocket roles are not exposed by the current mobile model.
-        pockets: SupabaseAuthService().isAuthenticated
+        pockets: SupabaseAuthService().isAuthenticated && !_entryPocketsOffline
             ? _pockets
-                  .where((p) => !p.isShared && p.currency == currency)
+                  .where((p) => p.currency == currency)
                   .map((p) => p.id)
                   .toSet()
             : {},
         tags: _service.getAllTags().toSet(),
       );
+      final List<EntrySuggestion> suggestions;
+      try {
+        suggestions = await suggestionsFuture;
+      } finally {
+        lookupWatch.stop();
+        _recordMetrics(
+          memory.userScope,
+          (metrics) => metrics.recordLookup(lookupWatch.elapsed, cold: cold),
+        );
+      }
       final pocketSuggestion = suggestions.firstWhereOrNull(
         (item) => item.field == EntryField.pocket,
       );
       if (pocketSuggestion != null) {
         suggestions.remove(pocketSuggestion);
+      }
+      if (pocketSuggestion != null && !_entryPocketsOffline) {
         unawaited(
           _verifyPocketCandidate(
             pocketSuggestion,
@@ -748,6 +808,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           }
         }
       });
+      if (_learningEnabled &&
+          !_isSplitMode &&
+          suggestions.any((item) => item.field != EntryField.category)) {
+        _recordSuggestionShown(memory.userScope, revision);
+      }
       final suggestion = suggestions
           .firstWhereOrNull((s) => s.field == EntryField.category)
           ?.evidence;
@@ -772,6 +837,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               'from ${suggestion.effectiveEvidence.toStringAsFixed(1)} effective corrections. '
               'Not a probability.';
         });
+        _recordSuggestionShown(memory.userScope, revision);
       }
     } catch (error) {
       if (mounted && revision == _merchantQueryRevision) {
@@ -804,16 +870,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         currency == _getActiveCurrency() &&
         _learningEnabled;
     try {
-      final verified = Pocket.fromJson(
-        await _apiDataService.getOwnedPocket(item.value),
+      final eligibility = PocketEntryEligibility.fromJson(
+        await _apiDataService.getPocketEntryEligibility(
+          item.value,
+          transactionType: type.name,
+        ),
       );
       if (!current()) return;
-      if (verified.id != item.value ||
-          verified.currency != currency ||
-          verified.isShared ||
+      if (!eligibility.permits(
+            pocketId: item.value,
+            transactionType: type.name,
+            currency: currency,
+          ) ||
           !_pockets.any((p) => p.id == item.value)) {
         throw StateError('Pocket is unavailable');
       }
+      final verified = eligibility.pocket!;
       setState(() {
         _pockets = [
           for (final p in _pockets) p.id == verified.id ? verified : p,
@@ -821,6 +893,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         _entrySuggestions = [..._entrySuggestions, item];
         _shownEntrySuggestions[item.field] = item.value;
       });
+      if (!_isSplitMode) _recordSuggestionShown(scope, revision);
     } catch (error) {
       if (mounted && current()) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -854,6 +927,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _feedbackShownSuggestions.clear();
       _learningSaving = false;
       _pockets = [];
+      _entryPocketsOffline = false;
       _selectedPocketId = null;
       _categoryWasManuallySelected = false;
       _selectedSubcategoryId = null;
@@ -864,6 +938,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           : 'food';
     });
     unawaited(_loadMemoryDecaySetting());
+    unawaited(_refreshEntryPockets());
   }
 
   Future<void> _loadMemoryDecaySetting() async {
@@ -1125,18 +1200,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     try {
       if (item.field == EntryField.pocket) {
         if (scope == null) throw StateError('Sign in to verify pocket access');
-        final verified = Pocket.fromJson(
-          await _apiDataService.getOwnedPocket(item.value),
+        final eligibility = PocketEntryEligibility.fromJson(
+          await _apiDataService.getPocketEntryEligibility(
+            item.value,
+            transactionType: type.name,
+          ),
         );
         if (!stillCurrent()) return;
-        if (verified.id != item.value ||
-            verified.currency != currency ||
-            verified.isShared ||
+        if (!eligibility.permits(
+              pocketId: item.value,
+              transactionType: type.name,
+              currency: currency,
+            ) ||
             !_pockets.any((p) => p.id == item.value)) {
           throw StateError(
             'Suggested pocket is unavailable in this transaction context',
           );
         }
+        final verified = eligibility.pocket!;
         setState(() {
           _pockets = [
             for (final p in _pockets) p.id == verified.id ? verified : p,
@@ -1368,6 +1449,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _metricsScope = SupabaseAuthService().currentUserId;
+    _entryWatch.start();
+    _recordMetrics(
+      _metricsScope,
+      (metrics) => metrics.event(PersonalizationEvent.entryStarted),
+    );
     unawaited(_loadMemoryDecaySetting());
     try {
       _memoryAuthSubscription = SupabaseAuthService().authStateChanges.listen(
@@ -1378,7 +1465,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         'Local learning account stream unavailable before auth initialization',
       );
     }
-    _pockets = _pocketService.getAll();
+    if (!_autoRuleService.isInitialized) {
+      unawaited(_autoRuleService.initialize());
+    }
+    _pockets = SupabaseAuthService().isAuthenticated
+        ? []
+        : _pocketService.getAll();
     _correctionReasonController = TextEditingController(
       text: widget.transaction?.correctionReason ?? '',
     );
@@ -1427,7 +1519,256 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _loadCategories();
       _loadInstitutions();
       _loadExistingAttestation();
+      _refreshEntryPockets();
     });
+  }
+
+  Future<void> _refreshEntryPockets() async {
+    final scope = SupabaseAuthService().currentUserId;
+    if (scope == null) return;
+    final type = _selectedType;
+    try {
+      final decisions = await _apiDataService.getEntryEligiblePockets(
+        transactionType: type.name,
+      );
+      if (!mounted ||
+          scope != SupabaseAuthService().currentUserId ||
+          type != _selectedType)
+        return;
+      final permitted = decisions
+          .map(PocketEntryEligibility.fromJson)
+          .where(
+            (decision) =>
+                decision.pocket != null &&
+                decision.permits(
+                  pocketId: decision.pocket!.id,
+                  transactionType: type.name,
+                  currency: decision.pocket!.currency,
+                ),
+          )
+          .toList();
+      final eligible = permitted.map((decision) => decision.pocket!).toList();
+      unawaited(
+        _guardLocal(
+          'Offline pocket cache',
+          () => _offlineEntryPocketCache.replaceFromVerifiedList(
+            scope,
+            permitted,
+          ),
+        ),
+      );
+      setState(() {
+        _pockets = eligible;
+        _entryPocketsOffline = false;
+        if (!_pockets.any((p) => int.tryParse(p.id) == _selectedPocketId)) {
+          _selectedPocketId =
+              widget.transaction == null && widget.initialPocketId == null
+              ? int.tryParse(_pockets.firstOrNull?.id ?? '')
+              : null;
+        }
+      });
+    } catch (error) {
+      if (!mounted ||
+          scope != SupabaseAuthService().currentUserId ||
+          type != _selectedType)
+        return;
+      if (error is EntryEligibilityFailure && error.serverUnreachable) {
+        final offline = await _offlineEntryPocketCache.load(scope);
+        if (!mounted ||
+            scope != SupabaseAuthService().currentUserId ||
+            type != _selectedType)
+          return;
+        setState(() {
+          _pockets = offline;
+          _entryPocketsOffline = true;
+          _entrySuggestions = _entrySuggestions
+              .where((item) => item.field != EntryField.pocket)
+              .toList();
+          _shownEntrySuggestions.remove(EntryField.pocket);
+          if (!OfflineEntryPocketCache.permitsOffline(
+            offline,
+            pocketId: _selectedPocketId?.toString() ?? '',
+            transactionType: type.name,
+            currency: _getActiveCurrency(),
+          )) {
+            _selectedPocketId = null;
+          }
+        });
+        debugPrint('Pocket entry server unreachable; owned pockets only');
+        return;
+      }
+      if (error is EntryEligibilityFailure && error.explicitDenial) {
+        unawaited(
+          _guardLocal(
+            'Offline pocket cache',
+            () => _offlineEntryPocketCache.clear(scope),
+          ),
+        );
+      }
+      setState(() {
+        _pockets = [];
+        _entryPocketsOffline = false;
+        _selectedPocketId = null;
+      });
+      debugPrint('Pocket entry eligibility unavailable: $error');
+    }
+  }
+
+  /// Diagnostics are best-effort and must never affect entry or save.
+  void _recordMetrics(
+    String? scope,
+    Future<void> Function(PersonalizationMetrics metrics) action,
+  ) {
+    unawaited(
+      _guardLocal(
+        'Local diagnostics',
+        () => action(PersonalizationMetrics(userScope: scope)),
+      ),
+    );
+  }
+
+  /// Local-only side effects (diagnostics, offline pocket snapshot) must never
+  /// block entry; failures log the error type only, never payloads.
+  Future<void> _guardLocal(String label, Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception catch (error) {
+      debugPrint('$label update failed: ${error.runtimeType}');
+    } on TypeError catch (error) {
+      debugPrint('$label update failed: ${error.runtimeType}');
+    }
+  }
+
+  /// Counts at most one suggestionShown per lookup revision; callers invoke it
+  /// only after their revision/account guards pass and something is visible.
+  void _recordSuggestionShown(String? scope, int revision) {
+    if (_metricsShownRevision == revision) return;
+    _metricsShownRevision = revision;
+    _recordMetrics(
+      scope,
+      (metrics) => metrics.event(PersonalizationEvent.suggestionShown),
+    );
+  }
+
+  /// Offline fallback is allowed only when the server could not be reached at
+  /// all, and only for this profile's cached non-shared owner pockets. Any
+  /// explicit server answer (denial or error) is final.
+  Future<bool> _offlineEntryAllows(
+    Object error,
+    String scope,
+    String pocketId,
+    TransactionType type,
+    String currency,
+  ) async {
+    if (error is! EntryEligibilityFailure || !error.serverUnreachable) {
+      if (error is EntryEligibilityFailure && error.explicitDenial) {
+        await _guardLocal(
+          'Offline pocket cache',
+          () => _offlineEntryPocketCache.forget(scope, pocketId),
+        );
+      }
+      return false;
+    }
+    final offline = await _offlineEntryPocketCache.load(scope);
+    if (!mounted || scope != SupabaseAuthService().currentUserId) return false;
+    if (!OfflineEntryPocketCache.permitsOffline(
+      offline,
+      pocketId: pocketId,
+      transactionType: type.name,
+      currency: currency,
+    ))
+      return false;
+    setState(() {
+      _entryPocketsOffline = true;
+      _entrySuggestions = _entrySuggestions
+          .where((item) => item.field != EntryField.pocket)
+          .toList();
+      _shownEntrySuggestions.remove(EntryField.pocket);
+    });
+    return true;
+  }
+
+  Future<void> _selectEntryPocket(int? id) async {
+    final scope = SupabaseAuthService().currentUserId;
+    final type = _selectedType;
+    final revision = _merchantQueryRevision;
+    final currency = _getActiveCurrency();
+    if (scope != null && id != null) {
+      try {
+        final decision = PocketEntryEligibility.fromJson(
+          await _apiDataService.getPocketEntryEligibility(
+            id.toString(),
+            transactionType: type.name,
+          ),
+        );
+        if (!mounted ||
+            scope != SupabaseAuthService().currentUserId ||
+            type != _selectedType ||
+            revision != _merchantQueryRevision ||
+            currency != _getActiveCurrency())
+          return;
+        if (!decision.permits(
+          pocketId: id.toString(),
+          transactionType: type.name,
+          currency: currency,
+        )) {
+          unawaited(
+            _guardLocal(
+              'Offline pocket cache',
+              () => _offlineEntryPocketCache.forget(scope, id.toString()),
+            ),
+          );
+          throw StateError('Pocket is unavailable in this transaction context');
+        }
+        setState(() {
+          _pockets = [
+            for (final p in _pockets)
+              p.id == id.toString() ? decision.pocket! : p,
+          ];
+        });
+      } catch (error) {
+        final offlineAllowed = await _offlineEntryAllows(
+          error,
+          scope,
+          id.toString(),
+          type,
+          currency,
+        );
+        // Owner-only offline selection is allowed; the server re-checks on sync.
+        final stillCurrent =
+            mounted &&
+            scope == SupabaseAuthService().currentUserId &&
+            type == _selectedType &&
+            revision == _merchantQueryRevision &&
+            currency == _getActiveCurrency();
+        if (!offlineAllowed || !stillCurrent) {
+          if (!offlineAllowed &&
+              mounted &&
+              scope == SupabaseAuthService().currentUserId) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Could not verify pocket entry access: $error'),
+              ),
+            );
+          }
+          return;
+        }
+      }
+    }
+    if (!mounted || scope != SupabaseAuthService().currentUserId) return;
+    setState(() {
+      _selectedPocketId = id;
+      _markEntryExplicit(EntryField.pocket);
+      _entrySuggestions = [];
+      _shownEntrySuggestions.clear();
+      ++_merchantQueryRevision;
+    });
+    unawaited(
+      _applySavedMerchantCategory(
+        _titleController.text,
+        revision: _merchantQueryRevision,
+      ),
+    );
   }
 
   Future<void> _loadExistingAttestation() async {
@@ -1769,13 +2110,79 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Category splits total (${_getActiveCurrency()} ${NumberFormat('#,###').format(splitsSum)}) must equal bill amount (${_getActiveCurrency()} ${NumberFormat('#,###').format(amount)}).',
+                'Category splits total (${_getActiveCurrency()} ${PeepMask.fmt(NumberFormat('#,###'), splitsSum)}) must equal bill amount (${_getActiveCurrency()} ${PeepMask.fmt(NumberFormat('#,###'), amount)}).',
               ),
               backgroundColor: Colors.redAccent,
             ),
           );
         }
         return;
+      }
+    }
+
+    if (!mounted || learningScope != SupabaseAuthService().currentUserId)
+      return;
+    if (learningScope != null) {
+      final pocketId = _selectedPocketId;
+      final type = _selectedType;
+      final currency = _getActiveCurrency();
+      final revision = _merchantQueryRevision;
+      try {
+        if (pocketId == null) throw StateError('Select an eligible pocket');
+        final decision = PocketEntryEligibility.fromJson(
+          await _apiDataService.getPocketEntryEligibility(
+            pocketId.toString(),
+            transactionType: type.name,
+          ),
+        );
+        if (!mounted ||
+            learningScope != SupabaseAuthService().currentUserId ||
+            pocketId != _selectedPocketId ||
+            type != _selectedType ||
+            currency != _getActiveCurrency() ||
+            revision != _merchantQueryRevision)
+          return;
+        if (!decision.permits(
+          pocketId: pocketId.toString(),
+          transactionType: type.name,
+          currency: currency,
+        )) {
+          unawaited(
+            _guardLocal(
+              'Offline pocket cache',
+              () => _offlineEntryPocketCache.forget(
+                learningScope,
+                pocketId.toString(),
+              ),
+            ),
+          );
+          throw StateError('Pocket entry access is no longer available');
+        }
+      } catch (error) {
+        final offlineAllowed =
+            pocketId != null &&
+            await _offlineEntryAllows(
+              error,
+              learningScope,
+              pocketId.toString(),
+              type,
+              currency,
+            );
+        if (!mounted ||
+            learningScope != SupabaseAuthService().currentUserId ||
+            pocketId != _selectedPocketId ||
+            type != _selectedType ||
+            currency != _getActiveCurrency() ||
+            revision != _merchantQueryRevision)
+          return;
+        if (!offlineAllowed) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Could not verify pocket entry access: $error'),
+            ),
+          );
+          return;
+        }
       }
     }
 
@@ -1853,6 +2260,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         );
       }
+    }
+
+    final completionScope = _metricsScope;
+    if (!_metricsCompleted &&
+        learningScope == completionScope &&
+        completionScope == SupabaseAuthService().currentUserId) {
+      _metricsCompleted = true;
+      _entryWatch.stop();
+      final elapsed = _entryWatch.elapsed;
+      _recordMetrics(completionScope, (metrics) async {
+        await metrics.recordCompletion(elapsed);
+        await metrics.event(PersonalizationEvent.entryCompleted);
+      });
     }
 
     if (!_isSplitMode && learningScope == SupabaseAuthService().currentUserId) {
@@ -2353,6 +2773,48 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       : null,
                 ),
               ),
+              if (_activeMatchedRule != null) ...[
+                const SizedBox(height: 6),
+                Container(
+                  key: const ValueKey('auto_rule_matched_badge'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue.withOpacity(0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_fix_high_rounded,
+                          size: 15, color: Colors.blue),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Auto-Rule: "${_activeMatchedRule!.name}"' +
+                              (_activeMatchedRule!.targetEssentiality ==
+                                      RuleEssentiality.needs
+                                  ? ' • Marked Needs'
+                                  : _activeMatchedRule!.targetEssentiality ==
+                                          RuleEssentiality.wants
+                                      ? ' • Marked Wants'
+                                      : ''),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.blue,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setState(() => _activeMatchedRule = null),
+                        child: const Icon(Icons.close_rounded,
+                            size: 14, color: Colors.blue),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (_merchantCandidates.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Container(
@@ -2689,6 +3151,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       onSelectionChanged: (Set<TransactionType> newSelection) {
                         setState(() {
                           _selectedType = newSelection.first;
+                          if (SupabaseAuthService().isAuthenticated) {
+                            _pockets = [];
+                            _selectedPocketId = null;
+                          }
                           _categoryWasManuallySelected = false;
                           _categoryMemoryApplied = false;
                           _entrySuggestions = [];
@@ -2698,6 +3164,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         });
                         // reload categories for the new type
                         _loadCategories();
+                        unawaited(_refreshEntryPockets());
                       },
                     ),
                   ),
@@ -2713,6 +3180,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   value: _selectedPocketId,
                   decoration: InputDecoration(
                     labelText: 'Pocket / Account',
+                    helperText: _entryPocketsOffline
+                        ? 'Offline: only your own non-shared pockets. Shared pockets need a connection.'
+                        : null,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -2725,28 +3195,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       value: null,
                       child: Text('Default (No Pocket)'),
                     ),
-                    ..._pockets.map(
-                      (p) => DropdownMenuItem<int?>(
-                        value: int.tryParse(p.id),
-                        child: Text('${p.name} (${p.type.name.toUpperCase()})'),
-                      ),
-                    ),
+                    ..._pockets
+                        .where(
+                          (p) =>
+                              !SupabaseAuthService().isAuthenticated ||
+                              p.currency == _getActiveCurrency(),
+                        )
+                        .map(
+                          (p) => DropdownMenuItem<int?>(
+                            value: int.tryParse(p.id),
+                            child: Text(
+                              '${p.name} (${p.type.name.toUpperCase()})',
+                            ),
+                          ),
+                        ),
                   ],
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedPocketId = val;
-                      _markEntryExplicit(EntryField.pocket);
-                      _entrySuggestions = [];
-                      _shownEntrySuggestions.clear();
-                      ++_merchantQueryRevision;
-                    });
-                    unawaited(
-                      _applySavedMerchantCategory(
-                        _titleController.text,
-                        revision: _merchantQueryRevision,
-                      ),
-                    );
-                  },
+                  onChanged: _selectEntryPocket,
                 ),
                 const SizedBox(height: 16),
               ],
@@ -2891,7 +3355,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     value: category.id,
                     child: Row(
                       children: [
-                        Icon(category.icon, color: category.color),
+                        CategoryIcon(category: category),
                         const SizedBox(width: 8),
                         Text(category.getName(AppLocalizations.of(context)!)),
                         if (category.isCustom) ...[
@@ -3156,6 +3620,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
+              ),
+              TagAutocomplete(
+                controller: _descriptionController,
+                tags: _service.getAllTags(),
+                onSelected: () => _markEntryExplicit(EntryField.tag),
               ),
               AnimatedBuilder(
                 animation: _descriptionController,
@@ -3607,7 +4076,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final sign = delta > 0 ? '+' : '-';
         final pocketName = newPocket?.name ?? 'Selected Pocket';
         impactDescription =
-            'Pocket balance impact: $sign${NumberFormat('#,###').format(delta.abs())} to $pocketName';
+            'Pocket balance impact: $sign${PeepMask.fmt(NumberFormat('#,###'), delta.abs())} to $pocketName';
         impactColor = delta > 0 ? Colors.green : Colors.red;
       } else {
         impactDescription = 'No net change to pocket balance.';
@@ -3616,7 +4085,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       final oldName = oldPocket?.name ?? 'Previous Pocket';
       final newName = newPocket?.name ?? 'New Pocket';
       impactDescription =
-          'Pocket change: Reverses ${NumberFormat('#,###').format(oldSigned.abs())} on $oldName and applies ${NumberFormat('#,###').format(newSigned.abs())} to $newName';
+          'Pocket change: Reverses ${PeepMask.fmt(NumberFormat('#,###'), oldSigned.abs())} on $oldName and applies ${PeepMask.fmt(NumberFormat('#,###'), newSigned.abs())} to $newName';
       impactColor = Colors.orange;
     }
 

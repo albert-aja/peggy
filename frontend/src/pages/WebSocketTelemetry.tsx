@@ -39,6 +39,7 @@ import { apiFetch } from "../lib/apiClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/Card";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
+import { CopyableId, CopyButton } from "../components/CopyButton";
 
 export interface ThroughputDataPoint {
   timestamp: number;
@@ -738,23 +739,8 @@ export function WebSocketTelemetry() {
                       <tr key={session.sessionId} className="hover:bg-muted/30 transition-colors">
                         <td className="px-4 py-3 font-mono font-medium text-foreground">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span title={session.sessionId}>
-                              {session.sessionId.length > 12
-                                ? session.sessionId.substring(0, 10) + "…"
-                                : session.sessionId}
-                            </span>
-                            <button
-                              onClick={() => handleCopy(session.sessionId)}
-                              className="text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
-                              title="Copy Session ID"
-                            >
-                              {copiedId === session.sessionId ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                            </button>
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+                            <CopyableId value={session.sessionId} truncate={10} label="Session ID" />
                           </div>
                         </td>
 
@@ -768,8 +754,9 @@ export function WebSocketTelemetry() {
                                 <div className="font-semibold text-foreground">
                                   {session.userName || `User #${session.userId}`}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground font-mono">
-                                  ID: {session.userId}
+                                <div className="text-[10px] text-muted-foreground font-mono flex items-center gap-1">
+                                  <span>ID:</span>
+                                  <CopyableId value={session.userId} label="User ID" />
                                 </div>
                               </div>
                             </div>

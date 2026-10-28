@@ -37,6 +37,7 @@ import { CopyableId } from "../components/CopyButton";
 import { Modal } from "../components/Modal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
+import { StatusBadge } from "../components/StatusBadge";
 import { apiFetch } from "../lib/apiClient";
 import { cn } from "../lib/utils";
 
@@ -594,23 +595,15 @@ export function ScheduledJobsConsole() {
                       <div>
                         <span className="text-[10px] text-muted-foreground block">Last Execution</span>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          {job.lastStatus === "SUCCESS" && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">
-                              SUCCESS
-                            </span>
-                          )}
-                          {job.lastStatus === "FAILED" && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-red-500/10 text-red-400 font-semibold border border-red-500/20">
-                              FAILED
-                            </span>
+                          {job.lastStatus ? (
+                            <StatusBadge status={job.lastStatus} size="xs" />
+                          ) : (
+                            <span className="text-muted-foreground italic text-xs">No prior runs</span>
                           )}
                           {job.lastDurationMs !== undefined && (
-                            <span className="text-muted-foreground font-mono">
+                            <span className="text-muted-foreground font-mono text-xs">
                               {job.lastDurationMs}ms
                             </span>
-                          )}
-                          {!job.lastStatus && (
-                            <span className="text-muted-foreground italic text-xs">No prior runs</span>
                           )}
                         </div>
                       </div>
@@ -811,23 +804,7 @@ export function ScheduledJobsConsole() {
                         </td>
 
                         <td className="py-3 px-4">
-                          {isSuccess && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                              SUCCESS
-                            </span>
-                          )}
-                          {isFailed && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-                              <AlertCircle className="w-2.5 h-2.5" />
-                              FAILED
-                            </span>
-                          )}
-                          {!isSuccess && !isFailed && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-secondary text-secondary-foreground">
-                              {item.status}
-                            </span>
-                          )}
+                          <StatusBadge status={item.status} size="xs" />
                         </td>
 
                         <td className="py-3 px-4 max-w-xs truncate text-muted-foreground">

@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/saved_search.dart';
@@ -373,11 +374,11 @@ class _SavedSearchesSheetState extends State<SavedSearchesSheet> {
     if (f.type != null) tags.add(f.type!.name.toUpperCase());
     if (f.status != null && f.status!.isNotEmpty) tags.add('Status: ${f.status}');
     if (f.minAmount != null && f.maxAmount != null) {
-      tags.add('Rp ${NumberFormat.compact().format(f.minAmount)} – ${NumberFormat.compact().format(f.maxAmount)}');
+      tags.add('Rp ${PeepMask.fmt(NumberFormat.compact(), f.minAmount)} – ${PeepMask.fmt(NumberFormat.compact(), f.maxAmount)}');
     } else if (f.minAmount != null) {
-      tags.add('> Rp ${NumberFormat.compact().format(f.minAmount)}');
+      tags.add('> Rp ${PeepMask.fmt(NumberFormat.compact(), f.minAmount)}');
     } else if (f.maxAmount != null) {
-      tags.add('< Rp ${NumberFormat.compact().format(f.maxAmount)}');
+      tags.add('< Rp ${PeepMask.fmt(NumberFormat.compact(), f.maxAmount)}');
     }
     if (f.startDate != null || f.endDate != null) {
       if (f.startDate != null && f.endDate != null) {

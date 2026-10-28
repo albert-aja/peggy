@@ -12,6 +12,16 @@ export interface Category {
   svg_path?: string;
 }
 
+type CategoryResponse = Category & { svgPath?: string; sortOrder?: number };
+const fromApi = (value: CategoryResponse): Category => ({
+  ...value, id: String(value.id),
+  svg_path: value.svgPath ?? value.svg_path,
+  sort_order: value.sortOrder ?? value.sort_order ?? 0,
+});
+const toApi = (value: Partial<Category>) => ({
+  name: value.name, type: value.type, svgPath: value.svg_path, sortOrder: value.sort_order,
+});
+
 interface SortConfig {
   key: keyof Category;
   direction: "asc" | "desc";
@@ -45,7 +55,7 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
     try {
       const data = await apiFetch("/api/categories", { token: getToken() });
       set({
-        categories: Array.isArray(data) ? (data as Category[]) : [],
+        categories: Array.isArray(data) ? (data as CategoryResponse[]).map(fromApi) : [],
         loading: false,
       });
     } catch (error) {
@@ -57,11 +67,11 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
   createCategory: async (category: Partial<Category>) => {
     set({ loading: true, error: null });
     try {
-      const created = (await apiFetch("/api/categories", {
+      const created = fromApi((await apiFetch("/api/categories", {
         method: "POST",
         token: getToken(),
-        body: category,
-      })) as Category;
+        body: toApi(category),
+      })) as CategoryResponse);
       set((state) => ({
         categories: [created, ...state.categories],
         loading: false,
@@ -76,11 +86,11 @@ export const useCategoryStore = create<CategoryState>((set, get) => ({
   updateCategory: async (id: string, category: Partial<Category>) => {
     set({ loading: true, error: null });
     try {
-      const updated = (await apiFetch(`/api/categories/${id}`, {
+      const updated = fromApi((await apiFetch(`/api/categories/${id}`, {
         method: "PUT",
         token: getToken(),
-        body: category,
-      })) as Category;
+        body: toApi(category),
+      })) as CategoryResponse);
       set((state) => ({
         categories: state.categories.map((cat) =>
           cat.id === id ? updated : cat,

@@ -11,6 +11,7 @@ import { SearchBar } from '../../components/SearchBar'
 import { Modal } from '../../components/Modal'
 import { Input } from '../../components/Input'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { StatusBadge } from '../../components/StatusBadge'
 import { AlertCircle, Plus } from 'lucide-react'
 import { useEnumTranslations } from '../../hooks/useEnumTranslations'
 
@@ -126,7 +127,17 @@ export function TransactionStatus() {
       label: 'ID',
       render: (value) => <CopyableId value={String(value)} truncate={8} label="ID" />,
     },
-    { key: 'name', label: t('transactionStatus.columns.name'), sortable: true },
+    {
+      key: 'name',
+      label: t('transactionStatus.columns.name'),
+      sortable: true,
+      render: (_val, item) => (
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-foreground">{item.name}</span>
+          <StatusBadge status={item.name} size="xs" />
+        </div>
+      ),
+    },
   ]
 
   return (

@@ -4,6 +4,8 @@ import 'package:peggy/data/models/calendar_activity.dart';
 import 'package:peggy/data/models/cash_flow_summary.dart';
 import 'package:peggy/data/models/financial_obligation.dart';
 import 'package:peggy/data/models/transaction.dart';
+import 'package:peggy/data/models/pocket.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/financial_obligation_service.dart';
 import 'package:peggy/domain/services/payday_proximity_service.dart';
 
@@ -15,6 +17,7 @@ class FinancialObligationProvider extends ChangeNotifier {
   DateTime _selectedDate = DateTime.now();
   DateTime _focusedMonth = DateTime.now();
   String _activeFilter = 'all'; // 'all', 'bill', 'subscription', 'salary', 'credit_card', 'deposit'
+  PocketType? _pocketType;
   double? _minAmount;
   double? _maxAmount;
   String? _amountFilterLabel;
@@ -37,6 +40,8 @@ class FinancialObligationProvider extends ChangeNotifier {
   DateTime get selectedDate => _selectedDate;
   DateTime get focusedMonth => _focusedMonth;
   String get activeFilter => _activeFilter;
+  PocketType? get pocketType => _pocketType;
+  bool get hasPocketTypeFilter => _pocketType != null;
   double? get minAmount => _minAmount;
   double? get maxAmount => _maxAmount;
   String? get amountFilterLabel => _amountFilterLabel;
@@ -82,6 +87,7 @@ class FinancialObligationProvider extends ChangeNotifier {
     _minAmount = min;
     _maxAmount = max;
     _amountFilterLabel = label;
+    _recalculateMarkers();
     notifyListeners();
   }
 
@@ -89,6 +95,19 @@ class FinancialObligationProvider extends ChangeNotifier {
     _minAmount = null;
     _maxAmount = null;
     _amountFilterLabel = null;
+    _recalculateMarkers();
+    notifyListeners();
+  }
+
+  void setPocketTypeFilter(PocketType? type) {
+    _pocketType = type;
+    _recalculateMarkers();
+    notifyListeners();
+  }
+
+  void clearPocketTypeFilter() {
+    _pocketType = null;
+    _recalculateMarkers();
     notifyListeners();
   }
 
@@ -110,6 +129,16 @@ class FinancialObligationProvider extends ChangeNotifier {
           default:
             return true;
         }
+      }).toList();
+    }
+    if (_pocketType != null) {
+      final pockets = PocketService().getAll();
+      final pocketTypes = <int, PocketType>{
+        for (final p in pockets)
+          if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+      };
+      result = result.where((ob) {
+        return ob.pocketId != null && pocketTypes[ob.pocketId] == _pocketType;
       }).toList();
     }
     if (_minAmount != null) {
@@ -166,6 +195,7 @@ class FinancialObligationProvider extends ChangeNotifier {
 
   void setFilter(String filter) {
     _activeFilter = filter;
+    _recalculateMarkers();
     notifyListeners();
   }
 
@@ -177,23 +207,7 @@ class FinancialObligationProvider extends ChangeNotifier {
       final list = await _service.getObligationsForMonth(_focusedMonth);
       _monthObligations = list;
 
-      _datesWithInflows.clear();
-      _datesWithOutflows.clear();
-      _datesWithCreditCards.clear();
-      _datesWithDeposits.clear();
-
-      for (final ob in list) {
-        if (ob.isCancelled || ob.isSkipped) continue;
-        if (ob.type == ObligationType.creditCardDue) {
-          _datesWithCreditCards.add(ob.dueDate);
-        } else if (ob.type == ObligationType.depositMaturity) {
-          _datesWithDeposits.add(ob.dueDate);
-        } else if (ob.isInflow) {
-          _datesWithInflows.add(ob.dueDate);
-        } else {
-          _datesWithOutflows.add(ob.dueDate);
-        }
-      }
+      _recalculateMarkers();
 
       _cashFlowSummary =
           await _service.calculateCashFlowSummary(_focusedMonth);
@@ -204,6 +218,27 @@ class FinancialObligationProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  void _recalculateMarkers() {
+    _datesWithInflows.clear();
+    _datesWithOutflows.clear();
+    _datesWithCreditCards.clear();
+    _datesWithDeposits.clear();
+
+    final filtered = _applyFilter(_monthObligations);
+    for (final ob in filtered) {
+      if (ob.isCancelled || ob.isSkipped) continue;
+      if (ob.type == ObligationType.creditCardDue) {
+        _datesWithCreditCards.add(ob.dueDate);
+      } else if (ob.type == ObligationType.depositMaturity) {
+        _datesWithDeposits.add(ob.dueDate);
+      } else if (ob.isInflow) {
+        _datesWithInflows.add(ob.dueDate);
+      } else {
+        _datesWithOutflows.add(ob.dueDate);
+      }
     }
   }
 

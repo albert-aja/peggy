@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:peggy/presentation/screens/education_path_screen.dart';
 import 'package:peggy/presentation/screens/achievements_screen.dart';
 import 'package:peggy/core/services/offline_sync_service.dart';
@@ -8,6 +9,8 @@ import 'package:peggy/presentation/screens/qris_scanner_screen.dart';
 import 'package:peggy/presentation/screens/budgets_goals_screen.dart';
 import 'package:peggy/presentation/screens/aquascape_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/screens/bill_manager_screen.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:peggy/core/constants/app_theme.dart';
@@ -44,6 +47,7 @@ import 'package:peggy/presentation/screens/transaction_detail_screen.dart';
 import 'package:peggy/domain/services/step_up_auth_service.dart';
 import 'package:peggy/presentation/screens/balance_reconciliation_screen.dart';
 import 'package:peggy/data/models/transaction_search_filter.dart';
+import 'package:peggy/presentation/widgets/tag_filter_bar.dart';
 import 'package:peggy/presentation/widgets/pocket_type_filter_bar.dart';
 import 'package:peggy/presentation/screens/advanced_search_screen.dart';
 import 'package:peggy/data/models/dashboard_widget_item.dart';
@@ -52,6 +56,8 @@ import 'package:peggy/presentation/widgets/realtime_toast_overlay.dart';
 import 'package:peggy/presentation/screens/customize_dashboard_screen.dart';
 import 'package:peggy/domain/models/money_availability_summary.dart';
 import 'package:peggy/domain/services/money_availability_service.dart';
+import 'package:peggy/presentation/widgets/money_availability_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/core/services/cold_start_service.dart';
 import 'package:peggy/core/utils/currency_amount_helper.dart';
 import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
@@ -59,6 +65,8 @@ import 'package:peggy/core/services/background_connectivity_listener.dart';
 import 'package:peggy/presentation/widgets/connectivity_status_banner.dart';
 import 'package:peggy/presentation/screens/investment_portfolio_screen.dart';
 import 'package:peggy/presentation/widgets/portfolio_dashboard_card.dart';
+import 'package:peggy/core/feature_registry/feature_registry.dart';
+import 'package:peggy/presentation/screens/feature_center_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -348,19 +356,66 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _selectedPocketFilter; // null = show all pockets
   PocketType? _filterPocketType; // null = all pocket types
   String? _selectedCategoryFilter; // null = all categories
+  bool _filterHasReceipt = false; // true = only transactions with attached receipt
+  final Set<String> _selectedTags = {};
+  TagMatchMode _tagMatchMode = TagMatchMode.any;
   double? _filterMinAmount; // null = no lower bound
   double? _filterMaxAmount; // null = no upper bound
   String? _filterAmountLabel; // label for the active range chip
   int _displayedTxCount = 10;
+
+  static const String _prefKeyFilterPocketType = 'home_filter_pocket_type';
+  static const String _prefKeyFilterHasReceipt = 'home_filter_has_receipt';
 
   @override
   void initState() {
     super.initState();
     _currentMonth = DateTime.now();
     _customizationService.loadConfiguration();
+    _loadFilterPreferences();
     _loadData();
     ColdStartService().schedulePreWarm();
     BackgroundConnectivityListener().addOnSyncCompletedCallback(_handleBackgroundSyncCompleted);
+  }
+
+  Future<void> _loadFilterPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedPocketTypeName = prefs.getString(_prefKeyFilterPocketType);
+    final savedHasReceipt = prefs.getBool(_prefKeyFilterHasReceipt) ?? false;
+    if (mounted) {
+      setState(() {
+        _filterHasReceipt = savedHasReceipt;
+        if (savedPocketTypeName != null) {
+          _filterPocketType = PocketType.values
+              .where((e) => e.name == savedPocketTypeName)
+              .firstOrNull;
+        }
+      });
+    }
+  }
+
+  void _setFilterPocketType(PocketType? type) {
+    setState(() {
+      _filterPocketType = type;
+      _displayedTxCount = 10;
+    });
+    SharedPreferences.getInstance().then((prefs) {
+      if (type == null) {
+        prefs.remove(_prefKeyFilterPocketType);
+      } else {
+        prefs.setString(_prefKeyFilterPocketType, type.name);
+      }
+    });
+  }
+
+  void _setFilterHasReceipt(bool value) {
+    setState(() {
+      _filterHasReceipt = value;
+      _displayedTxCount = 10;
+    });
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.setBool(_prefKeyFilterHasReceipt, value);
+    });
   }
 
   void _handleBackgroundSyncCompleted(int syncedCount, int conflictCount) {
@@ -406,6 +461,42 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showTagFilter() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, updateSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Filter by #Tag', style: TextStyle(fontWeight: FontWeight.bold)),
+              TagFilterBar(
+                availableTags: _service.getAllTags(),
+                selected: _selectedTags,
+                matchMode: _tagMatchMode,
+                onMatchModeChanged: (mode) {
+                  setState(() => _tagMatchMode = mode);
+                  updateSheet(() {});
+                },
+                onToggle: (tag) {
+                  setState(() {
+                    if (!_selectedTags.remove(tag)) _selectedTags.add(tag);
+                    _displayedTxCount = 10;
+                  });
+                  updateSheet(() {});
+                },
+              ),
+              TextButton(onPressed: () {
+                setState(() => _selectedTags.clear());
+                updateSheet(() {});
+              }, child: const Text('Clear tags')),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   void _prevMonth() {
@@ -485,7 +576,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ...categories.map((cat) {
                       final isSelected = _selectedCategoryFilter == cat.id;
                       return FilterChip(
-                        avatar: Icon(cat.icon, color: isSelected ? Colors.white : cat.color, size: 16),
+                        avatar: CategoryIcon(category: cat, color: isSelected ? Colors.white : cat.color, size: 16),
                         selected: isSelected,
                         label: Text(l10n != null ? cat.getName(l10n) : cat.id),
                         onSelected: (_) {
@@ -1088,6 +1179,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final expense = _service.getTotalExpense(_currentMonth);
     final allMonthTx = _service.getMonthTransactions(_currentMonth);
 
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
+
+    final pocketTypeStats = <PocketType?, (int, double)>{};
+    for (final pt in [null, PocketType.cash, PocketType.bank, PocketType.ewallet]) {
+      final txs = allMonthTx
+          .where((t) => TransactionSearchFilter.matchesPocketType(t, pt, pocketTypes))
+          .toList();
+      final count = txs.length;
+      final net = txs.fold<double>(0.0, (sum, t) => sum + (t.isIncome ? t.amount : -t.amount));
+      pocketTypeStats[pt] = (count, net);
+    }
+
+    final receiptCount = allMonthTx
+        .where((t) => t.attachmentUrl != null && t.attachmentUrl!.isNotEmpty)
+        .length;
+
     // Apply type, pocket, category, and amount filters
     var filteredTx = allMonthTx;
     if (_filterType != null) {
@@ -1097,16 +1207,21 @@ class _HomeScreenState extends State<HomeScreen> {
       filteredTx = filteredTx.where((t) => t.pocketId == _selectedPocketFilter).toList();
     }
     if (_filterPocketType != null) {
-      final pocketTypes = <int, PocketType>{
-        for (final p in pockets)
-          if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
-      };
       filteredTx = filteredTx
           .where((t) => TransactionSearchFilter.matchesPocketType(t, _filterPocketType, pocketTypes))
           .toList();
     }
     if (_selectedCategoryFilter != null) {
       filteredTx = filteredTx.where((t) => t.category == _selectedCategoryFilter).toList();
+    }
+    if (_selectedTags.isNotEmpty) {
+      final tagFilter = TransactionSearchFilter(tags: _selectedTags, tagMatchMode: _tagMatchMode);
+      filteredTx = filteredTx.where((tx) => tagFilter.matches(tx)).toList();
+    }
+    if (_filterHasReceipt) {
+      filteredTx = filteredTx
+          .where((t) => t.attachmentUrl != null && t.attachmentUrl!.isNotEmpty)
+          .toList();
     }
     if (_filterMinAmount != null) {
       filteredTx = filteredTx.where((t) => t.amount >= _filterMinAmount!).toList();
@@ -1202,15 +1317,21 @@ class _HomeScreenState extends State<HomeScreen> {
       case DashboardWidgetType.featureShortcuts:
         return _buildFeatureShortcutsSection();
       case DashboardWidgetType.economicPulse:
-        return const EconomicPulseCard();
+        return FeatureRegistry().isModuleActive('financial_news')
+            ? const EconomicPulseCard()
+            : const SizedBox.shrink();
       case DashboardWidgetType.dailyItemPrices:
-        return const DailyPriceTickerCard();
+        return FeatureRegistry().isModuleActive('financial_intelligence')
+            ? const DailyPriceTickerCard()
+            : const SizedBox.shrink();
       case DashboardWidgetType.pocketsCarousel:
         return _buildPocketsSection(context, pockets, symbol, totalBalance, l10n);
       case DashboardWidgetType.insightsPreview:
         return _buildInsightsPreview(context, _currentMonth, income, expense, symbol, l10n);
       case DashboardWidgetType.investmentPortfolio:
-        return const PortfolioDashboardCard();
+        return FeatureRegistry().isModuleActive('financial_intelligence')
+            ? const PortfolioDashboardCard()
+            : const SizedBox.shrink();
       case DashboardWidgetType.monthlyTransactions:
         return _buildTransactionsSection(
           filteredTx: filteredTx,
@@ -1288,7 +1409,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            '$symbol ${NumberFormat('#,###').format(totalBalance)}',
+            '$symbol ${PeepMask.fmt(NumberFormat('#,###'), totalBalance)}',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 32,
@@ -1338,7 +1459,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: const TextStyle(color: Colors.white70, fontSize: 11),
                         ),
                         Text(
-                          '+$symbol ${NumberFormat('#,###').format(income)}',
+                          '+$symbol ${PeepMask.fmt(NumberFormat('#,###'), income)}',
                           style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -1363,7 +1484,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: const TextStyle(color: Colors.white70, fontSize: 11),
                         ),
                         Text(
-                          '-$symbol ${NumberFormat('#,###').format(expense)}',
+                          '-$symbol ${PeepMask.fmt(NumberFormat('#,###'), expense)}',
                           style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -1413,13 +1534,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '$symbol ${NumberFormat('#,###').format(safeAmt)}',
+                                  '$symbol ${PeepMask.fmt(NumberFormat('#,###'), safeAmt)}',
                                   style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
                             Text(
-                              '$symbol ${NumberFormat('#,###').format(committedAmt)} committed (bills & savings) • Tap breakdown',
+                              '$symbol ${PeepMask.fmt(NumberFormat('#,###'), committedAmt)} committed (bills & savings) • Tap breakdown',
                               style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 10),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1511,112 +1632,144 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFeatureShortcutsSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _buildMiniFeaturePill(
-              icon: Icons.auto_awesome,
-              label: 'AI Copilot',
-              color: Colors.deepPurple,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AiChatScreen())),
+    return ListenableBuilder(
+      listenable: FeatureRegistry(),
+      builder: (context, _) {
+        final registry = FeatureRegistry();
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildMiniFeaturePill(
+                  icon: Icons.auto_awesome,
+                  label: 'AI Copilot',
+                  color: Colors.deepPurple,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AiChatScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.pie_chart,
+                  label: 'Budgets',
+                  color: Colors.purple,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BudgetGoalScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.shield_outlined,
+                  label: 'Availability',
+                  color: Colors.green.shade700,
+                  onTap: () => MoneyAvailabilitySheet.show(context, currencySymbol: Provider.of<ThemeProvider>(context, listen: false).currencySymbol),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.extension_rounded,
+                  label: 'Packs',
+                  color: const Color(0xFF0F766E),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FeatureCenterScreen())),
+                ),
+                if (registry.isModuleActive('aquascape')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.water,
+                    label: 'Aquascape',
+                    color: Colors.teal,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AquascapeScreen())),
+                  ),
+                ],
+                if (registry.isModuleActive('financial_learning')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.school,
+                    label: 'Learn',
+                    color: Colors.indigo,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EducationPathScreen())),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.emoji_events_rounded,
+                  label: 'Badges',
+                  color: const Color(0xFFF59E0B),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.repeat,
+                  label: 'Recurring',
+                  color: Colors.amber.shade800,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.receipt_long,
+                  label: AppLocalizations.of(context)!.billsTitle,
+                  color: Colors.deepPurple,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillManagerScreen())),
+                ),
+                if (registry.isModuleActive('financial_intelligence')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.currency_exchange,
+                    label: 'Rates',
+                    color: Colors.blueAccent,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CurrencyExchangeScreen())),
+                  ),
+                ],
+                if (registry.isModuleActive('financial_news')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.newspaper_rounded,
+                    label: 'News',
+                    color: Colors.orange.shade800,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EconomyNewsScreen())),
+                  ),
+                ],
+                if (registry.isModuleActive('financial_intelligence')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.price_change_rounded,
+                    label: 'Prices',
+                    color: Colors.teal.shade700,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyItemPriceScreen())),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.auto_graph_rounded,
+                  label: 'Simulate',
+                  color: Colors.teal,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WhatIfSimulationScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.speed_rounded,
+                  label: 'Credit',
+                  color: Colors.indigo.shade600,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreditScoreScreen())),
+                ),
+                const SizedBox(width: 8),
+                _buildMiniFeaturePill(
+                  icon: Icons.groups_rounded,
+                  label: 'Shared',
+                  color: Colors.purple.shade600,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharedWalletHubScreen())),
+                ),
+                if (registry.isModuleActive('financial_intelligence')) ...[
+                  const SizedBox(width: 8),
+                  _buildMiniFeaturePill(
+                    icon: Icons.candlestick_chart_rounded,
+                    label: 'Invest',
+                    color: const Color(0xFF3B82F6),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InvestmentPortfolioScreen())),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.pie_chart,
-              label: 'Budgets',
-              color: Colors.purple,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BudgetGoalScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.shield_outlined,
-              label: 'Availability',
-              color: Colors.green.shade700,
-              onTap: () => MoneyAvailabilitySheet.show(context, currencySymbol: Provider.of<ThemeProvider>(context, listen: false).currencySymbol),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.water,
-              label: 'Aquascape',
-              color: Colors.teal,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AquascapeScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.school,
-              label: 'Learn',
-              color: Colors.indigo,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EducationPathScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.emoji_events_rounded,
-              label: 'Badges',
-              color: const Color(0xFFF59E0B),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AchievementsScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.repeat,
-              label: 'Recurring',
-              color: Colors.amber.shade800,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecurringScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.currency_exchange,
-              label: 'Rates',
-              color: Colors.blueAccent,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CurrencyExchangeScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.newspaper_rounded,
-              label: 'News',
-              color: Colors.orange.shade800,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EconomyNewsScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.price_change_rounded,
-              label: 'Prices',
-              color: Colors.teal.shade700,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyItemPriceScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.auto_graph_rounded,
-              label: 'Simulate',
-              color: Colors.teal,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WhatIfSimulationScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.speed_rounded,
-              label: 'Credit',
-              color: Colors.indigo.shade600,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreditScoreScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.groups_rounded,
-              label: 'Shared',
-              color: Colors.purple.shade600,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharedWalletHubScreen())),
-            ),
-            const SizedBox(width: 8),
-            _buildMiniFeaturePill(
-              icon: Icons.candlestick_chart_rounded,
-              label: 'Invest',
-              color: const Color(0xFF3B82F6),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InvestmentPortfolioScreen())),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1633,6 +1786,27 @@ class _HomeScreenState extends State<HomeScreen> {
     final currency = themeProvider.currency;
     final amountPresets = CurrencyAmountHelper.getPresetRanges(currency);
     final hasAmountFilter = _filterMinAmount != null || _filterMaxAmount != null;
+
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
+
+    final allMonthTx = _service.getMonthTransactions(_currentMonth);
+
+    final pocketTypeStats = <PocketType?, (int, double)>{};
+    for (final pt in [null, PocketType.cash, PocketType.bank, PocketType.ewallet]) {
+      final txs = allMonthTx
+          .where((t) => TransactionSearchFilter.matchesPocketType(t, pt, pocketTypes))
+          .toList();
+      final count = txs.length;
+      final net = txs.fold<double>(0.0, (sum, t) => sum + (t.isIncome ? t.amount : -t.amount));
+      pocketTypeStats[pt] = (count, net);
+    }
+
+    final receiptCount = allMonthTx
+        .where((t) => t.attachmentUrl != null && t.attachmentUrl!.isNotEmpty)
+        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1708,6 +1882,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     _filterType = TransactionType.expense;
                     _displayedTxCount = 10;
                   }),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  key: const ValueKey('filter_chip_has_receipt'),
+                  avatar: Icon(Icons.receipt_long, size: 16, color: _filterHasReceipt ? Colors.white : Colors.grey[700]),
+                  label: Text(receiptCount > 0
+                      ? '${l10n?.filterHasReceipt ?? 'Has Receipt'} · $receiptCount'
+                      : (l10n?.filterHasReceipt ?? 'Has Receipt')),
+                  selected: _filterHasReceipt,
+                  showCheckmark: false,
+                  selectedColor: Theme.of(context).primaryColor,
+                  labelStyle: TextStyle(color: _filterHasReceipt ? Colors.white : null),
+                  onSelected: (v) => _setFilterHasReceipt(v),
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  key: const ValueKey('filter_chip_tags'),
+                  avatar: const Icon(Icons.tag, size: 16),
+                  label: Text(_selectedTags.isEmpty ? 'Tags' : 'Tags (${_selectedTags.length})'),
+                  onPressed: _showTagFilter,
                 ),
                 const SizedBox(width: 8),
                 InkWell(
@@ -1847,10 +2041,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         PocketTypeFilterBar(
           selected: _filterPocketType,
-          onChanged: (type) => setState(() {
-            _filterPocketType = type;
-            _displayedTxCount = 10;
-          }),
+          stats: pocketTypeStats,
+          currencyCode: currency,
+          onChanged: (type) => _setFilterPocketType(type),
         ),
         const SizedBox(height: 4),
         filteredTx.isEmpty
@@ -1888,6 +2081,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       final tx = displayedTx[index];
                       return TransactionCard(
                         transaction: tx,
+                        pocketType: tx.pocketId != null ? pocketTypes[tx.pocketId] : null,
                         onTagTap: (tag) => Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -2033,7 +2227,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(label, style: const TextStyle(color: Colors.white60, fontSize: 10)),
             Text(
-              '$symbol ${NumberFormat('#,###').format(amount)}',
+              '$symbol ${PeepMask.fmt(NumberFormat('#,###'), amount)}',
               style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
             ),
           ],
@@ -2260,7 +2454,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '$symbol ${NumberFormat('#,###').format(totalBalance)}',
+                          '$symbol ${PeepMask.fmt(NumberFormat('#,###'), totalBalance)}',
                           style: TextStyle(
                             color: isAllSelected ? Theme.of(context).primaryColor : Colors.grey.shade700,
                             fontSize: 12,
@@ -2339,7 +2533,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$symbol ${NumberFormat('#,###').format(pocket.balance)}',
+                        '$symbol ${PeepMask.fmt(NumberFormat('#,###'), pocket.balance)}',
                         style: TextStyle(
                           color: isSelected ? pocketColor : Colors.grey.shade700,
                           fontSize: 12,
@@ -2471,7 +2665,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '$symbol ${NumberFormat('#,###').format(topCatAmount)}',
+                        '$symbol ${PeepMask.fmt(NumberFormat('#,###'), topCatAmount)}',
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                       ),
                       const SizedBox(height: 6),
@@ -2508,8 +2702,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Text(
                         net >= 0
-                            ? 'Saved $savingsRate% of income ($symbol ${NumberFormat('#,###').format(net)})'
-                            : 'Spending exceeds income by $symbol ${NumberFormat('#,###').format(net.abs())}',
+                            ? 'Saved $savingsRate% of income ($symbol ${PeepMask.fmt(NumberFormat('#,###'), net)})'
+                            : 'Spending exceeds income by $symbol ${PeepMask.fmt(NumberFormat('#,###'), net.abs())}',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,

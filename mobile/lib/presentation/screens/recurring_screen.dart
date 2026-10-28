@@ -7,9 +7,13 @@ import 'package:peggy/data/models/category.dart';
 import 'package:peggy/domain/services/scheduler_service.dart';
 import 'package:peggy/domain/services/category_service.dart';
 import 'package:peggy/presentation/widgets/snooze_digest_modal_sheet.dart';
+import 'package:peggy/domain/services/local_pattern_analyzer.dart';
+import 'package:peggy/presentation/screens/local_personalization_screen.dart';
+import 'package:peggy/domain/services/supabase_auth_service.dart';
 
 class RecurringScreen extends StatefulWidget {
-  const RecurringScreen({super.key});
+  final RecurringCandidate? suggestedDraft;
+  const RecurringScreen({super.key, this.suggestedDraft});
 
   @override
   State<RecurringScreen> createState() => _RecurringScreenState();
@@ -24,6 +28,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.suggestedDraft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showAddDialog(suggestion: widget.suggestedDraft);
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -35,15 +44,19 @@ class _RecurringScreenState extends State<RecurringScreen> {
     }
   }
 
-  void _showAddDialog() {
+  void _showAddDialog({RecurringCandidate? suggestion}) {
+    final draftScope = SupabaseAuthService().currentUserId;
     final l10n = AppLocalizations.of(context)!;
-    final titleController = TextEditingController();
-    final amountController = TextEditingController();
+    final titleController = TextEditingController(text: suggestion?.source.title);
+    final amountController = TextEditingController(
+        text: suggestion?.source.amount.toString());
     final descriptionController = TextEditingController();
-    String selectedType = 'expense';
-    String selectedCategory = 'food';
-    RecurringFrequency selectedFrequency = RecurringFrequency.monthly;
-    List<Category> categories = CategoryManager.getCategories();
+    String selectedType = suggestion?.source.type.name ?? 'expense';
+    String selectedCategory = suggestion?.source.category ?? 'food';
+    RecurringFrequency selectedFrequency =
+        suggestion?.frequency ?? RecurringFrequency.monthly;
+    List<Category> categories = CategoryManager.getCategoriesByType(selectedType)
+        .where((category) => category.id != 'split').toList();
 
     showDialog(
       context: context,
@@ -55,7 +68,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 .fetchCategories(selectedType == 'expense' ? 0 : 1,
                     Localizations.localeOf(context).languageCode)
                 .then((list) {
-              if (list.isNotEmpty) {
+              if (ctx.mounted && list.isNotEmpty) {
                 setDialogState(() {
                   categories = list;
                   selectedCategory = list.first.id;
@@ -70,6 +83,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (suggestion != null)
+                    Text('Review local pattern: ${suggestion.currency}. '
+                        'Next date: ${DateFormat.yMMMd().format(suggestion.nextDate)}. '
+                        'Saving creates a paused schedule; review funding and '
+                        'activate deliberately later. No transaction executes here.'),
                   TextField(
                     controller: titleController,
                     autofocus: true,
@@ -105,12 +123,17 @@ class _RecurringScreenState extends State<RecurringScreen> {
                           value: 'expense', child: Text(l10n.expenseType)),
                     ],
                     onChanged: (v) {
-                      setDialogState(() => selectedType = v!);
+                      setDialogState(() {
+                        selectedType = v!;
+                        categories = CategoryManager.getCategoriesByType(selectedType)
+                            .where((category) => category.id != 'split').toList();
+                        selectedCategory = categories.isEmpty ? '' : categories.first.id;
+                      });
                       _categoryService
                           .fetchCategories(v == 'expense' ? 0 : 1,
                               Localizations.localeOf(context).languageCode)
                           .then((list) {
-                        if (list.isNotEmpty) {
+                        if (ctx.mounted && list.isNotEmpty) {
                           setDialogState(() {
                             categories = list;
                             selectedCategory = list.first.id;
@@ -121,7 +144,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: selectedCategory,
+                    initialValue: categories.any((c) => c.id == selectedCategory)
+                        ? selectedCategory : null,
                     decoration: InputDecoration(
                       labelText: l10n.category,
                       border: OutlineInputBorder(
@@ -187,10 +211,24 @@ class _RecurringScreenState extends State<RecurringScreen> {
               ),
               ElevatedButton(
                 onPressed: () async {
+                  if (draftScope != SupabaseAuthService().currentUserId) {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Account changed. Reopen this schedule '
+                            'from the current account.')));
+                    return;
+                  }
                   final title = titleController.text.trim();
                   final amount =
                       double.tryParse(amountController.text.trim());
-                  if (title.isEmpty || amount == null || amount <= 0) return;
+                  if (title.isEmpty || amount == null || !amount.isFinite ||
+                      amount <= 0 ||
+                      !categories.any((c) => c.id == selectedCategory)) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Enter a title, positive finite amount, '
+                            'and available category before saving.')));
+                    return;
+                  }
                   Navigator.pop(ctx);
                   try {
                     await _scheduler.addRule(
@@ -199,6 +237,10 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       type: selectedType,
                       category: selectedCategory,
                       frequency: selectedFrequency,
+                      nextExecutionDate: suggestion?.nextDate,
+                      pocketId: suggestion?.source.pocketId,
+                      currency: suggestion?.currency,
+                      isActive: suggestion == null,
                       description: descriptionController.text.trim().isEmpty
                           ? null
                           : descriptionController.text.trim(),
@@ -499,6 +541,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
         elevation: 0,
         actions: [
           IconButton(
+            tooltip: 'Review local recurring patterns',
+            icon: const Icon(Icons.memory),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => const LocalPersonalizationScreen())),
+          ),
+          IconButton(
             tooltip: 'Smart Snooze Digest',
             icon: const Icon(Icons.wb_sunny_outlined, color: Colors.amber),
             onPressed: () => SnoozeDigestModalSheet.show(
@@ -768,7 +816,7 @@ class _RecurringCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '${isIncome ? '+' : '-'} ${rule.amount.toStringAsFixed(0)}',
+                      '${isIncome ? '+' : '-'} ${rule.currency == null ? '' : '${rule.currency} '}${rule.amount.toStringAsFixed(0)}',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -837,4 +885,3 @@ class _RecurringCard extends StatelessWidget {
     );
   }
 }
-

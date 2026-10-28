@@ -1,4 +1,6 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/category.dart';
 import 'package:peggy/data/models/pocket.dart';
@@ -252,7 +254,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                       labelText: 'Initial Allocation from Unallocated',
                       prefixText: '${_currentPocket.currencySymbol} ',
                       border: const OutlineInputBorder(),
-                      helperText: 'Available unallocated: ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.unallocatedBalance)}',
+                      helperText: 'Available unallocated: ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.unallocatedBalance)}',
                     ),
                   ),
                 ],
@@ -341,7 +343,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                       children: [
                         const Text('Unallocated Ready to Assign:', style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
                         Text(
-                          '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(unallocated)}',
+                          '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), unallocated)}',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
@@ -421,7 +423,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                 if (amt > unallocated) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Cannot assign more than unallocated funds (${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(unallocated)})'),
+                      content: Text('Cannot assign more than unallocated funds (${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), unallocated)})'),
                     ),
                   );
                   return;
@@ -439,7 +441,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Assigned ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(amt)} to ${sub.name}'),
+                        content: Text('Assigned ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), amt)} to ${sub.name}'),
                       ),
                     );
                   }
@@ -538,7 +540,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Released ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(amt)} back to Unallocated pool'),
+                      content: Text('Released ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), amt)} back to Unallocated pool'),
                     ),
                   );
                 }
@@ -868,14 +870,14 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   ],
                                 ),
                                 Text(
-                                  '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.availableToSpend)}',
+                                  '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.availableToSpend)}',
                                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Safe spending estimate after reserving ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.totalReservedBills)} for bills and ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.totalSavingsAndGoals)} for goals',
+                              'Safe spending estimate after reserving ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.totalReservedBills)} for bills and ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.totalSavingsAndGoals)} for goals',
                               style: const TextStyle(color: Colors.white70, fontSize: 10),
                             ),
                           ],
@@ -898,7 +900,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   const Text('Unallocated', style: TextStyle(color: Colors.white70, fontSize: 10)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.unallocatedBalance)}',
+                                    '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.unallocatedBalance)}',
                                     style: TextStyle(
                                       color: _summary.unallocatedBalance >= 0 ? Colors.white : Colors.redAccent,
                                       fontWeight: FontWeight.bold,
@@ -924,7 +926,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   const Text('Bills Reserved', style: TextStyle(color: Colors.orangeAccent, fontSize: 10)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.totalReservedBills)}',
+                                    '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.totalReservedBills)}',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -946,7 +948,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   const Text('Goals / Savings', style: TextStyle(color: Colors.lightBlueAccent, fontSize: 10)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.totalSavingsAndGoals)}',
+                                    '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.totalSavingsAndGoals)}',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -972,7 +974,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Over-allocated by ${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.overallocatedAmount)}! Envelopes exceed bank balance.',
+                                  'Over-allocated by ${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.overallocatedAmount)}! Envelopes exceed bank balance.',
                                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -997,7 +999,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   const Text('Inflow (+)', style: TextStyle(color: Colors.greenAccent, fontSize: 11)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '+${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_totalInflows)}',
+                                    '+${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _totalInflows)}',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                   ),
                                 ],
@@ -1018,7 +1020,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                   const Text('Outflow (-)', style: TextStyle(color: Colors.redAccent, fontSize: 11)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '-${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_totalOutflows)}',
+                                    '-${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _totalOutflows)}',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                                   ),
                                 ],
@@ -1165,7 +1167,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                         },
                         leading: CircleAvatar(
                           backgroundColor: category.color.withValues(alpha: 0.15),
-                          child: Icon(category.icon, color: category.color, size: 20),
+                          child: CategoryIcon(category: category, size: 20),
                         ),
                         title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         subtitle: Text(
@@ -1173,7 +1175,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                           style: TextStyle(color: Colors.grey[600], fontSize: 11),
                         ),
                         trailing: Text(
-                          '${isExpense ? '-' : '+'}${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(tx.amount)}',
+                          '${isExpense ? '-' : '+'}${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), tx.amount)}',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
@@ -1333,7 +1335,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.unallocatedBalance)}',
+                                            '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.unallocatedBalance)}',
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -1364,7 +1366,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${_currentPocket.currencySymbol} ${NumberFormat('#,###').format(_summary.totalReservedBills)}',
+                                            '${_currentPocket.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), _summary.totalReservedBills)}',
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -1859,4 +1861,3 @@ class _AllocationLegend extends StatelessWidget {
     );
   }
 }
-

@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -96,7 +97,7 @@ class PaydayProximityInfo {
   /// Formatted anticipated salary nominal.
   String get formattedSalaryNominal {
     final amount = anticipatedSalaryAmount ?? 10000000.0;
-    return 'Rp ${NumberFormat('#,##0', 'id_ID').format(amount.round())}';
+    return 'Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), amount.round())}';
   }
 
   /// Formatted safe daily spend run rate until salary deposit.
@@ -104,7 +105,7 @@ class PaydayProximityInfo {
     if (dailySafeRunRate == null || dailySafeRunRate! <= 0) {
       return 'Rp 0 / day';
     }
-    return 'Rp ${NumberFormat('#,##0', 'id_ID').format(dailySafeRunRate!.round())} / day';
+    return 'Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), dailySafeRunRate!.round())} / day';
   }
 }
 

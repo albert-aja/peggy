@@ -20,12 +20,16 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AlertCircle, Plus } from "lucide-react";
 import { ExportExcelButton } from "../../components/ExportExcelButton";
 import { exportToExcel, formatCategoriesForExport, getExportDateSuffix } from "../../lib/excelExport";
+import { SmartphoneMockupPreview } from "../../components/masterdata/SmartphoneMockupPreview";
+import { IconAssetPicker } from "../../components/masterdata/IconAssetPicker";
+import { prepareIcon, iconPreviewSource } from "../../lib/iconAssets";
 
 interface CategoryFormData {
   name: string;
   type: "income" | "expense";
   sort_order: number;
   svg_path: string;
+  color: string;
 }
 
 const defaultFormData: CategoryFormData = {
@@ -33,6 +37,7 @@ const defaultFormData: CategoryFormData = {
   type: "expense",
   sort_order: 0,
   svg_path: "",
+  color: "#3B82F6",
 };
 
 export function Categories() {
@@ -57,6 +62,7 @@ export function Categories() {
   const [formData, setFormData] = useState<CategoryFormData>(defaultFormData);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [iconBusy, setIconBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<
     string | number | null
@@ -72,6 +78,7 @@ export function Categories() {
     : getSortedCategories();
 
   const handleAddNew = () => {
+    setIconBusy(false);
     setEditingCategory(null);
     setFormData(defaultFormData);
     setSubmitError("");
@@ -79,12 +86,14 @@ export function Categories() {
   };
 
   const handleEdit = (category: Category) => {
+    setIconBusy(false);
     setEditingCategory(category);
     setFormData({
       name: category.name || "",
       type: category.type || "expense",
       sort_order: category.sort_order || 0,
       svg_path: category.svg_path || "",
+      color: category.type === "income" ? "#10B981" : "#3B82F6",
     });
     setSubmitError("");
     setIsModalOpen(true);
@@ -109,18 +118,26 @@ export function Categories() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (iconBusy) return;
     setSubmitLoading(true);
     setSubmitError("");
     try {
+      const payload = {
+        name: formData.name,
+        type: formData.type,
+        sort_order: formData.sort_order,
+        svg_path: await prepareIcon(formData.svg_path, editingCategory?.svg_path),
+      };
       if (editingCategory) {
-        await updateCategory(editingCategory.id, formData);
+        await updateCategory(editingCategory.id, payload);
       } else {
-        await createCategory(formData);
+        await createCategory(payload);
       }
       setIsModalOpen(false);
       setFormData(defaultFormData);
     } catch (err) {
-      setSubmitError((err as Error).message || t("categories.anErrorOccurred"));
+      const message = err instanceof Error ? err.message : "categories.anErrorOccurred";
+      setSubmitError(t(message, { defaultValue: message }));
     } finally {
       setSubmitLoading(false);
     }
@@ -150,7 +167,9 @@ export function Categories() {
       ),
     },
     { key: "sort_order", label: "Order", sortable: true, align: "right" },
-    { key: "svg_path", label: "SVG Path" },
+    { key: "svg_path", label: t("iconAssets.preview"), render: value => typeof value === "string" && value
+      ? <img src={iconPreviewSource(value)} alt={t("iconAssets.preview")} className="h-8 w-8 object-contain" />
+      : "-" },
   ];
 
   const handleExport = () => {
@@ -245,96 +264,130 @@ export function Categories() {
             ? t("common.edit") + " " + t("menu.categories")
             : t("common.add") + " " + t("menu.categories")
         }
-        size="md"
+        size="4xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {submitError && (
-            <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
-              <p className="text-sm text-destructive">{submitError}</p>
-            </div>
-          )}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              {t("categories.form.name")} *
-            </label>
-            <Input
-              type="text"
-              value={formData.name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              placeholder={t("categories.form.namePlaceholder")}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              {t("categories.form.type")} *
-            </label>
-            <select
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={formData.type}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                setFormData({
-                  ...formData,
-                  type: e.target.value as "income" | "expense",
-                })
-              }
-              required
-            >
-              <option value="expense">{t("categories.form.expense")}</option>
-              <option value="income">{t("categories.form.income")}</option>
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Form Side */}
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-4">
+            {submitError && (
+              <div className="p-3 bg-destructive/10 border border-destructive rounded-md">
+                <p className="text-sm text-destructive">{submitError}</p>
+              </div>
+            )}
             <div className="space-y-2">
               <label className="text-sm font-medium">
-                {t("categories.form.svgPath", { defaultValue: "SVG Path" })}
+                {t("categories.form.name")} *
               </label>
               <Input
                 type="text"
-                value={formData.svg_path}
+                value={formData.name}
                 onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  setFormData({ ...formData, svg_path: e.target.value })
+                  setFormData({ ...formData, name: e.target.value })
                 }
-                placeholder="/assets/icons/category-foo.svg"
+                placeholder={t("categories.form.namePlaceholder")}
+                required
               />
             </div>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              {t("categories.form.sortOrder")}
-            </label>
-            <Input
-              type="number"
-              value={formData.sort_order}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setFormData({ ...formData, sort_order: Number(e.target.value) })
-              }
-              placeholder={t("categories.form.sortOrderPlaceholder")}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                {t("categories.form.type")} *
+              </label>
+              <select
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                value={formData.type}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                  const newType = e.target.value as "income" | "expense";
+                  setFormData({
+                    ...formData,
+                    type: newType,
+                    // Smart default color adjustment if user hasn't heavily modified
+                    color: newType === "income" ? "#10B981" : formData.color === "#10B981" ? "#3B82F6" : formData.color,
+                  });
+                }}
+                required
+              >
+                <option value="expense">{t("categories.form.expense")}</option>
+                <option value="income">{t("categories.form.income")}</option>
+              </select>
+            </div>
+
+            {/* Brand / Theme Hex Color Picker */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Brand Hex Color</label>
+                <span className="text-xs font-mono text-muted-foreground">{formData.color}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={formData.color}
+                  onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+                  className="w-10 h-10 rounded-lg cursor-pointer border border-input p-1 bg-background flex-shrink-0"
+                />
+                <Input
+                  type="text"
+                  value={formData.color}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    setFormData({ ...formData, color: e.target.value })
+                  }
+                  placeholder="#3B82F6"
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <IconAssetPicker value={formData.svg_path}
+              onChange={svg_path => setFormData(current => ({ ...current, svg_path }))}
+              onBusyChange={setIconBusy} />
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                {t("categories.form.sortOrder")}
+              </label>
+              <Input
+                type="number"
+                value={formData.sort_order}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  setFormData({ ...formData, sort_order: Number(e.target.value) })
+                }
+                placeholder={t("categories.form.sortOrderPlaceholder")}
+              />
+            </div>
+
+            <div className="flex gap-2 justify-end pt-4 border-t border-border/40">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+                disabled={submitLoading}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitLoading || iconBusy || !formData.name.trim()}
+              >
+                {submitLoading
+                  ? t("common.saving")
+                  : editingCategory
+                    ? t("common.update")
+                    : t("common.create")}
+              </Button>
+            </div>
+          </form>
+
+          {/* Real-time Smartphone Canvas Mockup */}
+          <div className="lg:col-span-5 flex justify-center sticky top-0 bg-muted/20 p-4 rounded-2xl border border-border/40">
+            <SmartphoneMockupPreview
+              mode="category"
+              name={formData.name}
+              type={formData.type}
+              icon={formData.svg_path}
+              color={formData.color}
+              onColorChange={(hex) => setFormData({ ...formData, color: hex })}
             />
           </div>
-          <div className="flex gap-2 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsModalOpen(false)}
-              disabled={submitLoading}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              disabled={submitLoading || !formData.name.trim()}
-            >
-              {submitLoading
-                ? t("common.saving")
-                : editingCategory
-                  ? t("common.update")
-                  : t("common.create")}
-            </Button>
-          </div>
-        </form>
+        </div>
       </Modal>
       <ConfirmDialog
         isOpen={confirmOpen}

@@ -5,6 +5,7 @@ import 'package:peggy/domain/services/app_lock_service.dart';
 import 'package:peggy/domain/services/auth_service.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/domain/services/device_session_service.dart';
+import 'package:peggy/domain/services/peep_shield_service.dart';
 
 /// Top-level gate managing background auto-lock timeout and multitasking privacy blur
 class AppLockGate extends StatefulWidget {
@@ -33,6 +34,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     _lockService.initialize();
     _checkBiometrics();
     _syncDeviceSession();
+    PeepShieldService().initialize();
   }
 
   /// Heartbeat this device in the session registry; sign out if it was revoked remotely.
@@ -185,6 +187,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                     child: _buildPrivacyShieldOverlay(),
                   ),
 
+                // 2b. Peep Shield quick-hide (shake / face-down), opt-in
+                ValueListenableBuilder<bool>(
+                  valueListenable: PeepShieldService().isHiddenNotifier,
+                  builder: (context, hidden, _) {
+                    if (!hidden || isLocked) return const SizedBox.shrink();
+                    return Positioned.fill(child: _buildPeepShieldOverlay());
+                  },
+                ),
+
                 // 3. Full App Lock / Passcode Entry Screen
                 if (isLocked)
                   Positioned.fill(
@@ -195,6 +206,42 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           },
         );
       },
+    );
+  }
+
+  /// Small non-blocking chip shown while balances are censored; tap to reveal.
+  /// (The figures themselves are masked as `***` by [PeepMask].)
+  Widget _buildPeepShieldOverlay() {
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 84),
+          child: Material(
+            key: const ValueKey('peep_shield_chip'),
+            color: AppColors.darkBg.withValues(alpha: 0.92),
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: PeepShieldService().reveal,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.visibility_off_outlined, color: AppColors.accent, size: 18),
+                    SizedBox(width: 8),
+                    Text(
+                      'Balances hidden · tap to show',
+                      style: TextStyle(color: Colors.white, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

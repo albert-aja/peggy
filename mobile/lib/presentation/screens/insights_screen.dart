@@ -14,6 +14,12 @@ import 'package:peggy/presentation/screens/what_if_simulation_screen.dart';
 import 'package:peggy/presentation/widgets/ai_diagnostics_card.dart';
 import 'package:peggy/presentation/widgets/credit_score_card.dart';
 import 'package:peggy/domain/services/ai/ai_models.dart';
+import 'package:peggy/presentation/screens/local_personalization_screen.dart';
+import 'package:peggy/presentation/screens/tag_report_screen.dart';
+import 'package:peggy/data/models/pocket.dart';
+import 'package:peggy/data/models/transaction_search_filter.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
+import 'package:peggy/presentation/widgets/pocket_type_filter_bar.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -26,6 +32,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   final TransactionService _service = TransactionService();
   late DateTime _month;
   bool _isLoading = false;
+  PocketType? _filterPocketType;
 
   @override
   void initState() {
@@ -55,18 +62,58 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final theme = Provider.of<ThemeProvider>(context);
     final symbol = theme.currencySymbol;
 
-    final income = _service.getTotalIncome(_month);
-    final expense = _service.getTotalExpense(_month);
+    final allMonthTx = _service.getMonthTransactions(_month);
+    final pockets = PocketService().getAll();
+    final pocketTypes = <int, PocketType>{
+      for (final p in pockets)
+        if (int.tryParse(p.id) != null) int.parse(p.id): p.type,
+    };
+
+    final pocketTypeStats = <PocketType?, (int, double)>{};
+    for (final pt in [null, PocketType.cash, PocketType.bank, PocketType.ewallet]) {
+      final txs = allMonthTx
+          .where((t) => TransactionSearchFilter.matchesPocketType(t, pt, pocketTypes))
+          .toList();
+      final count = txs.length;
+      final net = txs.fold<double>(0.0, (sum, t) => sum + (t.isIncome ? t.amount : -t.amount));
+      pocketTypeStats[pt] = (count, net);
+    }
+
+    final monthTx = _filterPocketType == null
+        ? allMonthTx
+        : allMonthTx
+            .where((t) => TransactionSearchFilter.matchesPocketType(t, _filterPocketType, pocketTypes))
+            .toList();
+
+    final income = monthTx
+        .where((t) => !t.isVoided && !t.isDeleted && t.type == TransactionType.income)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
+    final expense = monthTx
+        .where((t) => !t.isVoided && !t.isDeleted && t.type == TransactionType.expense)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
     final net = income - expense;
 
     final prevMonth = DateTime(_month.year, _month.month - 1);
-    final prevExpense = _service.getTotalExpense(prevMonth);
+    final prevAllTx = _service.getMonthTransactions(prevMonth);
+    final prevExpense = (_filterPocketType == null
+            ? prevAllTx
+            : prevAllTx.where((t) => TransactionSearchFilter.matchesPocketType(t, _filterPocketType, pocketTypes)))
+        .where((t) => !t.isVoided && !t.isDeleted && t.type == TransactionType.expense)
+        .fold<double>(0.0, (sum, t) => sum + t.amount);
 
-    final byCategory = _service.getSpendingByCategory(_month);
+    final byCategory = <String, double>{};
+    for (final t in monthTx.where((t) => !t.isVoided && !t.isDeleted && t.type == TransactionType.expense)) {
+      if (t.isSplit && t.splits != null && t.splits!.isNotEmpty) {
+        for (final s in t.splits!) {
+          byCategory[s.category] = (byCategory[s.category] ?? 0.0) + s.amount;
+        }
+      } else {
+        byCategory[t.category] = (byCategory[t.category] ?? 0.0) + t.amount;
+      }
+    }
     final sortedCategories = byCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    final monthTx = _service.getMonthTransactions(_month);
     final score = _computeScore(income, expense, prevExpense, monthTx);
     final level = getLevel(score);
 
@@ -88,6 +135,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
         title: Text(l10n.financialHealth),
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'Spending by #Tag',
+            icon: const Icon(Icons.tag),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => TagReportScreen(txService: _service),
+            )),
+          ),
+          IconButton(
+            tooltip: 'Device-local patterns and memory',
+            icon: const Icon(Icons.memory),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => const LocalPersonalizationScreen())),
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -103,6 +163,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     month: _month,
                     onPrev: _prevMonth,
                     onNext: _nextMonth,
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Pocket Type Filter Bar
+                  PocketTypeFilterBar(
+                    selected: _filterPocketType,
+                    stats: pocketTypeStats,
+                    currencyCode: theme.currency,
+                    onChanged: (type) => setState(() => _filterPocketType = type),
                   ),
                   const SizedBox(height: 8),
 
@@ -1168,6 +1237,4 @@ class _SpendingTrendChartState extends State<_SpendingTrendChart> {
     );
   }
 }
-
-
 

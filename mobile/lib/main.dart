@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:peggy/domain/services/bill_manager_service.dart';
+import 'package:peggy/data/models/bill_contract.dart';
+import 'package:peggy/presentation/screens/bill_manager_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:peggy/domain/services/deep_link_service.dart';
@@ -21,6 +25,9 @@ import 'package:peggy/presentation/screens/deep_link_playground_screen.dart';
 import 'package:peggy/core/services/background_connectivity_listener.dart';
 import 'package:peggy/presentation/widgets/skeleton_loader.dart';
 import 'package:peggy/presentation/widgets/app_lock_gate.dart';
+import 'package:peggy/core/feature_registry/feature_registry.dart';
+import 'package:peggy/presentation/screens/feature_center_screen.dart';
+import 'package:peggy/presentation/screens/auto_categorization_rules_screen.dart';
 import 'package:peggy/supabase_options.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -41,6 +48,9 @@ void main() async {
     // Handle initialization error
     throw 'Supabase initialization failed: $e';
   }
+
+  // Initialize modular feature registry
+  await FeatureRegistry().initialize();
 
   final themeProvider = ThemeProvider();
   await themeProvider.loadSettings();
@@ -99,7 +109,12 @@ class MyApp extends StatelessWidget {
                   const ForgotPasswordScreen(isRecoverySession: true),
               '/notifications': (context) => const NotificationScreen(),
               '/search': (context) => const AdvancedSearchScreen(),
+              '/bills': (context) => const BillManagerScreen(),
               '/deeplink': (context) => const DeepLinkPlaygroundScreen(),
+              '/feature-center': (context) => const FeatureCenterScreen(),
+              '/auto-categorization-rules': (context) =>
+                  const AutoCategorizationRulesScreen(),
+              ...FeatureRegistry().buildDynamicRoutes(),
             },
           );
         },
@@ -146,7 +161,8 @@ class _AppNavigationState extends State<_AppNavigation> {
 
         // User is logged in
         if (snapshot.hasData && snapshot.data?.session != null) {
-          return _HomeWithScheduler(schedulerService: _schedulerService);
+          return _HomeWithScheduler(key: ValueKey(snapshot.data!.session!.user.id),
+            schedulerService: _schedulerService);
         }
 
         // User not logged in
@@ -159,20 +175,27 @@ class _AppNavigationState extends State<_AppNavigation> {
 class _HomeWithScheduler extends StatefulWidget {
   final SchedulerService schedulerService;
 
-  const _HomeWithScheduler({required this.schedulerService});
+  const _HomeWithScheduler({super.key, required this.schedulerService});
 
   @override
   State<_HomeWithScheduler> createState() => _HomeWithSchedulerState();
 }
 
-class _HomeWithSchedulerState extends State<_HomeWithScheduler> {
+class _HomeWithSchedulerState extends State<_HomeWithScheduler>
+    with WidgetsBindingObserver {
   bool _isSchedulerRunning = true;
   bool _showedSplash = false;
   late Future<void> _schedulerFuture;
+  Timer? _billReminderTimer;
+  bool _checkingBills = false;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _billSnackBar;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _billReminderTimer = Timer.periodic(
+      const Duration(minutes: 1), (_) => _checkBills());
     BackgroundConnectivityListener().initialize();
     _schedulerFuture = _runSchedulerWithTimeout();
     _initPushNotifications();
@@ -181,6 +204,57 @@ class _HomeWithSchedulerState extends State<_HomeWithScheduler> {
         DeepLinkService().flushPendingAction(context);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkBills();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _billReminderTimer?.cancel();
+    _billSnackBar?.close();
+    super.dispose();
+  }
+
+  Future<void> _checkBills() async {
+    if (_checkingBills || !mounted || _isSchedulerRunning ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final user = SupabaseAuthService().currentUserId;
+    if (user == null) return;
+    _checkingBills = true;
+    try {
+      final service = BillManagerService(currentUserId: () => user);
+      final reminders = await service.claimReminders();
+      if (!mounted || SupabaseAuthService().currentUserId != user ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          reminders.isEmpty) {
+        return;
+      }
+      final l = AppLocalizations.of(context)!;
+      final overdue = reminders.any((ob) => ob.isOverdueAt(DateTime.now()));
+      _billSnackBar?.close();
+      _billSnackBar = ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text('${overdue ? l.billsOverdueTitle : l.billsReminderTitle}: '
+            '${reminders.take(3).map((ob) => '${ob.title} (${billDate(ob.date)})').join(", ")}'
+            '${reminders.length > 3 ? ' +${reminders.length - 3}' : ''}'),
+        action: SnackBarAction(label: l.billsTitle,
+          onPressed: () {
+            if (SupabaseAuthService().currentUserId == user) {
+              Navigator.of(context).pushNamed('/bills');
+            }
+          }),
+      ));
+    } catch (error) {
+      debugPrint('Bill reminder evaluation failed: $error');
+    } finally {
+      _checkingBills = false;
+    }
   }
 
   void _initPushNotifications() {
@@ -216,6 +290,7 @@ class _HomeWithSchedulerState extends State<_HomeWithScheduler> {
     } finally {
       if (mounted) {
         setState(() => _isSchedulerRunning = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _checkBills());
       }
     }
   }

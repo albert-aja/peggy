@@ -9,11 +9,13 @@ import {
   Zap,
   SlidersHorizontal,
 } from "lucide-react";
-import { useState, useRef, type ReactNode } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { cn } from "../lib/utils";
 import { Column, SortConfig } from "./DataTable";
+import { StatusBadge } from "./StatusBadge";
+import { CopyableId, CopyAllButton, handleRowCopyShortcut } from "./CopyButton";
 
 export interface VirtualDataTableProps<T extends { id?: string | number }> {
   columns: Column<T>[];
@@ -30,6 +32,8 @@ export interface VirtualDataTableProps<T extends { id?: string | number }> {
   onRowClick?: (row: T) => void;
   emptyMessage?: string;
   tableTitle?: string;
+  showCopyAll?: boolean;
+  copyAllKey?: keyof T;
 }
 
 export function VirtualDataTable<T extends { id?: string | number }>({
@@ -47,6 +51,8 @@ export function VirtualDataTable<T extends { id?: string | number }>({
   onRowClick,
   emptyMessage,
   tableTitle,
+  showCopyAll,
+  copyAllKey,
 }: VirtualDataTableProps<T>) {
   const { t } = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
@@ -62,6 +68,11 @@ export function VirtualDataTable<T extends { id?: string | number }>({
     estimateSize: () => estimatedRowHeight,
     overscan,
   });
+  const linkedId = new URLSearchParams(window.location.search).get("id");
+  const linkedIndex = data.findIndex((row) => row.id !== undefined && String(row.id) === linkedId);
+  useEffect(() => {
+    if (linkedIndex >= 0) rowVirtualizer.scrollToIndex(linkedIndex, { align: "center" });
+  }, [linkedIndex, rowVirtualizer]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
@@ -300,8 +311,14 @@ export function VirtualDataTable<T extends { id?: string | number }>({
                   data-index={virtualRow.index}
                   ref={rowVirtualizer.measureElement}
                   onClick={() => onRowClick && onRowClick(row)}
+                  tabIndex={row.id !== undefined ? 0 : undefined}
+                  aria-keyshortcuts="Alt+Shift+C"
+                  title={t("copy.rowShortcut", { defaultValue: "Focus row, then Alt+Shift+C to copy its ID" })}
+                  onKeyDown={(event) => handleRowCopyShortcut(event, row.id)}
                   className={cn(
                     "hover:bg-accent/15 transition-colors",
+                    "focus-visible:outline focus-visible:outline-primary",
+                    String(row.id) === linkedId && "bg-primary/10",
                     onRowClick && "cursor-pointer",
                     virtualRow.index % 2 === 1 && "bg-muted/15"
                   )}
@@ -327,9 +344,47 @@ export function VirtualDataTable<T extends { id?: string | number }>({
                               "inline-block px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
                           )}
                         >
-                          {typeof column.render === "function"
-                            ? column.render(cellVal, row)
-                            : String(cellVal ?? "—")}
+                          {typeof column.render === "function" ? (
+                            column.render(cellVal, row)
+                          ) : column.type === "status" || column.isStatus ? (
+                            <StatusBadge status={String(cellVal ?? "")} />
+                          ) : column.copyable ? (
+                            <CopyableId
+                              value={String(cellVal ?? "")}
+                              truncate={
+                                typeof column.copyable === "object"
+                                  ? column.copyable.truncate
+                                  : 8
+                              }
+                              prefix={
+                                typeof column.copyable === "object"
+                                  ? column.copyable.prefix
+                                  : undefined
+                              }
+                              label={
+                                typeof column.copyable === "object" && column.copyable.label
+                                  ? column.copyable.label
+                                  : column.label
+                              }
+                              format={
+                                typeof column.copyable === "object" && column.copyable.format
+                                  ? column.copyable.format
+                                  : "raw"
+                              }
+                              mask={
+                                typeof column.copyable === "object"
+                                  ? column.copyable.mask
+                                  : false
+                              }
+                              showFormatOptions={
+                                typeof column.copyable === "object"
+                                  ? column.copyable.showFormatOptions
+                                  : false
+                              }
+                            />
+                          ) : (
+                            String(cellVal ?? "—")
+                          )}
                         </div>
                       </td>
                     );
@@ -391,6 +446,13 @@ export function VirtualDataTable<T extends { id?: string | number }>({
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {(showCopyAll ?? columns.some((column) => column.copyable)) && (
+            <CopyAllButton
+              items={data}
+              idKey={copyAllKey ?? "id"}
+              label={columns.find((column) => column.key === (copyAllKey ?? "id"))?.label ?? "IDs"}
+            />
+          )}
           <span>
             Visible: #{firstRenderedIndex}–#{lastRenderedIndex}
           </span>

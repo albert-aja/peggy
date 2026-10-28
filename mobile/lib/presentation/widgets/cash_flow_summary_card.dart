@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/core/constants/app_theme.dart';
@@ -16,7 +17,7 @@ class CashFlowSummaryCard extends StatelessWidget {
   });
 
   String _fmt(double val) {
-    return NumberFormat('#,##0', 'id_ID').format(val.abs().round());
+    return PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), val.abs().round());
   }
 
   @override

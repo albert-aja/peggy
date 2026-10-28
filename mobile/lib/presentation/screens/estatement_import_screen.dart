@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/core/constants/app_theme.dart';
@@ -622,7 +623,7 @@ class _EStatementImportScreenState extends State<EStatementImportScreen> with Si
                       return ListTile(
                         leading: CircleAvatar(
                           backgroundColor: cat.color.withOpacity(0.15),
-                          child: Icon(cat.icon, color: cat.color, size: 20),
+                          child: CategoryIcon(category: cat, size: 20),
                         ),
                         title: Text(cat.label ?? cat.id),
                         trailing: isSelected ? const Icon(Icons.check, color: AppColors.accent) : null,

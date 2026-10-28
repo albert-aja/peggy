@@ -11,7 +11,22 @@ export interface Institution {
   description?: string;
   icon_logo?: string;
   institution_type_id?: string;
+  type?: string;
+  itemOrder?: number;
 }
+
+export interface InstitutionPayload {
+  name: string;
+  code: string;
+  type: string;
+  itemOrder: number;
+  iconLogo: string;
+}
+type InstitutionResponse = Institution & { iconLogo?: string };
+const fromApi = (value: InstitutionResponse): Institution => ({
+  ...value, id: String(value.id), icon_logo: value.iconLogo ?? value.icon_logo,
+  institution_type_id: value.institution_type_id ?? value.type,
+});
 
 interface SortConfig {
   key: keyof Institution;
@@ -24,8 +39,8 @@ interface InstitutionState {
   error: string | null;
   sortConfig: SortConfig;
   fetchItems: () => Promise<void>;
-  createItem: (data: FormData) => Promise<Institution>;
-  updateItem: (id: string, data: FormData) => Promise<Institution>;
+  createItem: (data: InstitutionPayload) => Promise<Institution>;
+  updateItem: (id: string, data: InstitutionPayload) => Promise<Institution>;
   deleteItem: (id: string) => Promise<void>;
   searchItems: (query: string) => Institution[];
   setSortConfig: (key: string) => void;
@@ -43,7 +58,7 @@ export const useInstitutionStore = create<InstitutionState>((set, get) => ({
     try {
       const data = await apiFetch("/api/institutions", { token: getToken() });
       set({
-        items: Array.isArray(data) ? (data as Institution[]) : [],
+        items: Array.isArray(data) ? (data as InstitutionResponse[]).map(fromApi) : [],
         loading: false,
       });
     } catch (error) {
@@ -52,14 +67,14 @@ export const useInstitutionStore = create<InstitutionState>((set, get) => ({
     }
   },
 
-  createItem: async (data: FormData) => {
+  createItem: async (data: InstitutionPayload) => {
     set({ loading: true, error: null });
     try {
-      const created = (await apiFetch("/api/institutions", {
+      const created = fromApi((await apiFetch("/api/institutions", {
         method: "POST",
         token: getToken(),
         body: data,
-      })) as Institution;
+      })) as InstitutionResponse);
       set((state) => ({ items: [created, ...state.items], loading: false }));
       return created;
     } catch (error) {
@@ -68,14 +83,14 @@ export const useInstitutionStore = create<InstitutionState>((set, get) => ({
     }
   },
 
-  updateItem: async (id: string, data: FormData) => {
+  updateItem: async (id: string, data: InstitutionPayload) => {
     set({ loading: true, error: null });
     try {
-      const updated = (await apiFetch(`/api/institutions/${id}`, {
+      const updated = fromApi((await apiFetch(`/api/institutions/${id}`, {
         method: "PUT",
         token: getToken(),
         body: data,
-      })) as Institution;
+      })) as InstitutionResponse);
       set((state) => ({
         items: state.items.map((i) => (i.id === id ? updated : i)),
         loading: false,

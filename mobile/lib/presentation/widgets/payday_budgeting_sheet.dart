@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -264,7 +265,7 @@ class PaydayBudgetingSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Dividing remaining uncommitted liquid funds (Rp ${NumberFormat('#,##0', 'id_ID').format(proximity.safeToSpendBuffer!.round())}) across the remaining ${proximity.daysRemaining > 0 ? proximity.daysRemaining : 1} day(s) until your anticipated salary arrives.',
+                    'Dividing remaining uncommitted liquid funds (Rp ${PeepMask.fmt(NumberFormat('#,##0', 'id_ID'), proximity.safeToSpendBuffer!.round())}) across the remaining ${proximity.daysRemaining > 0 ? proximity.daysRemaining : 1} day(s) until your anticipated salary arrives.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.35,

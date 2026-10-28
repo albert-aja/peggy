@@ -6,6 +6,8 @@ import 'package:peggy/data/models/transaction.dart';
 import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/supabase_database_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
+import 'package:peggy/domain/services/local_workflow_memory.dart';
+import 'package:peggy/domain/services/supabase_auth_service.dart';
 
 class GoalService extends ChangeNotifier {
   static final GoalService _instance = GoalService._internal();
@@ -240,6 +242,7 @@ class GoalService extends ChangeNotifier {
     required double amount,
     String? pocketId,
   }) async {
+    final learningScope = SupabaseAuthService().currentUserId;
     final idx = _goals.indexWhere((g) => g.id == goalId);
     if (idx < 0) throw Exception('Goal not found');
     if (amount <= 0) throw Exception('Allocation amount must be greater than zero');
@@ -290,6 +293,20 @@ class GoalService extends ChangeNotifier {
 
     try {
       await _localRepo.saveGoal(updated, _currentUserId);
+      if (SupabaseAuthService().currentUserId == learningScope &&
+          (learningScope == null || learningScope == _currentUserId)) {
+        try {
+          final memory = LocalWorkflowMemory(userScope: learningScope);
+          await memory.recordChoice(context: 'allocation_target',
+              value: goalId, eventId: contribution.id);
+          if (effectivePocketId != null) {
+            await memory.recordChoice(context: 'goal_source:$goalId',
+                value: effectivePocketId, eventId: '${contribution.id}:source');
+          }
+        } on Exception catch (error) {
+          debugPrint('Allocation preference save failed: ${error.runtimeType}');
+        }
+      }
     } catch (_) {}
 
     try {

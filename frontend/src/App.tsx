@@ -41,6 +41,7 @@ import { DataQualityCenter } from "./pages/DataQualityCenter";
 import { BehavioralFraudReviewCenter } from "./pages/BehavioralFraudReviewCenter";
 import { RbacMatrix } from "./pages/RbacMatrix";
 import { FeatureFlagsHub } from "./pages/FeatureFlagsHub";
+import { ModuleRegistryHub } from "./pages/ModuleRegistryHub";
 import { Login } from "./pages/Login";
 import { ApiPlayground } from "./pages/integrations/ApiPlayground";
 import { useAuthStore } from "./stores/authStore";
@@ -199,6 +200,9 @@ function App() {
       case "#/feature-flags":
       case "#/system-tools/feature-flags":
         return <FeatureFlagsHub />;
+      case "#/module-registry":
+      case "#/system-tools/module-registry":
+        return <ModuleRegistryHub />;
       case "#/":
       default:
         return <Dashboard />;

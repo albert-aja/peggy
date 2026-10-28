@@ -1,3 +1,4 @@
+import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -266,7 +267,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                 icon: Icons.wallet_outlined,
                 title: 'Informational Budget',
                 content:
-                    'Rp ${NumberFormat('#,###').format(_activity.budget)} (planned amount)',
+                    'Rp ${PeepMask.fmt(NumberFormat('#,###'), _activity.budget)} (planned amount)',
               ),
               const SizedBox(height: 12),
             ],
