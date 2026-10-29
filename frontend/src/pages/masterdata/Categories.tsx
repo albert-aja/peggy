@@ -23,6 +23,9 @@ import { exportToExcel, formatCategoriesForExport, getExportDateSuffix } from ".
 import { SmartphoneMockupPreview } from "../../components/masterdata/SmartphoneMockupPreview";
 import { IconAssetPicker } from "../../components/masterdata/IconAssetPicker";
 import { prepareIcon, iconPreviewSource } from "../../lib/iconAssets";
+import { useTableState } from "../../hooks/useTableState";
+import { TableStateIndicator } from "../../components/TableStateIndicator";
+import { useMemo } from "react";
 
 interface CategoryFormData {
   name: string;
@@ -46,17 +49,28 @@ export function Categories() {
     categories,
     loading,
     error,
-    sortConfig,
     fetchCategories,
     createCategory,
     updateCategory,
     deleteCategory,
     searchCategories,
-    setSortConfig,
     getSortedCategories,
   } = useCategoryStore();
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    sortConfig,
+    onSort: handleTableSort,
+    resetTableState,
+    isPreserved,
+    tableStateProps,
+  } = useTableState({
+    tableId: "masterdata_categories",
+    defaultSearch: "",
+    defaultSort: { key: "sort_order", direction: "asc" },
+  });
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [formData, setFormData] = useState<CategoryFormData>(defaultFormData);
@@ -73,9 +87,24 @@ export function Categories() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const displayData = searchQuery
-    ? searchCategories(searchQuery)
-    : getSortedCategories();
+  const displayData = useMemo(() => {
+    let result = searchQuery ? searchCategories(searchQuery) : categories;
+    if (sortConfig.key) {
+      result = [...result].sort((a, b) => {
+        const aVal = (a as unknown as Record<string, unknown>)[sortConfig.key];
+        const bVal = (b as unknown as Record<string, unknown>)[sortConfig.key];
+        if (typeof aVal === "string") {
+          return sortConfig.direction === "asc"
+            ? aVal.localeCompare(String(bVal ?? ""))
+            : String(bVal ?? "").localeCompare(aVal);
+        }
+        return sortConfig.direction === "asc"
+          ? (Number(aVal) || 0) - (Number(bVal) || 0)
+          : (Number(bVal) || 0) - (Number(aVal) || 0);
+      });
+    }
+    return result;
+  }, [searchQuery, categories, sortConfig, searchCategories]);
 
   const handleAddNew = () => {
     setIconBusy(false);
@@ -113,6 +142,33 @@ export function Categories() {
     } finally {
       setConfirmOpen(false);
       setPendingDeleteId(null);
+    }
+  };
+  const isFormDirty = useMemo(() => {
+    if (!isModalOpen) return false;
+    if (editingCategory) {
+      return (
+        formData.name !== (editingCategory.name || "") ||
+        formData.type !== (editingCategory.type || "expense") ||
+        formData.sort_order !== (editingCategory.sort_order || 0) ||
+        formData.svg_path !== (editingCategory.svg_path || "")
+      );
+    }
+    return (
+      formData.name.trim().length > 0 ||
+      formData.svg_path.length > 0 ||
+      formData.sort_order !== 0 ||
+      formData.type !== defaultFormData.type
+    );
+  }, [isModalOpen, editingCategory, formData]);
+
+  const handleCancel = () => {
+    if (isFormDirty) {
+      if (window.confirm("Discard unsaved changes? Any edits you made will be lost.")) {
+        setIsModalOpen(false);
+      }
+    } else {
+      setIsModalOpen(false);
     }
   };
 
@@ -244,14 +300,27 @@ export function Categories() {
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0 pb-0">
+          <div className="px-6 pb-2">
+            <TableStateIndicator
+              isPreserved={isPreserved}
+              search={searchQuery}
+              sortKey={sortConfig.key}
+              defaultSortKey="sort_order"
+              sortDir={sortConfig.direction}
+              page={tableStateProps.page}
+              pageSize={tableStateProps.pageSize}
+              onReset={resetTableState}
+              onClearSearch={() => setSearchQuery("")}
+            />
+          </div>
           <DataTable
             columns={columns}
             data={displayData}
             onEdit={handleEdit}
             onDelete={handleDelete}
-            sortConfig={sortConfig}
-            onSort={(key) => setSortConfig(key as keyof Category)}
             isLoading={loading}
+            tableId="masterdata_categories"
+            {...tableStateProps}
           />
         </CardContent>
       </Card>
@@ -259,6 +328,7 @@ export function Categories() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        isDirty={isFormDirty}
         title={
           editingCategory
             ? t("common.edit") + " " + t("menu.categories")
@@ -358,7 +428,7 @@ export function Categories() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsModalOpen(false)}
+                onClick={handleCancel}
                 disabled={submitLoading}
               >
                 {t("common.cancel")}

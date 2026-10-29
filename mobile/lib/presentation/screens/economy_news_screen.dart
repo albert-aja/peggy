@@ -6,7 +6,11 @@ import 'package:peggy/data/models/economy_news_article.dart';
 import 'package:peggy/data/models/economic_calendar_event.dart';
 import 'package:peggy/domain/education/services/economy_glossary_matcher.dart';
 import 'package:peggy/domain/services/economy_news_service.dart';
+import 'package:peggy/core/services/tts_service.dart';
+import 'package:peggy/domain/education/services/personal_financial_notes_service.dart';
+import 'package:peggy/presentation/screens/education/personal_financial_notes_screen.dart';
 import 'package:peggy/presentation/screens/education/concept_detail_screen.dart';
+import 'package:peggy/presentation/providers/theme_provider.dart';
 
 class EconomyNewsScreen extends StatefulWidget {
   final bool initialIsLocal;
@@ -26,6 +30,8 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final EconomyNewsService _newsService = EconomyNewsService();
+  final TtsService _ttsService = TtsService();
+  final PersonalFinancialNotesService _notesService = PersonalFinancialNotesService();
 
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
@@ -70,6 +76,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
   @override
   void initState() {
     super.initState();
+    _notesService.init();
     final defaultIndex = widget.initialTabIndex != 0
         ? widget.initialTabIndex
         : (widget.initialIsLocal ? 0 : 1);
@@ -94,6 +101,7 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
 
   @override
   void dispose() {
+    _ttsService.stop();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -249,9 +257,16 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     } catch (_) {}
   }
 
-  Widget _buildGlossaryText(String text, TextStyle style) {
+  Widget _buildGlossaryText(
+    String text,
+    TextStyle style, {
+    int? maxLines,
+    TextOverflow? overflow,
+  }) {
     final matches = EconomyGlossaryMatcher.findMatches(text);
-    if (matches.isEmpty) return Text(text, style: style);
+    if (matches.isEmpty) {
+      return Text(text, style: style, maxLines: maxLines, overflow: overflow);
+    }
 
     final spans = <InlineSpan>[];
     var cursor = 0;
@@ -272,8 +287,10 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                 text.substring(match.start, match.end),
                 style: style.copyWith(
                   color: AppColors.accent,
+                  fontWeight: FontWeight.w600,
                   decoration: TextDecoration.underline,
-                  decorationColor: AppColors.accent,
+                  decorationColor: AppColors.accent.withValues(alpha: 0.8),
+                  decorationStyle: TextDecorationStyle.dotted,
                 ),
               ),
             ),
@@ -284,89 +301,356 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
     }
     if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
 
-    return Text.rich(TextSpan(children: spans), style: style);
+    return Text.rich(
+      TextSpan(children: spans),
+      style: style,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
   }
 
   void _showGlossaryDefinition(EconomyGlossaryMatch match) {
     final concept = match.concept;
+    String selectedLocale = ThemeProvider().locale;
+    if (selectedLocale != 'id' && selectedLocale != 'en') {
+      selectedLocale = 'en';
+    }
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => SafeArea(
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.65,
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          decoration: const BoxDecoration(
-            color: Color(0xFF101926),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
+      builder: (modalContext) => StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          final isIndonesian = selectedLocale == 'id';
+
+          return SafeArea(
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(modalContext).size.height * 0.72,
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              decoration: const BoxDecoration(
+                color: Color(0xFF101926),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  match.text,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  concept.title,
-                  style: GoogleFonts.inter(
-                    color: AppColors.accent,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  concept.shortDescription,
-                  style: GoogleFonts.inter(
-                    color: Colors.white.withValues(alpha: 0.88),
-                    fontSize: 14,
-                    height: 1.55,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: concept.definition.trim().isEmpty
-                        ? null
-                        : () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ConceptDetailScreen(concept: concept),
+                    const SizedBox(height: 16),
+
+                    // Top row: Matched Term Badge & Action Buttons & Language Switcher [ ID | EN ]
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                          ),
+                          child: Text(
+                            match.text,
+                            style: GoogleFonts.inter(
+                              color: AppColors.accent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+
+                        // 1-tap TTS Audio Pronunciation button
+                        ListenableBuilder(
+                          listenable: _ttsService,
+                          builder: (context, _) {
+                            final isSpeaking = _ttsService.isPlayingId('glossary_${concept.id}_$selectedLocale');
+                            return IconButton(
+                              icon: Icon(
+                                isSpeaking ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                                color: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
+                                size: 21,
                               ),
+                              tooltip: isIndonesian ? 'Dengarkan Pengucapan' : 'Audio Pronunciation',
+                              onPressed: () {
+                                _ttsService.pronounceTerm(
+                                  id: 'glossary_${concept.id}_$selectedLocale',
+                                  term: concept.getTitle(selectedLocale),
+                                  definition: concept.getDefinition(selectedLocale),
+                                  locale: selectedLocale,
+                                );
+                              },
                             );
                           },
-                    icon: const Icon(Icons.menu_book, size: 18),
-                    label: const Text('Read full entry'),
-                  ),
+                        ),
+
+                        // Direct Bookmark to Personal Financial Notes button
+                        ListenableBuilder(
+                          listenable: _notesService,
+                          builder: (context, _) {
+                            final isBookmarked = _notesService.isBookmarked(concept.id);
+                            return IconButton(
+                              icon: Icon(
+                                isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                color: isBookmarked ? Colors.amberAccent : Colors.white70,
+                                size: 21,
+                              ),
+                              tooltip: isIndonesian ? 'Simpan ke Catatan Finansial' : 'Bookmark to Financial Notes',
+                              onPressed: () async {
+                                final nowSaved = await _notesService.toggleBookmark(
+                                  conceptId: concept.id,
+                                  conceptTitle: concept.getTitle(selectedLocale),
+                                  category: concept.getCategory(selectedLocale),
+                                  preferredLocale: selectedLocale,
+                                );
+                                setModalState(() {});
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        nowSaved
+                                            ? (isIndonesian
+                                                ? 'Disimpan ke Catatan Finansial'
+                                                : 'Bookmarked to Personal Financial Notes')
+                                            : (isIndonesian
+                                                ? 'Dihapus dari Catatan Finansial'
+                                                : 'Removed from Notes'),
+                                      ),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                }
+                              },
+                            );
+                          },
+                        ),
+
+                        // Interactive Bilingual Switcher
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => setModalState(() => selectedLocale = 'id'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isIndonesian ? AppColors.accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Text(
+                                    'ID',
+                                    style: TextStyle(
+                                      color: isIndonesian ? Colors.black : Colors.white70,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => setModalState(() => selectedLocale = 'en'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: !isIndonesian ? AppColors.accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Text(
+                                    'EN',
+                                    style: TextStyle(
+                                      color: !isIndonesian ? Colors.black : Colors.white70,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Localized Concept Title
+                    Text(
+                      concept.getTitle(selectedLocale),
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Category Pill
+                    Text(
+                      concept.getCategory(selectedLocale),
+                      style: GoogleFonts.inter(
+                        color: Colors.lightBlueAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Localized Short Description
+                    Text(
+                      concept.getShortDescription(selectedLocale),
+                      style: GoogleFonts.inter(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 13.5,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Core Definition Box
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF142236),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.lightBlueAccent.withValues(alpha: 0.25)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.menu_book, color: Colors.lightBlueAccent, size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                isIndonesian ? 'Definisi Lengkap' : 'Core Definition',
+                                style: GoogleFonts.inter(
+                                  color: Colors.lightBlueAccent,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            concept.getDefinition(selectedLocale),
+                            style: GoogleFonts.inter(
+                              color: Colors.white70,
+                              fontSize: 12.5,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Personal Financial Note Banner if bookmarked
+                    ListenableBuilder(
+                      listenable: _notesService,
+                      builder: (context, _) {
+                        final note = _notesService.getNote(concept.id);
+                        if (note == null) return const SizedBox.shrink();
+
+                        return Container(
+                          margin: const EdgeInsets.only(top: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF16253B),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.3)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.bookmark_rounded, color: Colors.amberAccent, size: 16),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    isIndonesian
+                                        ? 'Tersimpan di Catatan Pribadi'
+                                        : 'Saved in Personal Financial Notes',
+                                    style: GoogleFonts.inter(
+                                      color: Colors.amberAccent,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (note.note.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  note.note,
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Full Entry Navigation Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('glossary_read_full_entry_button'),
+                        onPressed: concept.definition.trim().isEmpty
+                            ? null
+                            : () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ConceptDetailScreen(
+                                      concept: concept,
+                                      initialLocale: selectedLocale,
+                                    ),
+                                  ),
+                                );
+                              },
+                        icon: const Icon(Icons.arrow_forward, size: 16),
+                        label: Text(
+                          isIndonesian ? 'Buka Penjelasan Lengkap di Ensiklopedia' : 'Read full entry',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -510,6 +794,103 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+
+                // 1-Tap Offline TTS News Audio Reader
+                ListenableBuilder(
+                  listenable: _ttsService,
+                  builder: (context, _) {
+                    final isPlaying = _ttsService.isPlayingId('news_${article.id}');
+                    final isLocal = article.isLocal;
+
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isPlaying
+                            ? AppColors.accent.withValues(alpha: 0.18)
+                            : const Color(0xFF14243A),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isPlaying
+                              ? AppColors.accent
+                              : Colors.lightBlueAccent.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: isPlaying ? AppColors.accent : Colors.lightBlueAccent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isPlaying ? Icons.record_voice_over : Icons.volume_up_rounded,
+                              color: Colors.black,
+                              size: 17,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isPlaying
+                                      ? 'Memutar Audio Berita (TTS)...'
+                                      : 'Dengarkan Berita Ini (Audio TTS)',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  isLocal
+                                      ? 'Bahasa Indonesia (Lokal) • 1-Tap'
+                                      : 'English (Global Market) • 1-Tap',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white54,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ElevatedButton(
+                            onPressed: () {
+                              final textToRead =
+                                  '${article.title}. ${article.snippet}';
+                              _ttsService.speak(
+                                id: 'news_${article.id}',
+                                text: textToRead,
+                                locale: isLocal ? 'id' : 'en',
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isPlaying
+                                  ? AppColors.accent
+                                  : Colors.lightBlueAccent,
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              isPlaying ? 'Stop' : 'Listen',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 const Divider(color: Colors.white12, height: 1),
@@ -1226,6 +1607,17 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
             },
           ),
           IconButton(
+            icon: const Icon(Icons.note_alt_outlined, color: Colors.white70, size: 20),
+            tooltip: 'Personal Financial Notes & Bookmarks',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PersonalFinancialNotesScreen(),
+                ),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white70, size: 20),
             tooltip: 'Refresh Feeds',
             onPressed: () => _loadArticles(forceRefresh: true),
@@ -1328,6 +1720,107 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
           ),
         ],
       ),
+      bottomNavigationBar: _buildAudioPlayerBar(),
+    );
+  }
+
+  Widget _buildAudioPlayerBar() {
+    return ListenableBuilder(
+      listenable: _ttsService,
+      builder: (context, _) {
+        final state = _ttsService.state;
+        if (state.activeId == null && !state.isPlaying) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF101926),
+            border: const Border(
+              top: BorderSide(color: Colors.white12, width: 1),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 8,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: AppColors.accent,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        state.isPlaying ? 'Reading Audio...' : 'Audio Paused',
+                        style: const TextStyle(
+                          color: AppColors.accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        state.text ?? 'Economic Audio',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: Icon(
+                    state.isPlaying
+                        ? Icons.pause_circle_filled_rounded
+                        : Icons.play_circle_filled_rounded,
+                    color: AppColors.accent,
+                    size: 26,
+                  ),
+                  tooltip: state.isPlaying ? 'Pause' : 'Resume',
+                  onPressed: () {
+                    if (state.isPlaying) {
+                      _ttsService.pause();
+                    } else {
+                      _ttsService.resume();
+                    }
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.stop_circle_outlined,
+                    color: Colors.white70,
+                    size: 24,
+                  ),
+                  tooltip: 'Stop',
+                  onPressed: () => _ttsService.stop(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2034,6 +2527,31 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                   article.timeAgo,
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
+                const SizedBox(width: 6),
+                ListenableBuilder(
+                  listenable: _ttsService,
+                  builder: (context, _) {
+                    final isSpeaking = _ttsService.isPlayingId('article_${article.id}');
+                    return IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: Icon(
+                        isSpeaking ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                        color: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
+                        size: 20,
+                      ),
+                      tooltip: 'Listen to Summary',
+                      onPressed: () {
+                        _ttsService.speak(
+                          id: 'article_${article.id}',
+                          text: '${article.title}. ${article.snippet}',
+                          locale: article.isLocal ? 'id' : 'en',
+                        );
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(width: 6),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -2217,7 +2735,28 @@ class _EconomyNewsScreenState extends State<EconomyNewsScreen>
                         fontSize: 11,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
+                    ListenableBuilder(
+                      listenable: _ttsService,
+                      builder: (context, _) {
+                        final isSpeaking = _ttsService.isPlayingId('article_${article.id}');
+                        return GestureDetector(
+                          onTap: () {
+                            _ttsService.speak(
+                              id: 'article_${article.id}',
+                              text: '${article.title}. ${article.snippet}',
+                              locale: article.isLocal ? 'id' : 'en',
+                            );
+                          },
+                          child: Icon(
+                            isSpeaking ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                            color: isSpeaking ? Colors.amberAccent : Colors.white38,
+                            size: 18,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => _toggleBookmark(article),
                       child: Icon(

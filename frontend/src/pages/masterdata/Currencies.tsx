@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useState, useMemo, type FormEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrencyStore } from "../../stores/currencyStore";
 import type { Currency } from "../../stores/currencyStore";
@@ -101,6 +101,34 @@ export function Currencies() {
     } finally {
       setConfirmOpen(false);
       setPendingDeleteId(null);
+    }
+  };
+
+  const isFormDirty = useMemo(() => {
+    if (!isModalOpen) return false;
+    if (editingItem) {
+      return (
+        formData.code !== (editingItem.code || "") ||
+        formData.name !== (editingItem.name || "") ||
+        formData.symbol !== (editingItem.symbol || "") ||
+        formData.decimal_places !== (editingItem.decimal_places ?? 2)
+      );
+    }
+    return Boolean(
+      formData.code.trim() ||
+      formData.name.trim() ||
+      formData.symbol.trim() ||
+      formData.decimal_places !== defaultFormData.decimal_places
+    );
+  }, [isModalOpen, editingItem, formData]);
+
+  const handleCancel = () => {
+    if (isFormDirty) {
+      if (window.confirm("Discard unsaved changes? Any edits you made will be lost.")) {
+        setIsModalOpen(false);
+      }
+    } else {
+      setIsModalOpen(false);
     }
   };
 
@@ -240,6 +268,7 @@ export function Currencies() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        isDirty={isFormDirty}
         title={editingItem ? t('common.edit') + ' ' + t('menu.currencies') : t('common.add') + ' ' + t('menu.currencies')}
         size="md"
       >
@@ -306,7 +335,7 @@ export function Currencies() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsModalOpen(false)}
+              onClick={handleCancel}
               disabled={submitLoading}
             >
               {t('common.cancel')}

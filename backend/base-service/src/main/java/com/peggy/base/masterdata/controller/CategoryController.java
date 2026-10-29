@@ -5,6 +5,7 @@ import com.peggy.base.masterdata.converter.CategoryConverter;
 import com.peggy.base.masterdata.dto.CategoryDTO;
 import com.peggy.base.masterdata.entity.Category;
 import com.peggy.base.masterdata.service.CategoryService;
+import com.peggy.base.masterdata.service.MasterDataRevisionService;
 import com.peggy.base.masterdata.support.SvgIconSanitizer;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ public class CategoryController {
 
 	private final CategoryService categoryService;
 	private final CategoryConverter categoryConverter;
+	private final MasterDataRevisionService revisionService;
 
 	@GetMapping
 	public BaseResponse<List<CategoryDTO>> list(@RequestParam(required = false) String type) {
@@ -33,16 +35,20 @@ public class CategoryController {
 	}
 
 	@PostMapping
-	public BaseResponse<CategoryDTO> create(@Valid @RequestBody CategoryDTO dto) {
+	public BaseResponse<CategoryDTO> create(@Valid @RequestBody CategoryDTO dto,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
 		dto.setId(null);
 		dto.setSvgPath(SvgIconSanitizer.sanitizeReference(dto.getSvgPath()));
 		Category entity = categoryConverter.toEntity(dto);
 		categoryService.save(entity);
+		revisionService.recordChange(MasterDataRevisionService.CATEGORY, entity.getId(),
+				MasterDataRevisionService.CREATE, null, categoryService.getById(entity.getId()), actorId);
 		return BaseResponse.ok(categoryConverter.toDto(entity));
 	}
 
 	@PutMapping("/{id}")
-	public BaseResponse<CategoryDTO> update(@PathVariable Long id, @Valid @RequestBody CategoryDTO dto) {
+	public BaseResponse<CategoryDTO> update(@PathVariable Long id, @Valid @RequestBody CategoryDTO dto,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
 		Category existing = require(id);
 		dto.setId(id);
 		if (!java.util.Objects.equals(dto.getSvgPath(), existing.getSvgPath()) ||
@@ -51,13 +57,18 @@ public class CategoryController {
 		}
 		Category entity = categoryConverter.toEntity(dto);
 		categoryService.updateById(entity);
+		revisionService.recordChange(MasterDataRevisionService.CATEGORY, id,
+				MasterDataRevisionService.UPDATE, existing, categoryService.getById(id), actorId);
 		return BaseResponse.ok(categoryConverter.toDto(entity));
 	}
 
 	@DeleteMapping("/{id}")
-	public BaseResponse<Void> delete(@PathVariable Long id) {
-		require(id);
+	public BaseResponse<Void> delete(@PathVariable Long id,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
+		Category before = require(id);
 		categoryService.removeById(id);
+		revisionService.recordChange(MasterDataRevisionService.CATEGORY, id,
+				MasterDataRevisionService.DELETE, before, null, actorId);
 		return BaseResponse.ok(null);
 	}
 

@@ -37,6 +37,8 @@ import {
 } from "lucide-react";
 import { ExportExcelButton } from "../../components/ExportExcelButton";
 import { exportToExcel, formatMasterDataRequestsForExport, getExportDateSuffix } from "../../lib/excelExport";
+import { useTableState } from "../../hooks/useTableState";
+import { TableStateIndicator } from "../../components/TableStateIndicator";
 
 export function MasterDataRequests() {
   const {
@@ -55,9 +57,25 @@ export function MasterDataRequests() {
     clearSelected,
   } = useMasterDataRequestStore();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    filters,
+    setFilter,
+    resetTableState,
+    isPreserved,
+    tableStateProps,
+  } = useTableState({
+    tableId: "masterdata_requests",
+    defaultSearch: "",
+    defaultFilters: {
+      category: "ALL",
+      status: "ALL",
+    },
+  });
+
+  const selectedCategory = (filters.category as string) || "ALL";
+  const selectedStatus = (filters.status as string) || "ALL";
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Review action modal state
@@ -379,7 +397,7 @@ export function MasterDataRequests() {
               ].map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setSelectedCategory(tab.id)}
+                  onClick={() => setFilter("category", tab.id)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
                     selectedCategory === tab.id
                       ? "bg-background text-foreground shadow-sm"
@@ -415,7 +433,7 @@ export function MasterDataRequests() {
                 },
               ]}
               value={selectedStatus}
-              onChange={(st) => setSelectedStatus(st)}
+              onChange={(st) => setFilter("status", st)}
             />
 
             {/* Search */}
@@ -449,10 +467,24 @@ export function MasterDataRequests() {
               <span>{error}</span>
             </div>
           )}
+          <TableStateIndicator
+            isPreserved={isPreserved}
+            search={searchQuery}
+            filters={filters}
+            defaultFilters={{ category: "ALL", status: "ALL" }}
+            page={tableStateProps.page}
+            pageSize={tableStateProps.pageSize}
+            onReset={resetTableState}
+            onClearSearch={() => setSearchQuery("")}
+            onClearFilter={(k) => setFilter(k as "category" | "status", "ALL")}
+            className="mb-4"
+          />
           <DataTable
             columns={columns}
             data={items}
             isLoading={loading}
+            tableId="masterdata_requests"
+            {...tableStateProps}
           />
         </CardContent>
       </Card>

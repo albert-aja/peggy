@@ -5,6 +5,7 @@ import com.peggy.base.masterdata.converter.InstitutionConverter;
 import com.peggy.base.masterdata.dto.InstitutionDTO;
 import com.peggy.base.masterdata.entity.Institution;
 import com.peggy.base.masterdata.service.InstitutionService;
+import com.peggy.base.masterdata.service.MasterDataRevisionService;
 import com.peggy.base.masterdata.support.SvgIconSanitizer;
 import com.peggy.shared.dto.BaseResponse;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ public class InstitutionController {
 
 	private final InstitutionService institutionService;
 	private final InstitutionConverter institutionConverter;
+	private final MasterDataRevisionService revisionService;
 
 	@GetMapping
 	public BaseResponse<List<InstitutionDTO>> list() {
@@ -32,16 +34,20 @@ public class InstitutionController {
 	}
 
 	@PostMapping
-	public BaseResponse<InstitutionDTO> create(@Valid @RequestBody InstitutionDTO dto) {
+	public BaseResponse<InstitutionDTO> create(@Valid @RequestBody InstitutionDTO dto,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
 		dto.setId(null);
 		dto.setIconLogo(SvgIconSanitizer.sanitizeReference(dto.getIconLogo()));
 		Institution entity = institutionConverter.toEntity(dto);
 		institutionService.save(entity);
+		revisionService.recordChange(MasterDataRevisionService.INSTITUTION, entity.getId(),
+				MasterDataRevisionService.CREATE, null, institutionService.getById(entity.getId()), actorId);
 		return BaseResponse.ok(institutionConverter.toDto(entity));
 	}
 
 	@PutMapping("/{id}")
-	public BaseResponse<InstitutionDTO> update(@PathVariable Long id, @Valid @RequestBody InstitutionDTO dto) {
+	public BaseResponse<InstitutionDTO> update(@PathVariable Long id, @Valid @RequestBody InstitutionDTO dto,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
 		Institution existing = require(id);
 		dto.setId(id);
 		if (!java.util.Objects.equals(dto.getIconLogo(), existing.getIconLogo()) ||
@@ -50,13 +56,18 @@ public class InstitutionController {
 		}
 		Institution entity = institutionConverter.toEntity(dto);
 		institutionService.updateById(entity);
+		revisionService.recordChange(MasterDataRevisionService.INSTITUTION, id,
+				MasterDataRevisionService.UPDATE, existing, institutionService.getById(id), actorId);
 		return BaseResponse.ok(institutionConverter.toDto(entity));
 	}
 
 	@DeleteMapping("/{id}")
-	public BaseResponse<Void> delete(@PathVariable Long id) {
-		require(id);
+	public BaseResponse<Void> delete(@PathVariable Long id,
+			@RequestHeader(value = "X-User-Id", required = false) String actorId) {
+		Institution before = require(id);
 		institutionService.removeById(id);
+		revisionService.recordChange(MasterDataRevisionService.INSTITUTION, id,
+				MasterDataRevisionService.DELETE, before, null, actorId);
 		return BaseResponse.ok(null);
 	}
 

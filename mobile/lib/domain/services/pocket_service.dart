@@ -17,7 +17,14 @@ class PocketService {
   final IPocketRepository _localRepo;
   final List<Pocket> _cached = [];
   final Map<String, List<Subpocket>> _subpocketCache = {};
+  final Set<String> _illustrativeSubpocketDefaults = {};
+  bool _usingIllustrativeDefaults = false;
   OrphanReclaimerService? _reclaimerService;
+
+  bool get isUsingIllustrativeDefaults => _usingIllustrativeDefaults;
+
+  bool isUsingIllustrativeSubpockets(String pocketId) =>
+      _illustrativeSubpocketDefaults.contains(pocketId);
 
   void setReclaimerService(OrphanReclaimerService reclaimer) {
     _reclaimerService = reclaimer;
@@ -25,6 +32,7 @@ class PocketService {
 
   static const String _storageKey = 'local_cached_pockets_v1';
   static const String _subpocketsStorageKey = 'local_cached_subpockets_v1';
+  static const String _illustrativePocketDefaultsKey = 'local_pockets_illustrative_v1';
 
   static final List<Pocket> _defaultPockets = [
     const Pocket(
@@ -102,12 +110,14 @@ class PocketService {
 
   Future<void> _load() async {
     _cached.clear();
+    _usingIllustrativeDefaults = false;
     try {
       final data = await _api.getPockets();
       if (data.isNotEmpty) {
         _cached
           ..clear()
           ..addAll(data.map((e) => Pocket.fromJson(e)));
+        await _setIllustrativePocketDefaults(false);
         await _saveToLocalCache();
         try {
           await _localRepo.saveAllPockets(_cached, 'default_user');
@@ -125,6 +135,16 @@ class PocketService {
         _cached
           ..clear()
           ..addAll(fromDb);
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          _usingIllustrativeDefaults =
+              prefs.getBool(_illustrativePocketDefaultsKey) ??
+                  _matchesStarterPockets(fromDb);
+          await prefs.setBool(
+            _illustrativePocketDefaultsKey,
+            _usingIllustrativeDefaults,
+          );
+        } catch (_) {}
         return;
       }
     } catch (_) {}
@@ -132,6 +152,8 @@ class PocketService {
     await _loadFromLocalCache();
     if (_cached.isEmpty) {
       _cached.addAll(_defaultPockets);
+      _usingIllustrativeDefaults = true;
+      await _setIllustrativePocketDefaults(true);
       await _saveToLocalCache();
       try {
         await _localRepo.saveAllPockets(_cached, 'default_user');
@@ -144,7 +166,25 @@ class PocketService {
       final prefs = await SharedPreferences.getInstance();
       final list = _cached.map((p) => p.toJson()).toList();
       await prefs.setString(_storageKey, jsonEncode(list));
+      await prefs.setBool(_illustrativePocketDefaultsKey, _usingIllustrativeDefaults);
     } catch (_) {}
+  }
+
+  Future<void> _setIllustrativePocketDefaults(bool value) async {
+    _usingIllustrativeDefaults = value;
+    try {
+      await (await SharedPreferences.getInstance())
+          .setBool(_illustrativePocketDefaultsKey, value);
+    } catch (_) {}
+  }
+
+  bool _matchesStarterPockets(List<Pocket> pockets) {
+    if (pockets.length != _defaultPockets.length) return false;
+    return _defaultPockets.every((starter) => pockets.any((pocket) =>
+        pocket.id == starter.id &&
+        pocket.name == starter.name &&
+        pocket.balance == starter.balance &&
+        pocket.currency == starter.currency));
   }
 
   Future<void> _loadFromLocalCache() async {
@@ -156,6 +196,9 @@ class PocketService {
         _cached
           ..clear()
           ..addAll(decoded.map((e) => Pocket.fromJson(e as Map<String, dynamic>)));
+        _usingIllustrativeDefaults =
+          prefs.getBool(_illustrativePocketDefaultsKey) ??
+            _matchesStarterPockets(_cached);
       }
     } catch (_) {}
   }
@@ -368,6 +411,7 @@ class PocketService {
       final remoteData = await _api.getSubpockets(pocketId);
       if (remoteData.isNotEmpty) {
         final list = remoteData.map((e) => Subpocket.fromJson(e)).toList();
+        _illustrativeSubpocketDefaults.remove(pocketId);
         _subpocketCache[pocketId] = list;
         await _saveSubpocketsToLocalCache(pocketId);
         try {
@@ -386,6 +430,7 @@ class PocketService {
     try {
       final fromDb = await _localRepo.getSubpockets(pocketId);
       if (fromDb.isNotEmpty) {
+        _illustrativeSubpocketDefaults.remove(pocketId);
         _subpocketCache[pocketId] = fromDb;
         return fromDb;
       }
@@ -399,6 +444,7 @@ class PocketService {
 
     // 5. Default starter envelopes if any
     final defaults = _defaultSubpockets[pocketId] ?? [];
+    if (defaults.isNotEmpty) _illustrativeSubpocketDefaults.add(pocketId);
     _subpocketCache[pocketId] = List.from(defaults);
     await _saveSubpocketsToLocalCache(pocketId);
     return List.unmodifiable(_subpocketCache[pocketId]!);

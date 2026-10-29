@@ -128,6 +128,25 @@ void main() {
       expect(goalService.totalWishlistValue, greaterThan(0));
     });
 
+    test('projection read does not seed sample goals and reads saved goals', () async {
+      expect(await goalService.getStoredGoalsForProjection(), isEmpty);
+      expect(await repo.getGoals('default_user'), isEmpty);
+
+      final saved = Goal(
+        id: 'planner-goal',
+        userId: 'default_user',
+        title: 'Emergency reserve',
+        targetAmount: 5000000,
+        allocatedAmount: 1000000,
+        pocketId: 'pocket-1',
+        status: GoalStatus.inProgress,
+      );
+      await repo.saveGoal(saved, 'default_user');
+
+      final projectedGoals = await goalService.getStoredGoalsForProjection();
+      expect(projectedGoals.map((goal) => goal.id), ['planner-goal']);
+    });
+
     test('Creates new wishlist item with product link', () async {
       await goalService.initialize(userId: 'test_creator');
       final newGoal = await goalService.createGoal(

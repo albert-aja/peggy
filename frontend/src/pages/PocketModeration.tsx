@@ -13,6 +13,8 @@ import { SearchBar } from "../components/SearchBar";
 import { Modal } from "../components/Modal";
 import { StatusBadge } from "../components/StatusBadge";
 import { StatusFilterGroup } from "../components/StatusFilterGroup";
+import { useTableState } from "../hooks/useTableState";
+import { TableStateIndicator } from "../components/TableStateIndicator";
 import { apiFetch } from "../lib/apiClient";
 import {
   FolderKanban,
@@ -48,8 +50,24 @@ export interface AdminPocket {
 export function PocketModeration() {
   const [pockets, setPockets] = useState<AdminPocket[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    filters,
+    setFilter,
+    resetTableState,
+    isPreserved,
+    tableStateProps,
+  } = useTableState({
+    tableId: "pocket_moderation",
+    defaultSearch: "",
+    defaultFilters: {
+      status: "ALL",
+    },
+  });
+
+  const statusFilter = (filters.status as string) || "ALL";
   const [error, setError] = useState("");
   const [selectedPocket, setSelectedPocket] = useState<AdminPocket | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -406,7 +424,7 @@ export function PocketModeration() {
                 },
               ]}
               value={statusFilter}
-              onChange={(status) => setStatusFilter(status)}
+              onChange={(status) => setFilter("status", status)}
             />
           </div>
         </CardHeader>
@@ -422,6 +440,18 @@ export function PocketModeration() {
             </div>
           </div>
 
+          <TableStateIndicator
+            isPreserved={isPreserved}
+            search={searchQuery}
+            filters={filters}
+            defaultFilters={{ status: "ALL" }}
+            page={tableStateProps.page}
+            pageSize={tableStateProps.pageSize}
+            onReset={resetTableState}
+            onClearSearch={() => setSearchQuery("")}
+            onClearFilter={(k) => setFilter(k as "status", "ALL")}
+          />
+
           {error && (
             <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-sm flex items-center gap-2">
               <AlertCircle size={16} />
@@ -433,6 +463,8 @@ export function PocketModeration() {
             columns={columns}
             data={filteredPockets}
             isLoading={loading}
+            tableId="pocket_moderation"
+            {...tableStateProps}
           />
         </CardContent>
       </Card>

@@ -11,7 +11,8 @@ import { DataTable, Column } from "../components/DataTable";
 import { SearchBar } from "../components/SearchBar";
 import { CopyableId } from "../components/CopyButton";
 import { StatusBadge } from "../components/StatusBadge";
-import { apiFetch } from "../lib/apiClient";
+import { useTableState } from "../hooks/useTableState";
+import { TableStateIndicator } from "../components/TableStateIndicator";
 import { Users as UsersIcon, RefreshCw, Shield, CheckCircle, Ban } from "lucide-react";
 
 interface AdminUser {
@@ -28,7 +29,18 @@ interface AdminUser {
 export function Users() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    resetTableState,
+    isPreserved,
+    tableStateProps,
+  } = useTableState({
+    tableId: "admin_users",
+    defaultSearch: "",
+  });
+
   const [error, setError] = useState("");
 
   const loadUsers = async () => {
@@ -184,10 +196,21 @@ export function Users() {
           </div>
         </CardHeader>
         <CardContent>
+          <TableStateIndicator
+            isPreserved={isPreserved}
+            search={searchQuery}
+            page={tableStateProps.page}
+            pageSize={tableStateProps.pageSize}
+            onReset={resetTableState}
+            onClearSearch={() => setSearchQuery("")}
+            className="mb-4"
+          />
           <DataTable
             data={filteredUsers}
             columns={columns}
             isLoading={loading}
+            tableId="admin_users"
+            {...tableStateProps}
           />
         </CardContent>
       </Card>

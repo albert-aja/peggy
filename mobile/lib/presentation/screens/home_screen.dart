@@ -67,6 +67,9 @@ import 'package:peggy/presentation/screens/investment_portfolio_screen.dart';
 import 'package:peggy/presentation/widgets/portfolio_dashboard_card.dart';
 import 'package:peggy/core/feature_registry/feature_registry.dart';
 import 'package:peggy/presentation/screens/feature_center_screen.dart';
+import 'package:peggy/presentation/widgets/context_aware_empty_state.dart';
+import 'package:peggy/presentation/widgets/dynamic_asset_download_hud.dart';
+import 'package:peggy/presentation/widgets/fast_transaction_templates_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -416,6 +419,43 @@ class _HomeScreenState extends State<HomeScreen> {
     SharedPreferences.getInstance().then((prefs) {
       prefs.setBool(_prefKeyFilterHasReceipt, value);
     });
+  }
+
+  void _clearAllActiveFilters() {
+    setState(() {
+      _filterType = null;
+      _selectedPocketFilter = null;
+      _selectedCategoryFilter = null;
+      _selectedTags.clear();
+      _filterMinAmount = null;
+      _filterMaxAmount = null;
+      _filterAmountLabel = null;
+      _displayedTxCount = 10;
+    });
+    _setFilterPocketType(null);
+    _setFilterHasReceipt(false);
+  }
+
+  bool get _hasActiveFilters =>
+      _filterType != null ||
+      _selectedPocketFilter != null ||
+      _filterPocketType != null ||
+      _selectedCategoryFilter != null ||
+      _selectedTags.isNotEmpty ||
+      _filterHasReceipt ||
+      _filterMinAmount != null ||
+      _filterMaxAmount != null;
+
+  int get _activeFilterCount {
+    int count = 0;
+    if (_filterType != null) count++;
+    if (_selectedPocketFilter != null) count++;
+    if (_filterPocketType != null) count++;
+    if (_selectedCategoryFilter != null) count++;
+    if (_selectedTags.isNotEmpty) count += _selectedTags.length;
+    if (_filterHasReceipt) count++;
+    if (_filterMinAmount != null || _filterMaxAmount != null) count++;
+    return count;
   }
 
   void _handleBackgroundSyncCompleted(int syncedCount, int conflictCount) {
@@ -1134,6 +1174,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           const ConnectivityStatusBanner(),
+          const DynamicAssetDownloadHud(),
           Expanded(child: _buildTabContent(_currentTabIndex)),
         ],
       ),
@@ -1314,6 +1355,11 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       case DashboardWidgetType.quickActions:
         return _buildQuickActionsSection(l10n);
+      case DashboardWidgetType.fastTemplates:
+        return FastTransactionTemplatesCard(
+          pockets: pockets,
+          onTransactionLogged: _loadData,
+        );
       case DashboardWidgetType.featureShortcuts:
         return _buildFeatureShortcutsSection();
       case DashboardWidgetType.economicPulse:
@@ -2047,30 +2093,28 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 4),
         filteredTx.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(32),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.receipt_long_outlined, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n?.noTransactions ?? 'No transactions found for this month',
-                        style: TextStyle(color: Colors.grey[500], fontSize: 14, fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => _navigateToAddTransaction(),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Add Transaction'),
-                        style: OutlinedButton.styleFrom(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
+            ? (_hasActiveFilters
+                ? ContextAwareEmptyState.noFilterResults(
+                    key: const ValueKey('home_no_filter_results_empty_state'),
+                    activeFilterCount: _activeFilterCount,
+                    primaryButtonKey: const ValueKey('home_clear_active_filters_button'),
+                    onClearFilters: _clearAllActiveFilters,
+                    onAddTransaction: () => _navigateToAddTransaction(),
+                  )
+                : ContextAwareEmptyState(
+                    key: const ValueKey('home_clean_month_empty_state'),
+                    icon: Icons.receipt_long_outlined,
+                    iconColor: AppColors.incomeGreen,
+                    badgeText: 'Zero Transactions',
+                    badgeColor: AppColors.incomeGreen,
+                    title: 'Record First Expense',
+                    subtitle:
+                        'No transactions recorded for ${DateFormat('MMMM yyyy').format(_currentMonth)}. Record your first expense to begin tracking cash flow.',
+                    primaryButtonLabel: 'Record First Expense',
+                    primaryButtonIcon: Icons.add_circle_outline_rounded,
+                    primaryButtonKey: const ValueKey('home_record_first_expense_button'),
+                    onPrimaryPressed: () => _navigateToAddTransaction(),
+                  ))
             : Column(
                 children: [
                   ListView.builder(

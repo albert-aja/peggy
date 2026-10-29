@@ -12,6 +12,13 @@ import { cn } from "../lib/utils";
 import { StatusBadge } from "./StatusBadge";
 import { CopyableId, CopyAllButton, handleRowCopyShortcut, type CopyFormat } from "./CopyButton";
 
+import {
+  getUrlQueryParams,
+  loadMergedTableState,
+  setSessionTableState,
+  updateUrlQueryParams,
+} from "../lib/tableStateStorage";
+
 export type CopyableColumnConfig =
   | boolean
   | {
@@ -52,6 +59,12 @@ interface DataTableProps<T extends { id?: string | number }> {
   defaultPageSize?: number;
   showCopyAll?: boolean;
   copyAllKey?: keyof T;
+  page?: number;
+  pageSize?: number;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  tableId?: string;
+  storageKey?: string;
 }
 
 export function DataTable<T extends { id?: string | number }>({
@@ -65,18 +78,73 @@ export function DataTable<T extends { id?: string | number }>({
   defaultPageSize = 10,
   showCopyAll,
   copyAllKey,
+  page: controlledPage,
+  pageSize: controlledPageSize,
+  onPageChange,
+  onPageSizeChange,
+  tableId,
+  storageKey,
 }: DataTableProps<T>) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
-  const linkedId = new URLSearchParams(window.location.search).get("id");
+  const activeKey = tableId || storageKey;
+
+  // Initial state from storage/URL if activeKey provided
+  const initialState = activeKey
+    ? loadMergedTableState(activeKey, { page: 1, pageSize: defaultPageSize })
+    : { page: 1, pageSize: defaultPageSize };
+
+  const [internalPage, setInternalPage] = useState(initialState.page);
+  const [internalPageSize, setInternalPageSize] = useState(initialState.pageSize);
+
+  const isPageControlled = controlledPage !== undefined && typeof onPageChange === "function";
+  const isPageSizeControlled = controlledPageSize !== undefined && typeof onPageSizeChange === "function";
+
+  const page = isPageControlled ? controlledPage : internalPage;
+  const pageSize = isPageSizeControlled ? controlledPageSize : internalPageSize;
+
+  const setPage = (newPageOrUpdater: number | ((prev: number) => number)) => {
+    const nextVal = typeof newPageOrUpdater === "function" ? newPageOrUpdater(page) : newPageOrUpdater;
+    if (isPageControlled) {
+      onPageChange(nextVal);
+    } else {
+      setInternalPage(nextVal);
+      if (activeKey) {
+        setSessionTableState(activeKey, { page: nextVal, pageSize });
+        updateUrlQueryParams({ page: nextVal > 1 ? nextVal : undefined });
+      }
+    }
+  };
+
+  const setPageSize = (newPageSize: number) => {
+    if (isPageSizeControlled) {
+      onPageSizeChange(newPageSize);
+    } else {
+      setInternalPageSize(newPageSize);
+      setInternalPage(1);
+      if (activeKey) {
+        setSessionTableState(activeKey, { page: 1, pageSize: newPageSize });
+        updateUrlQueryParams({
+          pageSize: newPageSize !== defaultPageSize ? newPageSize : undefined,
+          page: undefined,
+        });
+      }
+    }
+  };
+
+  const linkedId = getUrlQueryParams().get("id") ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null);
   const linkedIndex = data.findIndex((row) => row.id !== undefined && String(row.id) === linkedId);
 
-  // Reset to page 1 whenever data or pageSize changes
-  useEffect(() => {
-    setPage(linkedIndex >= 0 ? Math.floor(linkedIndex / pageSize) + 1 : 1);
-  }, [data.length, pageSize, linkedIndex]);
-
   const totalPages = Math.max(1, Math.ceil(data.length / pageSize));
+
+  // Only adjust page if linkedIndex is present or page is out of bounds (> totalPages)
+  useEffect(() => {
+    if (linkedIndex >= 0) {
+      const targetPage = Math.floor(linkedIndex / pageSize) + 1;
+      setPage(targetPage);
+    } else if (page > totalPages && data.length > 0) {
+      setPage(totalPages);
+    }
+  }, [data.length, pageSize, linkedIndex, totalPages]);
+
   const pagedData = data.slice((page - 1) * pageSize, page * pageSize);
 
   const getSortIcon = (columnKey: string) => {

@@ -86,6 +86,7 @@ dependencies:
   connectivity_plus: ^7.3.1
   flutter_svg: ^2.2.0
   sensors_plus: ^7.0.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

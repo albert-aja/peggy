@@ -11,6 +11,7 @@ import 'package:peggy/domain/services/score_formula/signal_builder.dart';
 import 'package:peggy/domain/services/score_formula/rule_engine.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/screens/what_if_simulation_screen.dart';
+import 'package:peggy/presentation/screens/future_planner_screen.dart';
 import 'package:peggy/presentation/widgets/ai_diagnostics_card.dart';
 import 'package:peggy/presentation/widgets/credit_score_card.dart';
 import 'package:peggy/domain/services/ai/ai_models.dart';
@@ -302,6 +303,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
+                  Card(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ListTile(
+                      leading: const Icon(Icons.event_available_outlined, color: Colors.teal),
+                      title: const Text('Future Balance & Purchase Planner'),
+                      subtitle: const Text('Project dated balances and compare purchase timing.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const FuturePlannerScreen()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   // What-If Simulation Action Card
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

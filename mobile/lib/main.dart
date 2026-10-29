@@ -28,6 +28,7 @@ import 'package:peggy/presentation/widgets/app_lock_gate.dart';
 import 'package:peggy/core/feature_registry/feature_registry.dart';
 import 'package:peggy/presentation/screens/feature_center_screen.dart';
 import 'package:peggy/presentation/screens/auto_categorization_rules_screen.dart';
+import 'package:peggy/domain/services/dynamic_asset_downloader_service.dart';
 import 'package:peggy/supabase_options.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -49,8 +50,9 @@ void main() async {
     throw 'Supabase initialization failed: $e';
   }
 
-  // Initialize modular feature registry
+  // Initialize modular feature registry and dynamic asset downloader
   await FeatureRegistry().initialize();
+  await DynamicAssetDownloaderService().initialize();
 
   final themeProvider = ThemeProvider();
   await themeProvider.loadSettings();

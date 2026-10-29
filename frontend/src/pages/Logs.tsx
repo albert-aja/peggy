@@ -11,6 +11,8 @@ import { Column } from "../components/DataTable";
 import { CopyButton, CopyableId } from "../components/CopyButton";
 import { VirtualDataTable } from "../components/VirtualDataTable";
 import { SearchBar } from "../components/SearchBar";
+import { useTableState } from "../hooks/useTableState";
+import { TableStateIndicator } from "../components/TableStateIndicator";
 import { apiFetch } from "../lib/apiClient";
 import {
   FileSearch,
@@ -111,12 +113,28 @@ function generateSyntheticLogs(count: number): AuditLog[] {
 export function Logs() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedAction, setSelectedAction] = useState<string>("ALL");
-  const [error, setError] = useState("");
-  const [isSimulated, setIsSimulated] = useState(false);
-  const [sortKey, setSortKey] = useState<string>("id");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    filters,
+    setFilter,
+    sortConfig,
+    onSort: handleSort,
+    scrollOffset,
+    setScrollOffset,
+    resetTableState,
+    isPreserved,
+  } = useTableState({
+    tableId: "admin_audit_logs",
+    defaultSearch: "",
+    defaultFilters: { action: "ALL" },
+    defaultSort: { key: "id", direction: "desc" },
+  });
+
+  const selectedAction = (filters.action as string) || "ALL";
+  const sortKey = sortConfig.key;
+  const sortDir = sortConfig.direction;
 
   const loadLogs = async () => {
     setLoading(true);
@@ -150,15 +168,6 @@ export function Logs() {
   useEffect(() => {
     loadLogs();
   }, []);
-
-  const handleSort = (key: string) => {
-    if (sortKey === key) {
-      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir("asc");
-    }
-  };
 
   const filteredLogs = useMemo(() => {
     let result = logs;
@@ -394,7 +403,7 @@ export function Logs() {
                 <Filter size={14} className="text-muted-foreground" />
                 <select
                   value={selectedAction}
-                  onChange={(e) => setSelectedAction(e.target.value)}
+                  onChange={(e) => setFilter("action", e.target.value)}
                   className="h-8 px-2.5 rounded-md border border-input bg-background text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value="ALL">All Actions ({logs.length})</option>
@@ -418,6 +427,19 @@ export function Logs() {
         </CardHeader>
 
         <CardContent>
+          <TableStateIndicator
+            isPreserved={isPreserved}
+            search={searchQuery}
+            filters={filters}
+            defaultFilters={{ action: "ALL" }}
+            sortKey={sortKey}
+            defaultSortKey="id"
+            sortDir={sortDir}
+            onReset={resetTableState}
+            onClearSearch={() => setSearchQuery("")}
+            onClearFilter={() => setFilter("action", "ALL")}
+            className="mb-4"
+          />
           <VirtualDataTable
             data={filteredLogs}
             columns={columns}
@@ -430,6 +452,9 @@ export function Logs() {
             showTelemetryBar={true}
             tableTitle="Audit Ledger Log Stream"
             emptyMessage="No audit records match the selected action filter or search query"
+            tableId="admin_audit_logs"
+            scrollOffset={scrollOffset}
+            onScrollOffsetChange={setScrollOffset}
           />
         </CardContent>
       </Card>

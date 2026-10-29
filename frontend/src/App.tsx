@@ -9,6 +9,7 @@ import { Categories } from "./pages/masterdata/Categories";
 import { PocketTypes } from "./pages/masterdata/PocketTypes";
 import { Institutions } from "./pages/masterdata/Institutions";
 import { MasterDataRequests } from "./pages/masterdata/MasterDataRequests";
+import { MasterDataVersionHistory } from "./pages/masterdata/MasterDataVersionHistory";
 import { Currencies } from "./pages/masterdata/Currencies";
 import { Countries } from "./pages/masterdata/Countries";
 import { TransactionType } from "./pages/enums/TransactionType";
@@ -40,6 +41,7 @@ import { SlaProbeMonitor } from "./pages/SlaProbeMonitor";
 import { DataQualityCenter } from "./pages/DataQualityCenter";
 import { BehavioralFraudReviewCenter } from "./pages/BehavioralFraudReviewCenter";
 import { RbacMatrix } from "./pages/RbacMatrix";
+import { EphemeralGrants } from "./pages/EphemeralGrants";
 import { FeatureFlagsHub } from "./pages/FeatureFlagsHub";
 import { ModuleRegistryHub } from "./pages/ModuleRegistryHub";
 import { Login } from "./pages/Login";
@@ -50,6 +52,7 @@ import { useMaintenanceStore } from "./stores/maintenanceStore";
 import { ToastProvider } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
 import { AlertTriangle, Power } from "lucide-react";
+import { useUnsavedChangesStore } from "./stores/unsavedChangesStore";
 import "./App.css";
 
 function App() {
@@ -75,12 +78,24 @@ function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setRoute(window.location.hash || "#/");
+      const isDirty = useUnsavedChangesStore.getState().isAnyDirty;
+      const targetHash = window.location.hash || "#/";
+      if (isDirty && targetHash !== route) {
+        const confirmLeave = window.confirm(
+          "You have uncommitted changes in an active form. Are you sure you want to discard your edits and navigate away?"
+        );
+        if (!confirmLeave) {
+          window.location.hash = route;
+          return;
+        }
+        useUnsavedChangesStore.getState().resetAll();
+      }
+      setRoute(targetHash);
     };
 
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
+  }, [route]);
 
   if (loading) {
     return (
@@ -95,7 +110,8 @@ function App() {
   }
 
   const renderPage = () => {
-    switch (route) {
+    const routePath = (route.split("?")[0] || "#/").toLowerCase();
+    switch (routePath) {
       case "#/transaction-schema":
         return <TransactionSchema />;
       case "#/metadata-schema":
@@ -134,6 +150,8 @@ function App() {
       case "#/requests":
       case "#/masterdata/requests":
         return <MasterDataRequests />;
+      case "#/masterdata/version-history":
+        return <MasterDataVersionHistory />;
       case "#/currencies":
       case "#/masterdata/currencies":
         return <Currencies />;
@@ -197,6 +215,10 @@ function App() {
       case "#/rbac-matrix":
       case "#/security/rbac-matrix":
         return <RbacMatrix />;
+      case "#/ephemeral-grants":
+      case "#/security/ephemeral-grants":
+      case "#/rbac/ephemeral-grants":
+        return <EphemeralGrants />;
       case "#/feature-flags":
       case "#/system-tools/feature-flags":
         return <FeatureFlagsHub />;

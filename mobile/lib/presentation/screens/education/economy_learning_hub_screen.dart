@@ -7,6 +7,9 @@ import 'package:peggy/domain/education/services/economy_encyclopedia_service.dar
 import 'package:peggy/domain/education/services/economy_events_service.dart';
 import 'package:peggy/domain/education/services/learning_courses_service.dart';
 import 'package:peggy/domain/education/services/learning_progress_service.dart';
+import 'package:peggy/core/services/tts_service.dart';
+import 'package:peggy/domain/education/services/personal_financial_notes_service.dart';
+import 'package:peggy/presentation/screens/education/personal_financial_notes_screen.dart';
 import 'package:peggy/presentation/screens/education/concept_detail_screen.dart';
 import 'package:peggy/presentation/screens/education/event_detail_screen.dart';
 import 'package:peggy/presentation/screens/education/interactive_lesson_player_screen.dart';
@@ -28,10 +31,13 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
   String _encyclopediaSearch = '';
   String _selectedCategory = 'All';
   String _eventSearch = '';
+  final _notesService = PersonalFinancialNotesService();
+  final _ttsService = TtsService();
 
   @override
   void initState() {
     super.initState();
+    _notesService.init();
     _tabController = TabController(length: 3, vsync: this);
   }
 
@@ -110,6 +116,16 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const EconomyNewsScreen()),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.bookmarks_rounded, color: Colors.amberAccent, size: 20),
+                tooltip: 'Personal Financial Notes & Bookmarks',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PersonalFinancialNotesScreen()),
                   );
                 },
               ),
@@ -363,6 +379,52 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
           ),
         ),
 
+        // Personal Notes Access Banner
+        ListenableBuilder(
+          listenable: _notesService,
+          builder: (context, _) {
+            final count = _notesService.notes.length;
+            return Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF142236),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.25)),
+              ),
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PersonalFinancialNotesScreen(),
+                    ),
+                  );
+                },
+                child: Row(
+                  children: [
+                    const Icon(Icons.bookmark_added_rounded, color: Colors.amberAccent, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        count > 0
+                            ? '$count Concepts Bookmarked to Financial Notes'
+                            : 'Personal Financial Notes (0 Bookmarks)',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 12),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+
         const SizedBox(height: 6),
 
         // Concept List
@@ -420,7 +482,57 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                       style: GoogleFonts.inter(color: Colors.white70, fontSize: 12.5, height: 1.35),
                     ),
                   ),
-                  trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 1-tap TTS Audio Pronunciation
+                      ListenableBuilder(
+                        listenable: _ttsService,
+                        builder: (context, _) {
+                          final isSpeaking = _ttsService.isPlayingId('hub_${c.id}');
+                          return IconButton(
+                            icon: Icon(
+                              isSpeaking ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                              color: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
+                              size: 20,
+                            ),
+                            tooltip: 'Pronounce Term',
+                            onPressed: () {
+                              _ttsService.pronounceTerm(
+                                id: 'hub_${c.id}',
+                                term: c.title,
+                                definition: c.shortDescription,
+                                locale: 'en',
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      // Bookmark toggle
+                      ListenableBuilder(
+                        listenable: _notesService,
+                        builder: (context, _) {
+                          final isBookmarked = _notesService.isBookmarked(c.id);
+                          return IconButton(
+                            icon: Icon(
+                              isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                              color: isBookmarked ? Colors.amberAccent : Colors.white38,
+                              size: 20,
+                            ),
+                            tooltip: 'Bookmark Concept',
+                            onPressed: () {
+                              _notesService.toggleBookmark(
+                                conceptId: c.id,
+                                conceptTitle: c.title,
+                                category: c.category,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+                    ],
+                  ),
                   onTap: () {
                     Navigator.push(
                       context,

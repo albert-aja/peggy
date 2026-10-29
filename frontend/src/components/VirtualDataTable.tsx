@@ -17,6 +17,13 @@ import { Column, SortConfig } from "./DataTable";
 import { StatusBadge } from "./StatusBadge";
 import { CopyableId, CopyAllButton, handleRowCopyShortcut } from "./CopyButton";
 
+import {
+  getUrlQueryParams,
+  loadMergedTableState,
+  setSessionTableState,
+  updateUrlQueryParams,
+} from "../lib/tableStateStorage";
+
 export interface VirtualDataTableProps<T extends { id?: string | number }> {
   columns: Column<T>[];
   data: T[];
@@ -34,6 +41,10 @@ export interface VirtualDataTableProps<T extends { id?: string | number }> {
   tableTitle?: string;
   showCopyAll?: boolean;
   copyAllKey?: keyof T;
+  tableId?: string;
+  storageKey?: string;
+  scrollOffset?: number;
+  onScrollOffsetChange?: (offset: number) => void;
 }
 
 export function VirtualDataTable<T extends { id?: string | number }>({
@@ -53,11 +64,20 @@ export function VirtualDataTable<T extends { id?: string | number }>({
   tableTitle,
   showCopyAll,
   copyAllKey,
+  tableId,
+  storageKey,
+  scrollOffset: controlledScrollOffset,
+  onScrollOffsetChange,
 }: VirtualDataTableProps<T>) {
   const { t } = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
   const [jumpInput, setJumpInput] = useState<string>("");
   const [showTelemetryDetails, setShowTelemetryDetails] = useState<boolean>(false);
+
+  const activeKey = tableId || storageKey;
+  const initialScroll = activeKey
+    ? loadMergedTableState(activeKey, { scrollOffset: 0 }).scrollOffset
+    : controlledScrollOffset ?? 0;
 
   const hasActions = Boolean(onEdit || onDelete);
   const totalColSpan = columns.length + (hasActions ? 1 : 0);
@@ -68,11 +88,50 @@ export function VirtualDataTable<T extends { id?: string | number }>({
     estimateSize: () => estimatedRowHeight,
     overscan,
   });
-  const linkedId = new URLSearchParams(window.location.search).get("id");
+
+  const linkedId = getUrlQueryParams().get("id") ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null);
   const linkedIndex = data.findIndex((row) => row.id !== undefined && String(row.id) === linkedId);
+
+  // Restore scroll offset or linked item index on initial load
+  const restoredScrollRef = useRef(false);
   useEffect(() => {
-    if (linkedIndex >= 0) rowVirtualizer.scrollToIndex(linkedIndex, { align: "center" });
-  }, [linkedIndex, rowVirtualizer]);
+    if (data.length === 0 || restoredScrollRef.current) return;
+
+    if (linkedIndex >= 0) {
+      rowVirtualizer.scrollToIndex(linkedIndex, { align: "center" });
+      restoredScrollRef.current = true;
+    } else if (initialScroll > 0) {
+      rowVirtualizer.scrollToOffset(initialScroll);
+      restoredScrollRef.current = true;
+    }
+  }, [linkedIndex, initialScroll, rowVirtualizer, data.length]);
+
+  // Track and persist scroll offset
+  useEffect(() => {
+    const el = parentRef.current;
+    if (!el) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handleScroll = () => {
+      const top = el.scrollTop;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (onScrollOffsetChange) {
+          onScrollOffsetChange(top);
+        }
+        if (activeKey) {
+          setSessionTableState(activeKey, { scrollOffset: top });
+          updateUrlQueryParams({ scroll: top > 10 ? Math.round(top) : undefined });
+        }
+      }, 150);
+    };
+
+    el.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      el.removeEventListener("scroll", handleScroll);
+    };
+  }, [activeKey, onScrollOffsetChange]);
 
   const virtualItems = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();

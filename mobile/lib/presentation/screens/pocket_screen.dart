@@ -23,6 +23,7 @@ import 'package:peggy/presentation/screens/historical_balance_screen.dart';
 import 'package:peggy/domain/services/goal_service.dart';
 import 'package:peggy/domain/services/step_up_auth_service.dart';
 import 'package:peggy/presentation/widgets/orphan_reclaimer_sheet.dart';
+import 'package:peggy/presentation/widgets/context_aware_empty_state.dart';
 
 class PocketScreen extends StatefulWidget {
   const PocketScreen({super.key});
@@ -1225,27 +1226,37 @@ class _PocketScreenState extends State<PocketScreen> {
 
                       // Pocket list or Empty state
                       if (pockets.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.wallet, size: 64, color: Colors.grey[300]),
-                              const SizedBox(height: 16),
-                              Text(
-                                _selectedTypeFilter != null
-                                    ? 'No ${_selectedTypeFilter!.name} pockets found'
-                                    : l10n.noData,
-                                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey[500]),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Tap "+ Add Pocket" to create one',
-                                style: TextStyle(color: Colors.grey[400]),
-                              ),
-                            ],
-                          ),
-                        )
+                        _selectedTypeFilter != null
+                            ? ContextAwareEmptyState(
+                                icon: Icons.filter_alt_off_outlined,
+                                iconColor: Colors.amber.shade700,
+                                badgeText: 'Type: ${_selectedTypeFilter!.name}',
+                                badgeColor: Colors.amber.shade700,
+                                title: 'Clear Active Filters',
+                                subtitle:
+                                    'No ${_selectedTypeFilter!.name} pockets found. Clear the filter to display all your declared pockets.',
+                                primaryButtonLabel: 'Clear Active Filters',
+                                primaryButtonIcon: Icons.filter_list_off_rounded,
+                                primaryButtonKey: const ValueKey('pocket_clear_filter_type_button'),
+                                onPrimaryPressed: () => setState(() => _selectedTypeFilter = null),
+                                secondaryButtonLabel: 'Add ${_selectedTypeFilter!.name} Pocket',
+                                secondaryButtonIcon: Icons.add,
+                                secondaryButtonKey: const ValueKey('pocket_add_typed_pocket_button'),
+                                onSecondaryPressed: () => _showPocketDialog(),
+                              )
+                            : ContextAwareEmptyState(
+                                icon: Icons.account_balance_wallet_outlined,
+                                iconColor: AppColors.incomeGreen,
+                                badgeText: 'No Pockets Declared',
+                                badgeColor: AppColors.incomeGreen,
+                                title: 'Create First Pocket',
+                                subtitle:
+                                    'Pockets organize your cash, bank accounts, and e-wallets. Declare your first pocket to start tracking money.',
+                                primaryButtonLabel: 'Create First Pocket',
+                                primaryButtonIcon: Icons.add,
+                                primaryButtonKey: const ValueKey('create_first_pocket_button'),
+                                onPrimaryPressed: () => _showPocketDialog(),
+                              )
                       else
                         ...pockets.map((pocket) => _PocketCard(
                               key: ValueKey('pocket_card_${pocket.id}'),

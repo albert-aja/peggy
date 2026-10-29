@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   KeyRound,
+  Timer,
   Sliders,
   Package,
   LucideIcon,
@@ -75,6 +76,12 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
             id: "masterdata-requests",
             labelKey: "menu.masterDataRequests",
             href: "#/masterdata/requests",
+            icon: CircleSmall,
+          },
+          {
+            id: "masterdata-version-history",
+            label: "Version History",
+            href: "#/masterdata/version-history",
             icon: CircleSmall,
           },
           {
@@ -257,6 +264,12 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
         label: "RBAC Permissions Matrix",
         href: "#/rbac-matrix",
         icon: KeyRound,
+      },
+      {
+        id: "ephemeral-grants",
+        label: "Ephemeral Grants & TTL",
+        href: "#/ephemeral-grants",
+        icon: Timer,
       },
     ],
   },

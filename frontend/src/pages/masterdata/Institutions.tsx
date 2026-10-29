@@ -1,6 +1,7 @@
 import {
   useEffect,
   useState,
+  useMemo,
   type FormEvent,
   type ChangeEvent,
 } from "react";
@@ -137,6 +138,36 @@ export function Institutions() {
     } finally {
       setConfirmOpen(false);
       setPendingDeleteId(null);
+    }
+  };
+
+  const isFormDirty = useMemo(() => {
+    if (!isModalOpen) return false;
+    if (editingItem) {
+      return (
+        formData.name !== (editingItem.name || "") ||
+        formData.code !== (editingItem.code || "") ||
+        formData.institution_type_id !== (editingItem.institution_type_id || editingItem.type || "") ||
+        imagePreview !== (editingItem.icon_logo || "") ||
+        (formData.color && formData.color.toLowerCase() !== "#2563eb")
+      );
+    }
+    return Boolean(
+      formData.name.trim() ||
+      formData.code.trim() ||
+      formData.institution_type_id ||
+      imagePreview ||
+      (formData.color && formData.color.toLowerCase() !== "#2563eb")
+    );
+  }, [isModalOpen, editingItem, formData, imagePreview]);
+
+  const handleCancel = () => {
+    if (isFormDirty) {
+      if (window.confirm("Discard unsaved changes? Any edits you made will be lost.")) {
+        setIsModalOpen(false);
+      }
+    } else {
+      setIsModalOpen(false);
     }
   };
 
@@ -282,6 +313,7 @@ export function Institutions() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        isDirty={isFormDirty}
         title={
           editingItem
             ? t("common.edit") + " " + t("menu.institutions")
@@ -378,7 +410,7 @@ export function Institutions() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsModalOpen(false)}
+                onClick={handleCancel}
                 disabled={submitLoading}
               >
                 {t("common.cancel")}

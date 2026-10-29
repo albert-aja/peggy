@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/data/models/auto_categorization_rule.dart';
+import 'package:peggy/data/models/rule_diagnostic_issue.dart';
 
 /// Central service engine managing user-defined custom auto-categorization rules.
 class AutoCategorizationRuleService extends ChangeNotifier {
@@ -177,6 +178,77 @@ class AutoCategorizationRuleService extends ChangeNotifier {
 
     await _persistRules();
     notifyListeners();
+  }
+
+  /// Evaluates static diagnostic lint for rule shadowing and pattern overlap conflicts.
+  List<RuleLintIssue> runDiagnosticLint() {
+    return RuleShadowingLinter.analyze(_rules);
+  }
+
+  /// Swaps the priority order between two rules.
+  Future<void> swapRulePriorities(String ruleIdA, String ruleIdB) async {
+    final idxA = _rules.indexWhere((r) => r.id == ruleIdA);
+    final idxB = _rules.indexWhere((r) => r.id == ruleIdB);
+    if (idxA == -1 || idxB == -1 || idxA == idxB) return;
+
+    final temp = _rules[idxA];
+    _rules[idxA] = _rules[idxB];
+    _rules[idxB] = temp;
+
+    // Recalibrate sequential priorities
+    for (int i = 0; i < _rules.length; i++) {
+      _rules[i] = _rules[i].copyWith(priority: (i + 1) * 10);
+    }
+
+    await _persistRules();
+    notifyListeners();
+  }
+
+  /// Applies 1-tap auto-fix by promoting the shadowed specific rule above the broad rule.
+  Future<bool> applyLintAutoFix(RuleLintIssue issue) async {
+    final higherIdx =
+        _rules.indexWhere((r) => r.id == issue.higherPriorityRule.id);
+    final shadowedIdx =
+        _rules.indexWhere((r) => r.id == issue.shadowedRule.id);
+
+    if (higherIdx == -1 || shadowedIdx == -1 || shadowedIdx <= higherIdx) {
+      return false;
+    }
+
+    // Move shadowed rule immediately before the higher-priority rule
+    final item = _rules.removeAt(shadowedIdx);
+    _rules.insert(higherIdx, item);
+
+    // Recalibrate sequential priorities in steps of 10
+    for (int i = 0; i < _rules.length; i++) {
+      _rules[i] = _rules[i].copyWith(priority: (i + 1) * 10);
+    }
+
+    await _persistRules();
+    notifyListeners();
+    return true;
+  }
+
+  /// Automatically resolves all fixable rule shadowing conflicts.
+  Future<int> resolveAllLintAutoFixes() async {
+    int fixedCount = 0;
+    int iterations = 0;
+
+    while (iterations < 50) {
+      iterations++;
+      final issues = runDiagnosticLint();
+      final fixable = issues.where((iss) => iss.canAutoFix).toList();
+      if (fixable.isEmpty) break;
+
+      final success = await applyLintAutoFix(fixable.first);
+      if (success) {
+        fixedCount++;
+      } else {
+        break;
+      }
+    }
+
+    return fixedCount;
   }
 
   /// Resets rules back to default curated templates.

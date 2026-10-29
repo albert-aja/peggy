@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/domain/aquascape/models/dlc_package_model.dart';
 import 'package:peggy/domain/aquascape/services/aquascape_dlc_manager.dart';
+import 'package:peggy/domain/services/dynamic_asset_downloader_service.dart';
+import 'package:peggy/data/models/dynamic_asset_package.dart';
+import 'package:peggy/presentation/widgets/dynamic_asset_download_sheet.dart';
+import 'package:peggy/presentation/widgets/dynamic_asset_download_hud.dart';
 
 class AquascapeDlcScreen extends StatelessWidget {
   final VoidCallback onLaunchAquascape;
@@ -43,6 +47,7 @@ class AquascapeDlcScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const DynamicAssetDownloadHud(margin: EdgeInsets.only(bottom: 16)),
                 // Hero Banner
                 Container(
                   width: double.infinity,
@@ -178,42 +183,180 @@ class AquascapeDlcScreen extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                // Asset Packages breakdown
-                Text(
-                  'Asset Bundles & Verification',
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white60,
-                  ),
+                // Dynamic Asset Packages & Verification
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'On-Demand Asset Bundles (SHA-256)',
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    Text(
+                      'Tap to inspect HUD',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: Colors.tealAccent,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
-                ...info.assetPacks.map((pack) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF131F2B),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.inventory_2_outlined, color: Colors.blueGrey, size: 16),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              pack,
-                              style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70),
+                ListenableBuilder(
+                  listenable: DynamicAssetDownloaderService(),
+                  builder: (context, _) {
+                    final downloader = DynamicAssetDownloaderService();
+                    final packages = downloader.packages;
+
+                    return Column(
+                      children: packages.map((pkg) {
+                        final snap = downloader.getSnapshot(pkg.id);
+                        final isInstalled = snap.status == AssetDownloadStatus.installed || dlc.isInstalled;
+                        final isDownloading = snap.status == AssetDownloadStatus.downloading;
+                        final isPaused = snap.status == AssetDownloadStatus.paused;
+                        final isVerifying = snap.status == AssetDownloadStatus.verifying;
+
+                        Color statusColor = Colors.white30;
+                        IconData statusIcon = Icons.download_rounded;
+                        String statusLabel = pkg.formattedSize;
+
+                        if (isInstalled) {
+                          statusColor = Colors.tealAccent;
+                          statusIcon = Icons.verified_rounded;
+                          statusLabel = 'Verified';
+                        } else if (isVerifying) {
+                          statusColor = Colors.cyanAccent;
+                          statusIcon = Icons.hourglass_top_rounded;
+                          statusLabel = 'Verifying';
+                        } else if (isDownloading) {
+                          statusColor = Colors.cyanAccent;
+                          statusIcon = Icons.cloud_download_rounded;
+                          statusLabel = '${snap.progressPercent}%';
+                        } else if (isPaused) {
+                          statusColor = Colors.amberAccent;
+                          statusIcon = Icons.pause_rounded;
+                          statusLabel = 'Paused';
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF131F2B),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isDownloading || isVerifying
+                                  ? Colors.cyanAccent.withValues(alpha: 0.4)
+                                  : (isInstalled
+                                      ? Colors.tealAccent.withValues(alpha: 0.3)
+                                      : Colors.white10),
                             ),
                           ),
-                          Icon(
-                            dlc.isInstalled ? Icons.verified : Icons.lock_outline,
-                            color: dlc.isInstalled ? Colors.tealAccent : Colors.white30,
-                            size: 16,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () {
+                                DynamicAssetDownloadSheet.show(context, packageId: pkg.id);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(statusIcon, color: statusColor, size: 18),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white10,
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  pkg.category.toUpperCase(),
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.white60,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                pkg.formattedSize,
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  color: Colors.white38,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            pkg.name,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'SHA-256: ${pkg.truncatedSha256}',
+                                            style: GoogleFonts.robotoMono(
+                                              fontSize: 10,
+                                              color: Colors.white38,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.chevron_right, color: Colors.white30, size: 18),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    )),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
 
                 const SizedBox(height: 24),
 

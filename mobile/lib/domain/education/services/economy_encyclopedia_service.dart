@@ -7,14 +7,38 @@ class EconomyEncyclopediaService {
       slug: 'inflation',
       title: 'Inflation',
       category: 'Macroeconomics',
-      shortDescription: 'The general increase in prices and gradual fall in the purchasing value of money.',
+      shortDescription:
+          'The general increase in prices and gradual fall in the purchasing value of money.',
       definition:
-          'Inflation is the rate at which the general level of prices for goods and services rises, eroding purchasing power over time. Central banks usually target a mild rate (~2%) to encourage economic activity without destabilizing the currency.',
+          'Inflation is the rate at which the general level of prices for goods and services rises, eroding purchasing power over time. Central banks usually target a mild rate (~2-3%) to encourage economic activity without destabilizing the currency.',
       readTimeMinutes: 4,
-      tags: ['prices', 'money', 'purchasing power', 'central banks', 'cpi'],
-      relatedConceptIds: ['concept_purchasing_power', 'concept_interest_rates', 'concept_monetary_policy'],
+      tags: [
+        'inflation',
+        'inflasi',
+        'prices',
+        'money',
+        'purchasing power',
+        'cpi',
+        'ihk',
+        'indeks harga konsumen',
+      ],
+      relatedConceptIds: [
+        'concept_purchasing_power',
+        'concept_interest_rates',
+        'concept_monetary_policy',
+      ],
       relatedEventIds: ['event_1970s_inflation', 'event_covid_crash'],
       linkedLessonIds: [1, 2],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Inflasi',
+          category: 'Makroekonomi',
+          shortDescription:
+              'Kenaikan harga barang dan jasa secara umum dan berkelanjutan yang mengikis nilai riil dan daya beli uang.',
+          definition:
+              'Inflasi adalah laju kenaikan harga umum barang dan komoditas dalam suatu periode, yang mengakibatkan penurunan daya beli uang. Bank Indonesia mengelola suku bunga acuan (BI-Rate) untuk menjaga inflasi tetap stabil dalam kisaran target nasional.',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.whyItMatters,
@@ -26,30 +50,247 @@ class EconomyEncyclopediaService {
             'Reduces real debt burden for borrowers while penalizing fixed-income lenders.',
             'Forces central banks to raise interest rates when it runs too hot.',
           ],
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Mengapa Inflasi Berdampak bagi Anda',
+              content:
+                  'Jika harga barang naik lebih cepat dari kenaikan penghasilan atau imbal hasil tabungan, daya beli riil Anda menurun. Uang kas yang didiamkan akan kehilangan nilai seiring waktu.',
+              bulletPoints: [
+                'Mengikis nilai riil tabungan kas yang tidak diinvestasikan.',
+                'Menaikkan biaya kebutuhan pokok bulanan (sembako, transportasi, listrik).',
+                'Mendorong bank sentral menaikkan suku bunga acuan untuk meredam lonjakan harga.',
+              ],
+            ),
+          },
         ),
         ConceptSection(
           type: ConceptSectionType.howItWorks,
           heading: 'How Inflation Happens',
           content:
               'Economists typically classify inflation into Demand-Pull (too much money chasing too few goods) and Cost-Push (supply shocks making raw materials, energy, or wages significantly more expensive).',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.realWorldExample,
-          heading: 'Real-World Example',
-          content:
-              'In the 1970s, OPEC oil embargoes quadrupled crude oil prices, raising transport and manufacturing costs globally and producing widespread double-digit inflation.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.commonMisconceptions,
-          heading: 'Common Misconceptions',
-          content:
-              'Myth: "Zero inflation or deflation is the ideal economic state." Reality: Deflation leads consumers to postpone purchases, triggering recessionary spirals and unemployment.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Bagaimana Inflasi Terjadi',
+              content:
+                  'Inflasi umumnya dipicu oleh dua faktor utama: Tarikan Permintaan (Demand-Pull, saat konsumsi masyarakat melonjak melebihi ketersediaan pasokan barang) dan Dorongan Biaya (Cost-Push, saat harga energi, BBM, pupuk, atau logistik global meningkat tajam).',
+            ),
+          },
         ),
         ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
           heading: 'Peggy Insight',
           content:
-              'Keep emergency reserves safe and liquid, but allocate long-term wealth into productive assets or interest-yielding accounts that historically outpace consumer inflation.',
+              'Keep emergency reserves safe and liquid in cash pockets, but allocate surplus wealth into productive assets or yield-bearing envelopes that outpace consumer inflation.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Wawasan Manajemen Finansial Peggy',
+              content:
+                  'Simpan dana darurat di kantong kas yang likuid, namun alokasikan sisa dana jangka menengah-panjang ke instrumen produktif (seperti SBN atau reksa dana) agar daya beli keluarga terlindungi dari inflasi.',
+            ),
+          },
+        ),
+      ],
+    ),
+    const EconomyConcept(
+      id: 'concept_interest_rates',
+      slug: 'interest-rates',
+      title: 'Interest Rates & BI-Rate',
+      category: 'Monetary & Banking',
+      shortDescription:
+          'The cost of borrowing money or the reward for lending and depositing capital.',
+      definition:
+          'Interest rates serve as the price of time and credit in the economy. When Bank Indonesia sets the BI-Rate, it directly impacts commercial bank loan rates, mortgage repayments, and time deposit yields.',
+      readTimeMinutes: 4,
+      tags: [
+        'interest rates',
+        'suku bunga',
+        'suku bunga bi',
+        'bi-rate',
+        'bi rate',
+        'borrowing',
+        'deposito',
+        'kpr',
+      ],
+      relatedConceptIds: [
+        'concept_inflation',
+        'concept_monetary_policy',
+        'concept_bonds',
+        'concept_sbn',
+      ],
+      relatedEventIds: [
+        'event_1970s_inflation',
+        'event_japanese_bubble',
+        'event_2008_gfc',
+      ],
+      linkedLessonIds: [4, 5],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Suku Bunga Acuan (BI-Rate)',
+          category: 'Moneter & Perbankan',
+          shortDescription:
+              'Tingkat suku bunga kebijakan yang ditetapkan Bank Indonesia sebagai sinyal operasional kebijakan moneter.',
+          definition:
+              'Suku Bunga Acuan (BI-Rate) adalah instrumen utama Bank Indonesia untuk mengendalikan inflasi dan menjaga stabilitas nilai tukar Rupiah. Perubahan BI-Rate memengaruhi bunga deposito perbankan, bunga kredit modal kerja, dan cicilan KPR masyarakat.',
+        ),
+      },
+      sections: [
+        ConceptSection(
+          type: ConceptSectionType.whyItMatters,
+          heading: 'How Rates Impact Borrowers & Savers',
+          content:
+              'Low interest rates make loans cheaper for home purchases and business expansion, but lower savings yields. High interest rates curb inflation but increase loan repayment installments.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Pengaruh bagi Peminjam dan Penabung',
+              content:
+                  'Ketika suku bunga acuan naik, bunga deposito bank dan imbal hasil SBN biasanya ikut naik menguntungkan penabung. Namun di sisi lain, cicilan pinjaman berbunga mengambang (floating rate KPR) akan bertambah mahal.',
+            ),
+          },
+        ),
+        ConceptSection(
+          type: ConceptSectionType.peggyTakeaway,
+          heading: 'Peggy Insight',
+          content:
+              'When rates rise, prioritize paying off high-interest variable debt and leverage higher yield rates on your savings and fixed-income envelopes.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Wawasan Manajemen Finansial Peggy',
+              content:
+                  'Saat suku bunga dalam tren naik, percepat pelunasan utang berbunga mengambang dan manfaatkan kupon deposito atau instrumen surat berharga negara untuk memaksimalkan imbal hasil kantong tabungan Anda.',
+            ),
+          },
+        ),
+      ],
+    ),
+    const EconomyConcept(
+      id: 'concept_sbn',
+      slug: 'sbn',
+      title: 'Sovereign Debt & SBN',
+      category: 'Markets & Investing',
+      shortDescription:
+          'Government-backed bonds and retail securities (ORI, SR, SBR, ST) funding national development.',
+      definition:
+          'Surat Berharga Negara (SBN) are sovereign debt securities issued by the Ministry of Finance. Available in retail offerings (Obligasi Negara Ritel - ORI, Sukuk Ritel - SR, Savings Bond Ritel - SBR, Sukuk Tabungan - ST), they provide guaranteed periodic coupon returns backed by state law.',
+      readTimeMinutes: 4,
+      tags: [
+        'sbn',
+        'surat berharga negara',
+        'ori',
+        'sukuk',
+        'sbr',
+        'obligasi ritel',
+        'sukuk ritel',
+        'sovereign bonds',
+      ],
+      relatedConceptIds: [
+        'concept_bonds',
+        'concept_interest_rates',
+        'concept_fiscal_policy',
+      ],
+      relatedEventIds: [],
+      linkedLessonIds: [4],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Surat Berharga Negara (SBN)',
+          category: 'Pasar & Investasi',
+          shortDescription:
+              'Instrumen surat utang yang diterbitkan Pemerintah RI (ORI, Sukuk Ritel, SBR, ST) dengan pengembalian pokok dan kupon dijamin undang-undang.',
+          definition:
+              'Surat Berharga Negara (SBN) adalah surat pengakuan utang yang diterbitkan oleh pemerintah Indonesia melalui Kementerian Keuangan untuk membiayai APBN. SBN ritel menawarkan imbal hasil berupa kupon berkala yang pajaknya lebih rendah (10%) dibanding bunga deposito bank (20%).',
+        ),
+      },
+      sections: [
+        ConceptSection(
+          type: ConceptSectionType.whyItMatters,
+          heading: 'Security and Predictable Cash Flow',
+          content:
+              'SBN is 100% backed by the state budget (APBN), eliminating credit default risk for retail investors while offering competitive monthly or semi-annual coupons.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Keamanan Bebas Gagal Bayar',
+              content:
+                  'Pembayaran pokok dan kupon SBN dijamin secara penuh oleh Undang-Undang APBN, menjadikannya salah satu instrumen investasi dengan risiko kredit terendah di Indonesia.',
+            ),
+          },
+        ),
+        ConceptSection(
+          type: ConceptSectionType.peggyTakeaway,
+          heading: 'Peggy Insight',
+          content:
+              'SBN coupons can be mapped as recurring income in your Peggy cash-flow calendar, funding monthly family obligations with zero volatility.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Integrasi di Peggy',
+              content:
+                  'Kupon bulanan dari SBN (seperti ST atau SBR) dapat dicatat sebagai pendapatan pasif berkala di Kalender Finansial Peggy untuk membiayai pengeluaran rutin atau dialokasikan kembali ke kantong tujuan masa depan.',
+            ),
+          },
+        ),
+      ],
+    ),
+    const EconomyConcept(
+      id: 'concept_capital_gain',
+      slug: 'capital-gain',
+      title: 'Capital Gain',
+      category: 'Markets & Investing',
+      shortDescription:
+          'The profit realized when an asset or security is sold at a price higher than its purchase cost.',
+      definition:
+          'A capital gain occurs when the selling price of an asset (such as stocks, mutual funds, gold, or real estate) exceeds its original purchase price (cost basis). It is only realized upon actual sale; unrealized gain represents paper profit while holding.',
+      readTimeMinutes: 3,
+      tags: [
+        'capital gain',
+        'capital gains',
+        'keuntungan modal',
+        'profit',
+        'saham',
+        'reksa dana',
+        'investing',
+        'returns',
+      ],
+      relatedConceptIds: [
+        'concept_stocks',
+        'concept_market_capitalization',
+        'concept_purchasing_power',
+      ],
+      relatedEventIds: [],
+      linkedLessonIds: [1],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Capital Gain (Keuntungan Modal)',
+          category: 'Pasar & Investasi',
+          shortDescription:
+              'Keuntungan finansial yang diperoleh saat menjual aset investasi dengan harga lebih tinggi dibanding harga belinya.',
+          definition:
+              'Capital Gain adalah selisih positif antara harga jual dan harga beli suatu aset investasi (misalnya saham, reksa dana, emas, atau tanah). Keuntungan ini baru menjadi pendapatan riil (realized) ketika aset tersebut dicairkan atau dijual.',
+        ),
+      },
+      sections: [
+        ConceptSection(
+          type: ConceptSectionType.howItWorks,
+          heading: 'Realized vs Unrealized Gain',
+          content:
+              'Unrealized capital gains fluctuate daily with market price movements on paper. Realized capital gains are locked in when you complete an execution sale transaction.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Keuntungan Riil vs Di Atas Kertas',
+              content:
+                  'Unrealized gain adalah estimasi laba saat aset masih Anda miliki di portofolio. Begitu Anda mengeksekusi penjualan dan menerima dana kas, keuntungan tersebut menjadi Realized Capital Gain.',
+            ),
+          },
+        ),
+        ConceptSection(
+          type: ConceptSectionType.peggyTakeaway,
+          heading: 'Peggy Insight',
+          content:
+              'When logging investment liquidation in Peggy, record the cost-basis return into your principal pocket and allocate the net capital gain into dedicated savings goals.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Pencatatan di Peggy',
+              content:
+                  'Saat mencatat pencairan investasi di Peggy, pisahkan modal awal kembali ke kantong asal dan alokasikan porsi capital gain ke kantong tabungan tujuan (Goal Pocket) agar keuntungan tidak langsung habis terkonsumsi.',
+            ),
+          },
         ),
       ],
     ),
@@ -58,66 +299,59 @@ class EconomyEncyclopediaService {
       slug: 'gdp',
       title: 'Gross Domestic Product (GDP)',
       category: 'Macroeconomics',
-      shortDescription: 'The total monetary value of all finished goods and services produced within a country.',
+      shortDescription:
+          'The total monetary value of all finished goods and services produced within a country.',
       definition:
-          'GDP measures the size and health of a nation\'s economy over a specific time period. It can be measured through expenditure: GDP = Consumption + Investment + Government Spending + (Exports - Imports).',
+          'GDP measures the total economic output and health of a nation over a period. It is commonly calculated via the expenditure approach: GDP = Household Consumption + Private Investment + Government Spending + Net Exports.',
       readTimeMinutes: 3,
-      tags: ['economy', 'growth', 'output', 'production', 'recession'],
+      tags: [
+        'gdp',
+        'pdb',
+        'produk domestik bruto',
+        'economy',
+        'growth',
+        'output',
+        'recession',
+      ],
       relatedConceptIds: ['concept_recession', 'concept_fiscal_policy'],
       relatedEventIds: ['event_great_depression', 'event_2008_gfc'],
       linkedLessonIds: [3],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Produk Domestik Bruto (PDB)',
+          category: 'Makroekonomi',
+          shortDescription:
+              'Nilai total seluruh barang dan jasa yang diproduksi di dalam batas wilayah suatu negara selama periode tertentu.',
+          definition:
+              'PDB (Produk Domestik Bruto) mencerminkan ukuran dan pertumbuhan ekonomi suatu negara. Komponen utamanya terdiri dari konsumsi rumah tangga (C), investasi dunia usaha (I), belanja pemerintah (G), serta ekspor neto (X - M).',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.whyItMatters,
-          heading: 'Why GDP Is Closely Watched',
+          heading: 'Why GDP Matters',
           content:
-              'GDP growth indicates expanding employment, business profits, and tax revenue. When real GDP contracts for consecutive quarters, the economy enters a technical recession.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.howItWorks,
-          heading: 'Real vs Nominal GDP',
-          content:
-              'Nominal GDP measures output at current market prices, whereas Real GDP strips out the effect of inflation to reveal actual physical volume changes in production.',
+              'GDP growth signals job creation, business expansion, and rising government revenue. Consecutive contractions indicate economic recession.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Arti Pertumbuhan PDB',
+              content:
+                  'Pertumbuhan PDB yang positif menandakan peningkatan aktivitas usaha dan lapangan kerja. Jika PDB mengalami kontraksi selama dua kuartal berturut-turut, perekonomian secara teknikal memasuki resesi.',
+            ),
+          },
         ),
         ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
           heading: 'Peggy Insight',
           content:
-              'A growing GDP creates job security and entrepreneurship tailwinds, but individual financial health depends on your personal savings rate and budget discipline.',
-        ),
-      ],
-    ),
-    const EconomyConcept(
-      id: 'concept_interest_rates',
-      slug: 'interest-rates',
-      title: 'Interest Rates',
-      category: 'Monetary & Banking',
-      shortDescription: 'The cost of borrowing money or the reward for lending and depositing capital.',
-      definition:
-          'Interest rates serve as the price of time and risk in the financial system. When central banks set the benchmark policy rate, it cascades through mortgage rates, business loans, and savings account yields.',
-      readTimeMinutes: 4,
-      tags: ['borrowing', 'lending', 'central banks', 'mortgage', 'yields'],
-      relatedConceptIds: ['concept_inflation', 'concept_monetary_policy', 'concept_bonds'],
-      relatedEventIds: ['event_1970s_inflation', 'event_japanese_bubble', 'event_2008_gfc'],
-      linkedLessonIds: [4, 5],
-      sections: [
-        ConceptSection(
-          type: ConceptSectionType.whyItMatters,
-          heading: 'How Rates Impact Borrowers & Savers',
-          content:
-              'Low interest rates make borrowing inexpensive for homes and business expansion, but punish conservative cash savers. High interest rates cool down runaway borrowing but raise debt repayment burdens.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.howItWorks,
-          heading: 'The Central Bank Lever',
-          content:
-              'When inflation accelerates, central banks raise the policy rate to make credit tighter. When unemployment rises during a downturn, they cut rates to stimulate lending and investment.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
-          content:
-              'When rates rise, prioritize paying off variable-rate consumer debt and take advantage of higher savings yield rates on your cash pockets.',
+              'Economic growth provides positive tailwinds, but household financial resilience rests on personal savings discipline and living within your means.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Wawasan Peggy',
+              content:
+                  'PDB mengukur kondisi makro nasional, namun ketahanan keuangan keluarga Anda tetap ditentukan oleh rasio tabungan bulanan dan kepatuhan pada anggaran amplop pribadi.',
+            ),
+          },
         ),
       ],
     ),
@@ -126,26 +360,53 @@ class EconomyEncyclopediaService {
       slug: 'monetary-policy',
       title: 'Monetary Policy',
       category: 'Monetary & Banking',
-      shortDescription: 'Actions taken by a nation\'s central bank to control money supply and interest rates.',
+      shortDescription:
+          'Actions taken by a nation\'s central bank to control money supply and credit conditions.',
       definition:
-          'Monetary policy involves setting benchmark interest rates, reserve requirements, and open market operations to achieve price stability, maximum sustainable employment, and balanced economic growth.',
+          'Monetary policy involves setting policy interest rates, banking reserve requirements, and open market operations to achieve price stability, sustainable employment, and balanced financial growth.',
       readTimeMinutes: 4,
-      tags: ['central bank', 'fed', 'interest', 'money supply', 'inflation'],
-      relatedConceptIds: ['concept_interest_rates', 'concept_quantitative_easing', 'concept_liquidity'],
-      relatedEventIds: ['event_1970s_inflation', 'event_2008_gfc', 'event_covid_crash'],
+      tags: [
+        'monetary policy',
+        'kebijakan moneter',
+        'central bank',
+        'bank indonesia',
+        'fed',
+        'liquidity',
+      ],
+      relatedConceptIds: [
+        'concept_interest_rates',
+        'concept_inflation',
+        'concept_liquidity',
+      ],
+      relatedEventIds: [
+        'event_1970s_inflation',
+        'event_2008_gfc',
+        'event_covid_crash',
+      ],
       linkedLessonIds: [5],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Kebijakan Moneter',
+          category: 'Moneter & Perbankan',
+          shortDescription:
+              'Kebijakan yang dijalankan bank sentral untuk mengontrol jumlah uang beredar dan suku bunga demi stabilitas ekonomi.',
+          definition:
+              'Kebijakan Moneter dijalankan oleh Bank Indonesia secara independen untuk menjaga kestabilan nilai Rupiah terhadap barang dan jasa (inflasi) serta nilai tukar terhadap mata uang negara lain, melalui instrumen suku bunga, giro wajib minimum, dan operasi pasar terbuka.',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.whyItMatters,
-          heading: 'The Power of the Central Bank',
+          heading: 'Impact on Financial Markets',
           content:
-              'Unlike elected governments that tax and spend, central banks operate as independent authorities targeting macroeconomic stability through financial liquidity and monetary conditions.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
-          content:
-              'Keep an eye on central bank policy directions—they indicate whether credit conditions are becoming supportive or restrictive across financial markets.',
+              'When the central bank tightens monetary policy, liquidity contracts and debt becomes costlier. When it loosens policy, money supply expands.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Dampak Terhadap Likuiditas',
+              content:
+                  'Kebijakan moneter ketat (hawkish) memperlambat inflasi namun menaikkan biaya kredit. Sebaliknya, kebijakan akomodatif (dovish) menurunkan suku bunga untuk mendorong ekspansi dunia usaha.',
+            ),
+          },
         ),
       ],
     ),
@@ -154,26 +415,54 @@ class EconomyEncyclopediaService {
       slug: 'fiscal-policy',
       title: 'Fiscal Policy',
       category: 'Fiscal Policy',
-      shortDescription: 'The use of government spending and taxation to influence macroeconomic conditions.',
+      shortDescription:
+          'The use of government spending and taxation to influence macroeconomic conditions.',
       definition:
-          'Fiscal policy is managed by the executive and legislative branches of government. By adjusting tax rates and public spending (infrastructure, defense, welfare), governments influence aggregate economic demand.',
+          'Fiscal policy is managed by the government and parliament. By adjusting tax brackets, tariffs, subsidies, and public infrastructure expenditure, governments steer aggregate domestic demand.',
       readTimeMinutes: 3,
-      tags: ['government', 'taxes', 'budget', 'spending', 'stimulus'],
-      relatedConceptIds: ['concept_public_debt', 'concept_gdp', 'concept_monetary_policy'],
-      relatedEventIds: ['event_great_depression', 'event_euro_debt_crisis', 'event_covid_crash'],
+      tags: [
+        'fiscal policy',
+        'kebijakan fiskal',
+        'apbn',
+        'pajak',
+        'taxes',
+        'budget',
+        'subsidi',
+      ],
+      relatedConceptIds: [
+        'concept_gdp',
+        'concept_monetary_policy',
+        'concept_sbn',
+      ],
+      relatedEventIds: [
+        'event_great_depression',
+        'event_euro_debt_crisis',
+        'event_covid_crash',
+      ],
       linkedLessonIds: [3],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Kebijakan Fiskal',
+          category: 'Kebijakan Fiskal',
+          shortDescription:
+              'Kebijakan pendapatan (pajak) dan belanja negara (APBN) yang dikelola pemerintah untuk menggerakkan perekonomian.',
+          definition:
+              'Kebijakan Fiskal dikelola oleh Kementerian Keuangan bersama DPR melalui APBN. Melalui instrumen perpajakan (PPN, PPh), belanja subsidi, dan pembangunan infrastruktur publik, pemerintah mengarahkan prioritas pertumbuhan ekonomi nasional.',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.whyItMatters,
-          heading: 'Deficits and Stimulus',
+          heading: 'Taxes, Subsidies, and Inflation',
           content:
-              'When government spending exceeds tax receipts, a budget deficit occurs, funded by issuing sovereign bonds. Expansive fiscal stimulus can pull economies out of severe depressions.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
-          content:
-              'Tax laws and public subsidies frequently change with fiscal policy shifts—understanding your tax deductions improves your personal wealth preservation.',
+              'Changes in government fuel subsidies or value-added tax rates directly shift everyday living expenses for households.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Pajak, Subsidi, dan Pengeluaran Harian',
+              content:
+                  'Penyesuaian tarif pajak (seperti PPN) atau alokasi subsidi energi secara langsung memengaruhi harga barang eceran dan biaya operasional rumah tangga.',
+            ),
+          },
         ),
       ],
     ),
@@ -182,54 +471,104 @@ class EconomyEncyclopediaService {
       slug: 'recession',
       title: 'Recession',
       category: 'Macroeconomics',
-      shortDescription: 'A significant, widespread contraction in economic activity lasting several months.',
+      shortDescription:
+          'A significant, widespread contraction in economic activity lasting several months.',
       definition:
-          'A recession is characterized by declining GDP, rising unemployment, reduced industrial production, falling wholesale-retail sales, and contracting corporate earnings across the broader economy.',
+          'A recession is characterized by declining real GDP, rising unemployment, reduced corporate revenues, and contracting consumer spending across the broader economy.',
       readTimeMinutes: 4,
-      tags: ['downturn', 'unemployment', 'business cycle', 'gdp', 'crisis'],
-      relatedConceptIds: ['concept_gdp', 'concept_liquidity', 'concept_monetary_policy'],
-      relatedEventIds: ['event_great_depression', 'event_dotcom_bubble', 'event_2008_gfc'],
+      tags: [
+        'recession',
+        'resesi',
+        'downturn',
+        'unemployment',
+        'krisis',
+        'gdp',
+      ],
+      relatedConceptIds: [
+        'concept_gdp',
+        'concept_liquidity',
+        'concept_monetary_policy',
+      ],
+      relatedEventIds: [
+        'event_great_depression',
+        'event_dotcom_bubble',
+        'event_2008_gfc',
+      ],
       linkedLessonIds: [3],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Resesi Ekonomi',
+          category: 'Makroekonomi',
+          shortDescription:
+              'Periode penurunan aktivitas ekonomi yang signifikan dan meluas selama beberapa bulan atau kuartal berturut-turut.',
+          definition:
+              'Resesi ditandai dengan penurunan pertumbuhan PDB riil, meningkatnya angka pemutusan hubungan kerja (PHK), penurunan penjualan ritel, serta lesunya laba dunia usaha yang berdampak ke seluruh sektor masyarakat.',
+        ),
+      },
       sections: [
         ConceptSection(
-          type: ConceptSectionType.whyItMatters,
-          heading: 'Personal Resilience During Recessions',
-          content:
-              'Job security and wage growth are challenged during recessions. Individuals with low emergency buffers and heavy consumer debt face the highest financial vulnerability.',
-        ),
-        ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
+          heading: 'Building Recession Resilience',
           content:
-              'Building a 3 to 6-month essential expenses buffer in your Peggy pockets provides psychological peace and practical resilience throughout any recessionary cycle.',
+              'Maintain an emergency buffer covering 3 to 6 months of essential living expenses in liquid cash pockets to navigate downturns calmly.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Kesiapan Finansial Menghadapi Resesi',
+              content:
+                  'Menyiapkan dana darurat sebesar 3 hingga 6 bulan pengeluaran pokok di kantong kas likuid Peggy memberikan perlindungan utama dari risiko kehilangan pendapatan saat kondisi ekonomi lesu.',
+            ),
+          },
         ),
       ],
     ),
     const EconomyConcept(
       id: 'concept_bonds',
       slug: 'bonds',
-      title: 'Bonds',
+      title: 'Bonds & Fixed Income',
       category: 'Markets & Investing',
-      shortDescription: 'Fixed-income debt instruments representing a loan made by an investor to a borrower.',
+      shortDescription:
+          'Debt instruments where an investor loans capital to an issuer in exchange for coupon interest.',
       definition:
-          'A bond is an IOU issued by governments or corporations. The issuer promises to pay periodic coupon interest payments and return the principal face value at maturity.',
+          'A bond represents an IOU issued by a government or corporation. The borrower promises periodic interest coupon payments and returns the principal face value upon maturity.',
       readTimeMinutes: 3,
-      tags: ['fixed income', 'debt', 'yield', 'coupons', 'investing'],
-      relatedConceptIds: ['concept_interest_rates', 'concept_stocks', 'concept_public_debt'],
+      tags: [
+        'bonds',
+        'obligasi',
+        'fixed income',
+        'surat utang',
+        'coupons',
+        'yield',
+      ],
+      relatedConceptIds: [
+        'concept_sbn',
+        'concept_interest_rates',
+        'concept_stocks',
+      ],
       relatedEventIds: ['event_euro_debt_crisis'],
       linkedLessonIds: [4],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Obligasi & Surat Utang',
+          category: 'Pasar & Investasi',
+          shortDescription:
+              'Instrumen surat utang berpendapatan tetap di mana penerbit membayar kupon bunga berkala kepada pemegang obligasi.',
+          definition:
+              'Obligasi adalah sertifikat pengakuan utang yang diterbitkan oleh korporasi atau negara kepada investor. Pemegang obligasi menerima pembayaran kupon bunga secara berkala dan pengembalian dana pokok secara penuh saat jatuh tempo.',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.howItWorks,
-          heading: 'The Inverse Relationship with Interest Rates',
+          heading: 'Interest Rate Inversion',
           content:
-              'When market interest rates rise, existing bond prices fall (because newly issued bonds offer higher coupons). When interest rates fall, existing bond prices rise.',
-        ),
-        ConceptSection(
-          type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
-          content:
-              'Bonds generally offer lower volatility than equities and steady predictable cash flow, anchoring balanced portfolios.',
+              'Bond market prices move inversely to benchmark interest rates: when rates rise, existing fixed-coupon bonds drop in trading value.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Hubungan Terbalik dengan Suku Bunga',
+              content:
+                  'Harga obligasi di pasar sekunder berbanding terbalik dengan suku bunga acuan: saat suku bunga naik, harga obligasi lama cenderung turun karena pasar menawarkan kupon baru yang lebih tinggi.',
+            ),
+          },
         ),
       ],
     ),
@@ -238,26 +577,46 @@ class EconomyEncyclopediaService {
       slug: 'stocks',
       title: 'Stocks & Equities',
       category: 'Markets & Investing',
-      shortDescription: 'Securities representing fractional ownership in a corporation.',
+      shortDescription:
+          'Financial securities representing fractional equity ownership in a corporation.',
       definition:
-          'Stockholders own a claim on the company\'s assets and earnings. They benefit from capital appreciation when the share price climbs and potential dividend distributions.',
+          'Shareholders own a proportional claim on corporate assets and net earnings. They earn returns through capital price appreciation and dividend cash disbursements.',
       readTimeMinutes: 4,
-      tags: ['equities', 'shares', 'ownership', 'market cap', 'dividends'],
-      relatedConceptIds: ['concept_market_capitalization', 'concept_bonds', 'concept_liquidity'],
-      relatedEventIds: ['event_dotcom_bubble', 'event_2008_gfc', 'event_covid_crash'],
+      tags: ['stocks', 'saham', 'equities', 'ihsg', 'bursa efek', 'dividends'],
+      relatedConceptIds: [
+        'concept_capital_gain',
+        'concept_market_capitalization',
+        'concept_bonds',
+      ],
+      relatedEventIds: [
+        'event_dotcom_bubble',
+        'event_2008_gfc',
+        'event_covid_crash',
+      ],
       linkedLessonIds: [1],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Saham & Ekuitas',
+          category: 'Pasar & Investasi',
+          shortDescription:
+              'Surat bukti kepemilikan bagian modal pada suatu perseroan terbatas (PT) atau perusahaan publik yang tercatat di bursa.',
+          definition:
+              'Saham memberikan hak kepemilikan proporsional atas laba dan aset perusahaan. Investor saham memperoleh imbal hasil melalui dua jalur utama: pembagian dividen kas dari laba bersih dan kenaikan harga saham (capital gain) di pasar modal.',
+        ),
+      },
       sections: [
         ConceptSection(
-          type: ConceptSectionType.whyItMatters,
-          heading: 'Wealth Generation Over Time',
-          content:
-              'Over multi-decade horizons, diversified equity indexes (like the S&P 500) have historically outperformed inflation and cash savings, reflecting human innovation and productivity growth.',
-        ),
-        ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
+          heading: 'Long-Term Investing Mindset',
           content:
-              'Invest for the long term with diversified index funds or established businesses. Avoid day trading on short-term market noise.',
+              'Historical equity indices compound wealth across decades. Avoid reactive day trading and maintain disciplined dollar-cost averaging.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Pendekatan Investasi Jangka Panjang',
+              content:
+                  'Berinvestasi saham pada perusahaan berfundamental sehat dengan horizon jangka panjang terbukti mampu mengalahkan inflasi. Hindari spekulasi harian yang rentan emosional.',
+            ),
+          },
         ),
       ],
     ),
@@ -266,26 +625,44 @@ class EconomyEncyclopediaService {
       slug: 'liquidity',
       title: 'Liquidity',
       category: 'Fundamentals',
-      shortDescription: 'The ease and speed with which an asset can be converted into cash without loss of value.',
+      shortDescription:
+          'The ease and speed with which an asset can be converted into cash without substantial value loss.',
       definition:
-          'Cash is the most liquid asset. Real estate and private equity are illiquid because selling them requires time, fees, and uncertain buyer demand.',
+          'Cash is the most liquid asset. Real estate, private equity, and locked term deposits are less liquid because converting them to ready spendable cash requires time and transaction costs.',
       readTimeMinutes: 3,
-      tags: ['cash', 'emergency fund', 'assets', 'solvency', 'markets'],
+      tags: [
+        'liquidity',
+        'likuiditas',
+        'cash',
+        'emergency fund',
+        'dana darurat',
+      ],
       relatedConceptIds: ['concept_purchasing_power', 'concept_recession'],
       relatedEventIds: ['event_2008_gfc'],
       linkedLessonIds: [1],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Likuiditas',
+          category: 'Dasar Keuangan',
+          shortDescription:
+              'Tingkat kemudahan dan kecepatan suatu aset untuk dicairkan menjadi uang tunai tanpa mengalami penurunan nilai.',
+          definition:
+              'Uang tunai dan saldo rekening bank adalah aset paling likuid karena siap digunakan bertransaksi kapan saja. Sebaliknya, properti dan tanah adalah aset tidak likuid karena membutuhkan waktu dan biaya untuk menjualnya.',
+        ),
+      },
       sections: [
         ConceptSection(
-          type: ConceptSectionType.whyItMatters,
-          heading: 'Solvency vs Liquidity',
-          content:
-              'You can own valuable property (high net worth), but if you lack cash to pay tomorrow\'s medical bill or mortgage payment, you face a liquidity crisis.',
-        ),
-        ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
+          heading: 'Liquidity in Pocket Management',
           content:
-              'Always keep liquid funds for unexpected emergencies in a dedicated Peggy cash pocket separate from long-term locked investments.',
+              'Keep immediate spending and safety reserves in liquid personal cash pockets, reserving illiquid vehicles strictly for long-term horizons.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Penerapan Likuiditas di Peggy',
+              content:
+                  'Pastikan kantong belanja harian dan dana darurat tersimpan dalam instrumen yang likuid di Peggy, agar kewajiban mendesak dapat langsung terpenuhi tanpa harus menjual aset investasi saat harga sedang turun.',
+            ),
+          },
         ),
       ],
     ),
@@ -294,20 +671,44 @@ class EconomyEncyclopediaService {
       slug: 'purchasing-power',
       title: 'Purchasing Power',
       category: 'Fundamentals',
-      shortDescription: 'The amount of real goods or services that one unit of currency can buy.',
+      shortDescription:
+          'The real quantity of goods and services that one unit of currency can purchase.',
       definition:
-          'Purchasing power reflects the real purchasing strength of your money after adjusting for inflation. It determines your actual standard of living rather than your nominal bank balance.',
+          'Purchasing power measures the real economic value of money after adjusting for inflation. It dictates real household living standards rather than nominal numerical bank figures.',
       readTimeMinutes: 3,
-      tags: ['money', 'inflation', 'value', 'lifestyle', 'wealth'],
+      tags: [
+        'purchasing power',
+        'daya beli',
+        'money',
+        'real value',
+        'konsumsi',
+      ],
       relatedConceptIds: ['concept_inflation', 'concept_gdp'],
       relatedEventIds: ['event_1970s_inflation', 'event_nixon_shock'],
       linkedLessonIds: [1],
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Daya Beli (Purchasing Power)',
+          category: 'Dasar Keuangan',
+          shortDescription:
+              'Kemampuan riil satu unit mata uang untuk membeli sejumlah barang atau jasa kebutuhan pokok.',
+          definition:
+              'Daya beli mencerminkan nilai riil uang Anda. Jika nominal gaji Anda tetap namun harga barang-barang kebutuhan pokok naik karena inflasi, maka daya beli Anda sesungguhnya mengalami penurunan.',
+        ),
+      },
       sections: [
         ConceptSection(
           type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
+          heading: 'Protecting Real Purchasing Power',
           content:
-              'Focus on real purchasing power growth, not just nominal numbers. Consistent saving plus prudent investing protects your future lifestyle.',
+              'Measure financial progress by how well your income covers your desired lifestyle basket, not just nominal balance digits.',
+          translations: {
+            'id': LocalizedSectionContent(
+              heading: 'Menjaga Nilai Riil Uang',
+              content:
+                  'Fokuslah pada pertumbuhan daya beli riil, bukan sekadar melihat nominal saldo di rekening. Pertumbuhan tabungan yang melampaui laju inflasi menjaga gaya hidup Anda di masa depan.',
+            ),
+          },
         ),
       ],
     ),
@@ -316,44 +717,68 @@ class EconomyEncyclopediaService {
       slug: 'quantitative-easing',
       title: 'Quantitative Easing (QE)',
       category: 'Monetary & Banking',
-      shortDescription: 'Unconventional monetary policy where central banks purchase government bonds to inject liquidity.',
+      shortDescription:
+          'Central bank bond purchases injected into financial markets to lower long-term yields and spur lending.',
       definition:
-          'When benchmark interest rates reach near-zero, central banks use QE to expand their balance sheet by purchasing long-term sovereign and mortgage bonds, reducing long-term yields and boosting credit availability.',
+          'When short-term interest rates reach zero, central banks expand their balance sheet by purchasing sovereign and corporate bonds directly from commercial banks to inject liquidity and lower borrowing costs.',
       readTimeMinutes: 4,
-      tags: ['central bank', 'liquidity', 'stimulus', 'fed', 'balance sheet'],
-      relatedConceptIds: ['concept_monetary_policy', 'concept_interest_rates', 'concept_inflation'],
+      tags: [
+        'quantitative easing',
+        'pelonggaran kuantitatif',
+        'qe',
+        'central bank',
+        'stimulus',
+      ],
+      relatedConceptIds: [
+        'concept_monetary_policy',
+        'concept_interest_rates',
+        'concept_inflation',
+      ],
       relatedEventIds: ['event_2008_gfc', 'event_covid_crash'],
       linkedLessonIds: [5],
-      sections: [
-        ConceptSection(
-          type: ConceptSectionType.howItWorks,
-          heading: 'How QE Expands Credit',
-          content:
-              'By buying bonds directly from commercial banks, central banks credit bank reserves, encouraging institutions to lend capital into the real economy.',
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Pelonggaran Kuantitatif (QE)',
+          category: 'Moneter & Perbankan',
+          shortDescription:
+              'Kebijakan moneter non-konvensional di mana bank sentral membeli obligasi pemerintah untuk menyuntikkan likuiditas ke pasar keuangan.',
+          definition:
+              'Pelonggaran Kuantitatif (Quantitative Easing) dilakukan saat suku bunga acuan sudah mendekati 0%. Bank sentral membeli obligasi jangka panjang dari perbankan komersial guna menekan yield bunga jangka panjang dan mendorong penyaluran kredit ke perekonomian riil.',
         ),
-      ],
+      },
+      sections: [],
     ),
     const EconomyConcept(
       id: 'concept_market_capitalization',
       slug: 'market-capitalization',
       title: 'Market Capitalization',
       category: 'Markets & Investing',
-      shortDescription: 'The total market value of a publicly traded company\'s outstanding shares.',
+      shortDescription:
+          'The total market value of a publicly traded enterprise\'s outstanding equity shares.',
       definition:
-          'Market Cap = Total Shares Outstanding × Current Share Price. Companies are generally divided into Large-Cap (\$10B+), Mid-Cap (\$2B-\$10B), and Small-Cap (< \$2B).',
+          'Market Capitalization equals total shares outstanding multiplied by the current share price. It categorizes firms into Large-Cap, Mid-Cap, and Small-Cap tiers.',
       readTimeMinutes: 3,
-      tags: ['stocks', 'valuation', 'investing', 'size', 'shares'],
-      relatedConceptIds: ['concept_stocks'],
+      tags: [
+        'market cap',
+        'market capitalization',
+        'kapitalisasi pasar',
+        'valuation',
+        'shares',
+      ],
+      relatedConceptIds: ['concept_stocks', 'concept_capital_gain'],
       relatedEventIds: ['event_dotcom_bubble'],
       linkedLessonIds: [1],
-      sections: [
-        ConceptSection(
-          type: ConceptSectionType.peggyTakeaway,
-          heading: 'Peggy Insight',
-          content:
-              'A low share price (e.g. \$2) does not mean a company is cheap, nor does a \$500 share price mean it is expensive—always assess total market cap and underlying earnings.',
+      translations: {
+        'id': LocalizedConceptContent(
+          title: 'Kapitalisasi Pasar (Market Cap)',
+          category: 'Pasar & Investasi',
+          shortDescription:
+              'Total nilai pasar dari keseluruhan lembar saham yang beredar pada suatu perusahaan publik.',
+          definition:
+              'Kapitalisasi pasar dihitung dari total jumlah saham beredar dikalikan dengan harga pasar saham saat ini. Nilai ini mencerminkan ukuran perusahaan di bursa efek, mulai dari saham berkapitalisasi besar (Blue Chip/Big Cap) hingga lapis dua dan tiga.',
         ),
-      ],
+      },
+      sections: [],
     ),
   ];
 
@@ -368,6 +793,20 @@ class EconomyEncyclopediaService {
         'Fundamentals',
       ];
 
+  static List<String> categoriesForLocale([String? locale]) {
+    if (locale == 'id') {
+      return [
+        'Semua',
+        'Makroekonomi',
+        'Moneter & Perbankan',
+        'Pasar & Investasi',
+        'Kebijakan Fiskal',
+        'Dasar Keuangan',
+      ];
+    }
+    return categories;
+  }
+
   static EconomyConcept? findById(String id) {
     try {
       return _concepts.firstWhere((c) => c.id == id);
@@ -376,16 +815,33 @@ class EconomyEncyclopediaService {
     }
   }
 
-  static List<EconomyConcept> search(String query, {String? category}) {
+  static List<EconomyConcept> search(
+    String query, {
+    String? category,
+    String? locale,
+  }) {
     final q = query.trim().toLowerCase();
     return _concepts.where((c) {
-      if (category != null && category != 'All' && c.category != category) {
-        return false;
+      if (category != null && category != 'All' && category != 'Semua') {
+        final matchesCatEn = c.category == category;
+        final matchesCatLoc = c.getCategory(locale) == category;
+        if (!matchesCatEn && !matchesCatLoc) return false;
       }
       if (q.isEmpty) return true;
-      return c.title.toLowerCase().contains(q) ||
-          c.shortDescription.toLowerCase().contains(q) ||
-          c.definition.toLowerCase().contains(q) ||
+
+      final titleEn = c.title.toLowerCase();
+      final titleLoc = c.getTitle(locale).toLowerCase();
+      final descEn = c.shortDescription.toLowerCase();
+      final descLoc = c.getShortDescription(locale).toLowerCase();
+      final defEn = c.definition.toLowerCase();
+      final defLoc = c.getDefinition(locale).toLowerCase();
+
+      return titleEn.contains(q) ||
+          titleLoc.contains(q) ||
+          descEn.contains(q) ||
+          descLoc.contains(q) ||
+          defEn.contains(q) ||
+          defLoc.contains(q) ||
           c.tags.any((t) => t.toLowerCase().contains(q));
     }).toList();
   }

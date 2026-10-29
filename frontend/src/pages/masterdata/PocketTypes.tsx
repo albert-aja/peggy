@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useState, useMemo, type FormEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { usePocketTypeStore } from "../../stores/pocketTypeStore";
 import type { PocketType } from "../../stores/pocketTypeStore";
@@ -101,6 +101,32 @@ export function PocketTypes() {
     } finally {
       setConfirmOpen(false);
       setPendingDeleteId(null);
+    }
+  };
+
+  const isFormDirty = useMemo(() => {
+    if (!isModalOpen) return false;
+    if (editingItem) {
+      return (
+        formData.name !== (editingItem.name || "") ||
+        formData.code !== (editingItem.code || "") ||
+        formData.description !== (editingItem.description || "")
+      );
+    }
+    return Boolean(
+      formData.name.trim() ||
+      formData.code.trim() ||
+      formData.description.trim()
+    );
+  }, [isModalOpen, editingItem, formData]);
+
+  const handleCancel = () => {
+    if (isFormDirty) {
+      if (window.confirm("Discard unsaved changes? Any edits you made will be lost.")) {
+        setIsModalOpen(false);
+      }
+    } else {
+      setIsModalOpen(false);
     }
   };
 
@@ -238,6 +264,7 @@ export function PocketTypes() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        isDirty={isFormDirty}
         title={
           editingItem
             ? t("common.edit") + " " + t("menu.pocketTypes")
@@ -302,7 +329,7 @@ export function PocketTypes() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsModalOpen(false)}
+              onClick={handleCancel}
               disabled={submitLoading}
             >
               {t("common.cancel")}

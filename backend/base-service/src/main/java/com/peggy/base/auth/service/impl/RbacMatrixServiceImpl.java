@@ -39,6 +39,8 @@ public class RbacMatrixServiceImpl implements RbacMatrixService {
 	private final AuthCapabilityConverter capabilityConverter;
 	private final AuthRoleTemplateCapabilityConverter grantConverter;
 	private final AuditLogService auditLogService;
+	private final com.peggy.base.auth.mapper.AuthEphemeralGrantMapper ephemeralGrantMapper;
+	private final com.peggy.base.auth.converter.AuthEphemeralGrantConverter ephemeralGrantConverter;
 
 	@Override
 	public RbacMatrixDTO getMatrix() {
@@ -350,15 +352,67 @@ public class RbacMatrixServiceImpl implements RbacMatrixService {
 				.eq(AuthRoleTemplateCapability::getCapabilityId, targetCap.getId())
 				.exists();
 
+		// Check active ephemeral grants for the user if username provided
+		boolean grantedViaEphemeral = false;
+		com.peggy.base.auth.dto.AuthEphemeralGrantDTO matchedEphemeralDto = null;
+		String ephemeralReason = null;
+
+		if (request.getUsername() != null && !request.getUsername().isBlank()) {
+			LocalDateTime now = LocalDateTime.now();
+			List<com.peggy.base.auth.entity.AuthEphemeralGrant> userGrants = ephemeralGrantMapper.selectList(
+					new LambdaQueryWrapper<com.peggy.base.auth.entity.AuthEphemeralGrant>()
+							.eq(com.peggy.base.auth.entity.AuthEphemeralGrant::getGranteeUsername, request.getUsername().trim())
+							.eq(com.peggy.base.auth.entity.AuthEphemeralGrant::getStatus, "ACTIVE")
+							.gt(com.peggy.base.auth.entity.AuthEphemeralGrant::getExpiresAt, now)
+			);
+
+			for (com.peggy.base.auth.entity.AuthEphemeralGrant eg : userGrants) {
+				boolean matches = false;
+				if ("CAPABILITY".equalsIgnoreCase(eg.getGrantType())) {
+					matches = targetCap.getCode().equalsIgnoreCase(eg.getCapabilityCode());
+				} else if ("ROLE_DELEGATION".equalsIgnoreCase(eg.getGrantType()) && eg.getRoleTemplateId() != null) {
+					matches = grantService.lambdaQuery()
+							.eq(AuthRoleTemplateCapability::getRoleTemplateId, eg.getRoleTemplateId())
+							.eq(AuthRoleTemplateCapability::getCapabilityId, targetCap.getId())
+							.exists();
+				}
+
+				if (matches) {
+					grantedViaEphemeral = true;
+					matchedEphemeralDto = ephemeralGrantConverter.toDto(eg);
+					long remSeconds = java.time.Duration.between(now, eg.getExpiresAt()).getSeconds();
+					matchedEphemeralDto.setRemainingSeconds(Math.max(0, remSeconds));
+					matchedEphemeralDto.setIsExpired(false);
+					long remMins = remSeconds / 60;
+					ephemeralReason = "Permission GRANTED via active temporal ephemeral grant ("
+							+ eg.getGrantType() + ": " + (eg.getCapabilityCode() != null ? eg.getCapabilityCode() : eg.getRoleName())
+							+ ", " + remMins + "m remaining; justification: \"" + eg.getJustification() + "\")";
+					break;
+				}
+			}
+		}
+
+		boolean permitted = hasGrant || grantedViaEphemeral;
+		String finalReason;
+		if (grantedViaEphemeral) {
+			finalReason = ephemeralReason;
+		} else if (hasGrant) {
+			finalReason = "Permission explicitly GRANTED via role template assignment (" + role.getName() + ")";
+		} else {
+			finalReason = "Permission DENIED: capability is not assigned to role " + role.getName()
+					+ (request.getUsername() != null ? " and no active ephemeral grant found for " + request.getUsername() : "");
+		}
+
 		return RbacSimulationResult.builder()
-				.permitted(hasGrant)
+				.permitted(permitted)
 				.roleName(role.getName())
 				.roleTemplateId(role.getId())
+				.username(request.getUsername())
 				.evaluatedCode(targetCap.getCode())
 				.matchedCapability(capabilityConverter.toDto(targetCap))
-				.reason(hasGrant
-						? "Permission explicitly GRANTED via role template assignment"
-						: "Permission DENIED: capability is not assigned to this role template")
+				.reason(finalReason)
+				.grantedViaEphemeral(grantedViaEphemeral)
+				.activeEphemeralGrant(matchedEphemeralDto)
 				.evaluationTimestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME))
 				.build();
 	}

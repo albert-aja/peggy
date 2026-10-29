@@ -44,6 +44,7 @@ import 'package:peggy/core/utils/amount_expression_parser.dart';
 import 'package:peggy/presentation/widgets/inline_calculator_toolbar.dart';
 import 'package:peggy/data/models/transaction_category_split.dart';
 import 'package:peggy/presentation/widgets/category_split_editor.dart';
+import 'package:peggy/presentation/widgets/form_discard_protection.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:peggy/data/models/pocket.dart';
@@ -54,6 +55,12 @@ import 'package:peggy/domain/services/money_availability_service.dart';
 import 'package:peggy/domain/services/step_up_auth_service.dart';
 import 'package:peggy/data/models/auto_categorization_rule.dart';
 import 'package:peggy/domain/services/auto_categorization_rule_service.dart';
+import 'package:peggy/data/models/smart_rule_suggestion.dart';
+import 'package:peggy/domain/services/smart_rule_suggester_service.dart';
+import 'package:peggy/presentation/widgets/smart_rule_suggestion_sheet.dart';
+import 'package:peggy/data/models/transaction_template.dart';
+import 'package:peggy/domain/services/transaction_template_service.dart';
+import 'package:peggy/presentation/widgets/manage_transaction_templates_sheet.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? transaction;
@@ -151,6 +158,43 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final AutoCategorizationRuleService _autoRuleService =
       AutoCategorizationRuleService();
   AutoCategorizationRule? _activeMatchedRule;
+  final TransactionTemplateService _templateService =
+      TransactionTemplateService();
+  bool _isCommitted = false;
+
+  bool get _isFormDirty {
+    if (_isCommitted) return false;
+    if (widget.transaction != null) {
+      final tx = widget.transaction!;
+      final currentAmount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+      final isAmountChanged = (currentAmount - tx.amount).abs() > 0.001;
+      final isTitleChanged = _titleController.text.trim() != tx.title;
+      final isDescChanged = _descriptionController.text.trim() != (tx.description ?? '');
+      final isTypeChanged = _selectedType != tx.type;
+      final isCategoryChanged = _selectedCategory != tx.category;
+      final isPocketChanged = _selectedPocketId != tx.pocketId;
+      final isDateChanged = _selectedDate.year != tx.date.year ||
+          _selectedDate.month != tx.date.month ||
+          _selectedDate.day != tx.date.day;
+      final isSplitsChanged = _splits.isNotEmpty;
+      return isAmountChanged ||
+          isTitleChanged ||
+          isDescChanged ||
+          isTypeChanged ||
+          isCategoryChanged ||
+          isPocketChanged ||
+          isDateChanged ||
+          isSplitsChanged;
+    }
+    final rawAmount = _amountController.text.trim();
+    final hasAmount = rawAmount.isNotEmpty && rawAmount != '0' && rawAmount != '0.00';
+    final hasTitle = _titleController.text.trim().isNotEmpty;
+    final hasDesc = _descriptionController.text.trim().isNotEmpty;
+    final hasAttachment = _attachmentUrl != null;
+    final hasQris = _scannedQris != null;
+    final hasSplits = _splits.isNotEmpty;
+    return hasAmount || hasTitle || hasDesc || hasAttachment || hasQris || hasSplits;
+  }
 
   String _getActiveCurrency() {
     if (_selectedPocketId != null) {
@@ -275,6 +319,182 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ),
       );
     }
+  }
+
+  void _applyTemplateToForm(TransactionTemplate template) {
+    HapticFeedback.lightImpact();
+    final activeCurrency = _getActiveCurrency();
+    final isZeroDec = CurrencyAmountHelper.isZeroDecimal(activeCurrency);
+
+    setState(() {
+      _titleController.text = template.title;
+      _amountController.text = isZeroDec
+          ? template.amount.toStringAsFixed(0)
+          : (template.amount % 1 == 0
+              ? template.amount.toInt().toString()
+              : template.amount.toStringAsFixed(2));
+      _selectedType = template.type;
+      _selectedCategory = template.category;
+      if (template.pocketId != null) {
+        _selectedPocketId = template.pocketId;
+      }
+      if (template.institution != null && template.institution!.isNotEmpty) {
+        _selectedInstitution = template.institution;
+      }
+      if (template.description != null && template.description!.isNotEmpty) {
+        _descriptionController.text = template.description!;
+      }
+      _inlineCalcResult = null;
+      _categoryWasManuallySelected = true;
+    });
+
+    _markEntryExplicit(EntryField.amount);
+    _markEntryExplicit(EntryField.category);
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('⚡ Applied preset "${template.title}"'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _saveCurrentFormAsPreset() async {
+    final title = _titleController.text.trim();
+    final rawAmount = _amountController.text.trim().replaceAll(',', '');
+    final amount = double.tryParse(rawAmount) ?? 0.0;
+
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a title to save preset')),
+      );
+      return;
+    }
+    if (amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter an amount > 0')),
+      );
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    final template = TransactionTemplate(
+      id: '',
+      title: title,
+      amount: amount,
+      type: _selectedType,
+      category: _selectedCategory,
+      pocketId: _selectedPocketId,
+      institution: _selectedInstitution,
+      description: _descriptionController.text.trim(),
+    );
+
+    await _templateService.createTemplate(template);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('⚡ Saved "$title" as 1-tap Fast Preset!'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Widget _buildFastPresetsBar(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _templateService,
+      builder: (context, _) {
+        final presets = _templateService.activeTemplates;
+        if (presets.isEmpty) return const SizedBox.shrink();
+
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final currency = _getActiveCurrency();
+        final sym = CurrencyAmountHelper.getSymbol(currency);
+        final isZeroDec = CurrencyAmountHelper.isZeroDecimal(currency);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.bolt_rounded, color: Colors.amber, size: 18),
+                const SizedBox(width: 4),
+                const Text(
+                  'Fast Presets',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: () {
+                    ManageTransactionTemplatesSheet.show(
+                      context,
+                      service: _templateService,
+                      onSelectTemplate: _applyTemplateToForm,
+                    );
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Text(
+                      'Manage ⚙️',
+                      style: TextStyle(fontSize: 11, color: Colors.blue),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: presets.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  if (index == presets.length) {
+                    return ActionChip(
+                      key: const ValueKey('save_current_as_preset_pill'),
+                      avatar: const Icon(Icons.bookmark_add_outlined, size: 14),
+                      label: const Text('+ Save Form', style: TextStyle(fontSize: 11)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _saveCurrentFormAsPreset,
+                    );
+                  }
+
+                  final t = presets[index];
+                  final formattedAmt = isZeroDec
+                      ? NumberFormat('#,###', 'id_ID').format(t.amount)
+                      : NumberFormat('#,##0.00', 'id_ID').format(t.amount);
+
+                  return ActionChip(
+                    key: ValueKey('fast_preset_pill_${t.id}'),
+                    avatar: Text(
+                      t.icon ?? (t.category == 'food' ? '☕' : (t.category == 'transport' ? '🚇' : '⚡')),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    label: Text(
+                      '${t.title} ($sym $formattedAmt)',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : Colors.amber.shade50,
+                    side: BorderSide(
+                      color: t.isPinned
+                          ? Colors.amber.shade400
+                          : (isDark ? Colors.grey[700]! : Colors.grey[300]!),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _applyTemplateToForm(t),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildNominalPillsRow(
@@ -1468,6 +1688,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (!_autoRuleService.isInitialized) {
       unawaited(_autoRuleService.initialize());
     }
+    if (!_templateService.isInitialized) {
+      unawaited(_templateService.initialize());
+    }
     _pockets = SupabaseAuthService().isAuthenticated
         ? []
         : _pocketService.getAll();
@@ -2330,7 +2553,40 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       );
     }
 
+    // Smart Rule Auto-Suggester: Check if repeated manual reclassifications reached threshold >= 3
+    final isReclassified = _categoryWasManuallySelected ||
+        (widget.transaction != null &&
+            widget.transaction!.category != _selectedCategory);
+
+    SmartRuleSuggestion? smartRuleSuggestion;
+    if (isReclassified &&
+        _titleController.text.trim().isNotEmpty &&
+        !_isSplitMode) {
+      try {
+        final suggesterService = SmartRuleSuggesterService();
+        smartRuleSuggestion =
+            await suggesterService.recordManualReclassification(
+          merchant: _titleController.text.trim(),
+          targetCategoryId: _selectedCategory,
+          ruleService: _autoRuleService,
+        );
+      } catch (e) {
+        debugPrint('SmartRuleSuggester error: $e');
+      }
+    }
+
+    if (mounted && smartRuleSuggestion != null) {
+      await SmartRuleSuggestionSheet.show(
+        context,
+        suggestion: smartRuleSuggestion,
+        ruleService: _autoRuleService,
+        suggesterService: SmartRuleSuggesterService(),
+        categories: _categories,
+      );
+    }
+
     if (mounted) {
+      _isCommitted = true;
       Navigator.pop(context, transaction);
     }
   }
@@ -2687,15 +2943,39 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.transaction != null
-              ? AppLocalizations.of(context)?.editTransaction ??
-                    'Edit Transaction'
-              : AppLocalizations.of(context)?.addTransaction ??
-                    'Add Transaction',
-        ),
+    return FormDiscardScope(
+      isDirty: _isFormDirty,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          title: Text(
+            widget.transaction != null
+                ? AppLocalizations.of(context)?.editTransaction ??
+                      'Edit Transaction'
+                : AppLocalizations.of(context)?.addTransaction ??
+                      'Add Transaction',
+          ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bolt_rounded, color: Colors.amber),
+            tooltip: 'Fast Presets',
+            onPressed: () {
+              ManageTransactionTemplatesSheet.show(
+                context,
+                service: _templateService,
+                onSelectTemplate: _applyTemplateToForm,
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.bookmark_add_outlined),
+            tooltip: 'Save as Fast Preset',
+            onPressed: _saveCurrentFormAsPreset,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -2997,6 +3277,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 16),
+
+              // Fast Presets Quick Launch Bar
+              _buildFastPresetsBar(context),
               const SizedBox(height: 16),
 
               // Amount Field with Inline Calculator
@@ -3895,7 +4179,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.maybePop(context),
                       child: Text(
                         AppLocalizations.of(context)?.cancel ?? 'Cancel',
                       ),
@@ -3914,7 +4198,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildQrisDestructuredCard() {

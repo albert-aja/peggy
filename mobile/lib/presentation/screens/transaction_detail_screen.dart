@@ -22,6 +22,8 @@ import 'package:peggy/presentation/widgets/institution_badge.dart';
 import 'package:peggy/domain/models/receipt_attestation.dart';
 import 'package:peggy/domain/services/receipt_attestation_service.dart';
 import 'package:peggy/presentation/widgets/receipt_attestation_badge.dart';
+import 'package:peggy/data/models/transaction_template.dart';
+import 'package:peggy/domain/services/transaction_template_service.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   final Transaction transaction;
@@ -129,6 +131,30 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       }
       await _loadAuditHistory();
       Navigator.pop(context, true);
+    }
+  }
+
+  Future<void> _handleSaveAsFastPreset() async {
+    HapticFeedback.lightImpact();
+    final template = TransactionTemplate(
+      id: '',
+      title: _tx.title,
+      amount: _tx.amount,
+      type: _tx.type,
+      category: _tx.category,
+      pocketId: _tx.pocketId,
+      institution: _tx.institution,
+      description: _tx.description,
+      tags: _tx.tags,
+    );
+    await TransactionTemplateService().createTemplate(template);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('⚡ Saved "${_tx.title}" as 1-tap Fast Preset!'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
     }
   }
 
@@ -895,6 +921,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               onPressed: _isActionInProgress ? null : _handleDelete,
             ),
           ] else ...[
+            IconButton(
+              icon: const Icon(Icons.bolt_rounded, color: Colors.amber),
+              tooltip: 'Save as Fast Preset',
+              onPressed: _isActionInProgress ? null : _handleSaveAsFastPreset,
+            ),
             IconButton(
               icon: const Icon(Icons.copy),
               tooltip: l10n?.duplicate ?? 'Duplicate',

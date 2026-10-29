@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:collection/collection.dart';
 import 'package:peggy/data/models/auto_categorization_rule.dart';
 import 'package:peggy/data/models/category.dart';
+import 'package:peggy/data/models/rule_diagnostic_issue.dart';
+import 'package:peggy/data/models/smart_rule_suggestion.dart';
 import 'package:peggy/data/models/subcategory.dart';
 import 'package:peggy/domain/services/auto_categorization_rule_service.dart';
+import 'package:peggy/domain/services/smart_rule_suggester_service.dart';
+import 'package:peggy/presentation/widgets/rule_diagnostics_sheet.dart';
+import 'package:peggy/presentation/widgets/smart_rule_suggestion_sheet.dart';
 import 'package:uuid/uuid.dart';
 
 /// Interactive Rule Builder & Management Hub for User-Defined Auto-Categorization.
@@ -19,6 +25,8 @@ class _AutoCategorizationRulesScreenState
     extends State<AutoCategorizationRulesScreen> {
   final AutoCategorizationRuleService _ruleService =
       AutoCategorizationRuleService();
+  final SmartRuleSuggesterService _suggesterService =
+      SmartRuleSuggesterService();
   bool _isLoading = true;
 
   @override
@@ -31,6 +39,9 @@ class _AutoCategorizationRulesScreenState
     setState(() => _isLoading = true);
     if (!_ruleService.isInitialized) {
       await _ruleService.initialize();
+    }
+    if (!_suggesterService.isInitialized) {
+      await _suggesterService.initialize();
     }
     if (mounted) {
       setState(() => _isLoading = false);
@@ -51,6 +62,25 @@ class _AutoCategorizationRulesScreenState
             icon: const Icon(Icons.playlist_add_rounded),
             tooltip: 'Load Presets',
             onPressed: _showPresetsDialog,
+          ),
+          AnimatedBuilder(
+            animation: _ruleService,
+            builder: (context, _) {
+              final issues = _ruleService.runDiagnosticLint();
+              return IconButton(
+                icon: Badge(
+                  isLabelVisible: issues.isNotEmpty,
+                  label: Text('${issues.length}'),
+                  backgroundColor: Colors.redAccent,
+                  child: const Icon(Icons.troubleshoot_rounded),
+                ),
+                tooltip: 'Rule Shadowing Diagnostics',
+                onPressed: () => RuleDiagnosticsSheet.show(
+                  context,
+                  ruleService: _ruleService,
+                ),
+              );
+            },
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded),
@@ -107,11 +137,18 @@ class _AutoCategorizationRulesScreenState
                 final rules = _ruleService.rules;
                 final activeCount = rules.where((r) => r.isEnabled).length;
                 final totalHits = rules.fold<int>(0, (acc, r) => acc + r.matchCount);
+                final lintIssues = _ruleService.runDiagnosticLint();
 
                 return Column(
                   children: [
                     // Summary KPI Header
                     _buildKpiSummary(context, rules.length, activeCount, totalHits),
+
+                    // Diagnostic Conflict Alert Banner
+                    _buildDiagnosticConflictBanner(context, lintIssues),
+
+                    // Mined Habit Suggestions Banner
+                    _buildHabitSuggestionsBanner(context),
 
                     // Rules List
                     Expanded(
@@ -136,10 +173,15 @@ class _AutoCategorizationRulesScreenState
                                 },
                                 itemBuilder: (context, index) {
                                   final rule = rules[index];
+                                  final conflict = lintIssues.firstWhereOrNull(
+                                    (iss) => iss.shadowedRule.id == rule.id,
+                                  );
                                   return _RuleItemCard(
                                     key: ValueKey(rule.id),
                                     rule: rule,
                                     priorityIndex: index + 1,
+                                    shadowedByRuleName:
+                                        conflict?.higherPriorityRule.name,
                                     onToggle: (enabled) {
                                       HapticFeedback.selectionClick();
                                       _ruleService.toggleRule(rule.id, enabled);
@@ -263,6 +305,320 @@ class _AutoCategorizationRulesScreenState
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDiagnosticConflictBanner(
+    BuildContext context,
+    List<RuleLintIssue> issues,
+  ) {
+    if (issues.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final first = issues.first;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF451A1A) : const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFEF4444).withOpacity(0.5),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.red.withOpacity(isDark ? 0.15 : 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      'Rule Shadowing Detected',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF991B1B),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${issues.length}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Rule "${first.higherPriorityRule.name}" (P${first.higherPriorityRule.priority}) completely shadows "${first.shadowedRule.name}" (P${first.shadowedRule.priority}). Any matching transaction is intercepted.',
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? Colors.grey[300] : Colors.grey[800],
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  side: const BorderSide(color: Color(0xFFEF4444)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                icon: const Icon(
+                  Icons.auto_fix_high_rounded,
+                  size: 14,
+                  color: Color(0xFFDC2626),
+                ),
+                label: const Text(
+                  'Review & 1-Tap Fix',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+                onPressed: () {
+                  RuleDiagnosticsSheet.show(
+                    context,
+                    ruleService: _ruleService,
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHabitSuggestionsBanner(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _suggesterService,
+      builder: (context, _) {
+        final pending = _suggesterService.getPendingSuggestions(
+          ruleService: _ruleService,
+        );
+        if (pending.isEmpty) return const SizedBox.shrink();
+
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final first = pending.first;
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isDark
+                  ? [
+                      const Color(0xFF1E293B),
+                      const Color(0xFF2E1065).withOpacity(0.5),
+                    ]
+                  : [
+                      const Color(0xFFFFFBEB),
+                      const Color(0xFFF3E8FF),
+                    ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFFF59E0B).withOpacity(0.5),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.amber.withOpacity(isDark ? 0.15 : 0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: Color(0xFFD97706),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
+                          'Mined Habits',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${pending.length}',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Dismiss suggestion',
+                    onPressed: () {
+                      _suggesterService.dismissSuggestion(
+                        first.merchant,
+                        targetCategoryId: first.targetCategoryId,
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              RichText(
+                text: TextSpan(
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.grey[300] : Colors.grey[700],
+                    height: 1.3,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Categorized '),
+                    TextSpan(
+                      text: '"${first.merchant}"',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' as ${first.targetCategoryId.toUpperCase()} ',
+                    ),
+                    TextSpan(
+                      text: '${first.reclassificationCount} times',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                    const TextSpan(text: '. Create rule to automate?'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      side: const BorderSide(color: Color(0xFFF59E0B)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.flash_on_rounded,
+                      size: 14,
+                      color: Color(0xFFD97706),
+                    ),
+                    label: const Text(
+                      'Review & Create Rule',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                    onPressed: () async {
+                      await SmartRuleSuggestionSheet.show(
+                        context,
+                        suggestion: first,
+                        ruleService: _ruleService,
+                        suggesterService: _suggesterService,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -616,6 +972,7 @@ class _AutoCategorizationRulesScreenState
 class _RuleItemCard extends StatelessWidget {
   final AutoCategorizationRule rule;
   final int priorityIndex;
+  final String? shadowedByRuleName;
   final ValueChanged<bool> onToggle;
   final VoidCallback onTap;
   final VoidCallback onDelete;
@@ -625,6 +982,7 @@ class _RuleItemCard extends StatelessWidget {
     super.key,
     required this.rule,
     required this.priorityIndex,
+    this.shadowedByRuleName,
     required this.onToggle,
     required this.onTap,
     required this.onDelete,
@@ -854,6 +1212,31 @@ class _RuleItemCard extends StatelessWidget {
                               child: Text(
                                 '${rule.matchCount} hits',
                                 style: const TextStyle(fontSize: 10, color: Colors.grey),
+                              ),
+                            ),
+
+                          // Shadowed conflict badge
+                          if (shadowedByRuleName != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.redAccent.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.warning_amber_rounded, size: 10, color: Colors.redAccent),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Shadowed by "$shadowedByRuleName"',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.redAccent,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                         ],

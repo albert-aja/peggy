@@ -25,17 +25,15 @@ class AppDatabase {
     // Configure FFI database factory for desktop and unit tests
     if (!kIsWeb &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-      if (databaseFactory != databaseFactoryFfi) {
-        sqfliteFfiInit();
-        databaseFactory = databaseFactoryFfi;
-      }
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
     }
 
     if (inMemory) {
       return await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
-          version: 23,
+          version: 24,
           onCreate: _onCreate,
           onUpgrade: _onUpgrade,
         ),
@@ -47,7 +45,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 23,
+      version: 24,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -129,9 +127,13 @@ class AppDatabase {
     await _createPreferenceTables(db);
     await _createPersonalizationState(db);
     await _createBillManagerTables(db);
+    await _createTemplateTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 24) {
+      await _createTemplateTables(db);
+    }
     if (oldVersion < 23) {
       await _createBillManagerTables(db);
     }
@@ -565,6 +567,35 @@ class AppDatabase {
       user_id TEXT NOT NULL, obligation_id TEXT NOT NULL, due_date TEXT NOT NULL,
       phase TEXT NOT NULL, PRIMARY KEY(user_id, obligation_id, due_date, phase)
     )''');
+  }
+
+  Future<void> _createTemplateTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS local_transaction_templates (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        type TEXT NOT NULL,
+        category TEXT NOT NULL,
+        pocket_id INTEGER,
+        institution TEXT,
+        description TEXT,
+        tags TEXT,
+        icon TEXT,
+        color_value INTEGER,
+        use_count INTEGER NOT NULL DEFAULT 0,
+        last_used_at TEXT,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_template_user
+      ON local_transaction_templates(user_id, is_pinned DESC, sort_order ASC, use_count DESC)
+    ''');
   }
 
   Future<void> _createObligationTables(Database db) async {

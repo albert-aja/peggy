@@ -40,6 +40,7 @@ public class MasterDataRequestService extends ServiceImpl<MasterDataRequestMappe
 	private final MerchantService merchantService;
 	private final MasterDataRequestConverter converter;
 	private final ObjectMapper objectMapper;
+	private final MasterDataRevisionService revisionService;
 
 	/**
 	 * Creates an institution master data request and, if pocket form data was provided inline,
@@ -287,6 +288,8 @@ public class MasterDataRequestService extends ServiceImpl<MasterDataRequestMappe
 			institution.setType(type);
 			institution.setIconLogo(com.peggy.base.masterdata.support.SvgIconSanitizer.sanitizeReference(iconLogo));
 			institutionService.save(institution);
+			revisionService.recordChange(MasterDataRevisionService.INSTITUTION, institution.getId(),
+					MasterDataRevisionService.CREATE, null, institution, request.getReviewerId());
 
 			request.setStatus("DONE");
 			request.setResultEntityType("INS");
@@ -313,6 +316,8 @@ public class MasterDataRequestService extends ServiceImpl<MasterDataRequestMappe
 			merchant.setIsVerified(true);
 			merchant.setPopularityScore(10);
 			merchantService.save(merchant);
+			revisionService.recordChange(MasterDataRevisionService.MERCHANT, merchant.getId(),
+					MasterDataRevisionService.CREATE, null, merchant, request.getReviewerId());
 
 			request.setStatus("DONE");
 			request.setResultEntityType("MRC");

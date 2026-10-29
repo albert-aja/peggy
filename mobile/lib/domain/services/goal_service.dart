@@ -55,6 +55,26 @@ class GoalService extends ChangeNotifier {
 
   bool get isInitialized => _isInitialized;
 
+  /// Reads persisted goals for projections without creating starter sample goals.
+  Future<List<Goal>> getStoredGoalsForProjection() async {
+    final authenticatedUserId = _supabaseService.currentUserId;
+    if (authenticatedUserId != null && authenticatedUserId.isNotEmpty) {
+      _currentUserId = authenticatedUserId;
+    }
+    try {
+      final localGoals = await _localRepo.getGoals(_currentUserId);
+      if (localGoals.isNotEmpty) return localGoals;
+    } catch (_) {}
+    if (_supabaseService.isAuthenticated) {
+      try {
+        return (await _supabaseService.getGoals())
+            .map((goal) => Goal.fromJson(goal))
+            .toList();
+      } catch (_) {}
+    }
+    return [];
+  }
+
   void setUserId(String userId) {
     if (_currentUserId != userId) {
       _currentUserId = userId;

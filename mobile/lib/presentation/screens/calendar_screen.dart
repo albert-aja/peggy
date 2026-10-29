@@ -30,6 +30,9 @@ import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/amount_range_filter_sheet.dart';
 import 'package:peggy/presentation/widgets/active_filters_banner.dart';
 import 'package:peggy/presentation/widgets/pocket_type_filter_bar.dart';
+import 'package:peggy/domain/services/financial_obligation_service.dart';
+import 'package:peggy/domain/services/activity_service.dart';
+import 'package:peggy/presentation/widgets/context_aware_empty_state.dart';
 
 enum _CalendarViewMode { obligations, activities }
 
@@ -1275,59 +1278,178 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  Future<void> _expandObligationsHorizon(DateTime selectedDate) async {
+    final obligationProv = context.read<FinancialObligationProvider>();
+    final currentMonthList = obligationProv.filteredMonthObligations;
+
+    // 1. Look for subsequent obligations in the current month
+    final futureInMonth = currentMonthList
+        .where((ob) {
+          final dt = DateTime.tryParse(ob.dueDate);
+          return dt != null &&
+              (dt.isAfter(selectedDate) ||
+                  (dt.year == selectedDate.year &&
+                      dt.month == selectedDate.month &&
+                      dt.day > selectedDate.day));
+        })
+        .toList()
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+    if (futureInMonth.isNotEmpty) {
+      final target = DateTime.parse(futureInMonth.first.dueDate);
+      _jumpToDate(target);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Horizon expanded: Jumped to obligation on ${DateFormat('MMM d').format(target)}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Scan across all obligations from service
+    final all = await FinancialObligationService().getAllObligations();
+    final futureAll = all
+        .where((ob) {
+          final dt = DateTime.tryParse(ob.dueDate);
+          return dt != null && dt.isAfter(selectedDate);
+        })
+        .toList()
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+    if (futureAll.isNotEmpty) {
+      final target = DateTime.parse(futureAll.first.dueDate);
+      _jumpToDate(target);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Horizon expanded: Jumped to next obligation on ${DateFormat('MMM d, yyyy').format(target)}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 3. Fallback: if obligations exist earlier in current month, jump to earliest
+    if (currentMonthList.isNotEmpty) {
+      final sorted = List.of(currentMonthList)
+        ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      final target = DateTime.parse(sorted.first.dueDate);
+      _jumpToDate(target);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Horizon expanded: Jumped to active date on ${DateFormat('MMM d').format(target)}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 4. Advance calendar to the 1st of next month
+    final nextMonth = DateTime(selectedDate.year, selectedDate.month + 1, 1);
+    _jumpToDate(nextMonth);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Horizon expanded: Advanced to ${DateFormat('MMMM yyyy').format(nextMonth)}',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _expandActivitiesHorizon(DateTime selectedDate) async {
+    final activityProv = context.read<ActivityProvider>();
+
+    // 1. Look for subsequent activities in the current month using activeDateStrings
+    final dates = activityProv.activeDateStrings.toList()..sort();
+    final futureDates = dates.where((d) {
+      final dt = DateTime.tryParse(d);
+      return dt != null &&
+          (dt.isAfter(selectedDate) ||
+              (dt.year == selectedDate.year &&
+                  dt.month == selectedDate.month &&
+                  dt.day > selectedDate.day));
+    }).toList();
+
+    if (futureDates.isNotEmpty) {
+      final target = DateTime.parse(futureDates.first);
+      _jumpToDate(target);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Horizon expanded: Jumped to activity on ${DateFormat('MMM d').format(target)}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Scan next month for activities
+    final nextMonth = DateTime(selectedDate.year, selectedDate.month + 1, 1);
+    final nextMonthActivities =
+        await ActivityService().getActivitiesForMonth(nextMonth);
+    if (nextMonthActivities.isNotEmpty) {
+      final sorted = List.of(nextMonthActivities)
+        ..sort((a, b) => a.date.compareTo(b.date));
+      final target = sorted.first.date;
+      _jumpToDate(target);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Horizon expanded: Jumped to next activity on ${DateFormat('MMM d, yyyy').format(target)}',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 3. Advance calendar to next month
+    _jumpToDate(nextMonth);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Horizon expanded: Advanced to ${DateFormat('MMMM yyyy').format(nextMonth)}',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Widget _buildEmptyObligations(
     BuildContext context,
     bool isDark,
     DateTime selectedDate,
   ) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: AppColors.accent.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_circle_outline_rounded,
-                size: 34,
-                color: AppColors.accent,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No obligations scheduled',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'No bills, subscriptions, salary, credit-card due dates, or deposits on ${DateFormat('MMM d').format(selectedDate)}.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => _openPlanObligation(selectedDate),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Plan Obligation'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.darkBg,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ContextAwareEmptyState.inactiveCalendar(
+      key: const ValueKey('calendar_empty_obligations_state'),
+      eventTypeLabel: 'obligations',
+      dateDescription: DateFormat('MMM d').format(selectedDate),
+      primaryButtonKey: const ValueKey('calendar_expand_obligations_horizon_button'),
+      onExpandHorizon: () => _expandObligationsHorizon(selectedDate),
+      secondaryButtonKey: const ValueKey('calendar_plan_obligation_button'),
+      onPlanEvent: () => _openPlanObligation(selectedDate),
     );
   }
 
@@ -1336,54 +1458,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     bool isDark,
     DateTime selectedDate,
   ) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: AppColors.accent.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.event_available_outlined,
-                size: 34,
-                color: AppColors.accent,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No activities planned',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Plan an activity for ${DateFormat('MMM d').format(selectedDate)} to help track upcoming spending.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => _openPlanActivity(selectedDate),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Plan Activity'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.darkBg,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ContextAwareEmptyState.inactiveCalendar(
+      key: const ValueKey('calendar_empty_activities_state'),
+      eventTypeLabel: 'activities',
+      dateDescription: DateFormat('MMM d').format(selectedDate),
+      primaryButtonKey: const ValueKey('calendar_expand_activities_horizon_button'),
+      onExpandHorizon: () => _expandActivitiesHorizon(selectedDate),
+      secondaryButtonKey: const ValueKey('calendar_plan_activity_button'),
+      onPlanEvent: () => _openPlanActivity(selectedDate),
     );
   }
 }

@@ -37,6 +37,7 @@ import {
   CheckSquare,
   Square,
   ChevronRight,
+  Timer,
 } from "lucide-react";
 
 export interface AuthRoleTemplateDTO {
@@ -84,6 +85,19 @@ export interface RbacSimulationResult {
   reason: string;
   matchedCapability?: AuthCapabilityDTO;
   evaluationTimestamp: string;
+  username?: string;
+  grantedViaEphemeral?: boolean;
+  activeEphemeralGrant?: {
+    id: number;
+    grantType: string;
+    granteeUsername: string;
+    capabilityCode?: string;
+    roleName?: string;
+    ttlSeconds: number;
+    remainingSeconds?: number;
+    justification: string;
+    expiresAt: string;
+  };
 }
 
 export function RbacMatrix() {
@@ -113,6 +127,7 @@ export function RbacMatrix() {
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [simRoleTemplateId, setSimRoleTemplateId] = useState<number | null>(null);
   const [simCapabilityCode, setSimCapabilityCode] = useState<string>("");
+  const [simUsername, setSimUsername] = useState<string>("");
   const [simulating, setSimulating] = useState(false);
   const [simulationResult, setSimulationResult] = useState<RbacSimulationResult | null>(null);
 
@@ -405,6 +420,7 @@ export function RbacMatrix() {
         body: {
           roleTemplateId: simRoleTemplateId,
           capabilityCode: simCapabilityCode.trim(),
+          username: simUsername.trim() || undefined,
         },
       })) as RbacSimulationResult;
       setSimulationResult(res);
@@ -500,6 +516,18 @@ export function RbacMatrix() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => {
+              window.location.hash = "#/ephemeral-grants";
+            }}
+            className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+          >
+            <Timer className="h-4 w-4" />
+            Ephemeral Grants & TTL
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -1145,7 +1173,7 @@ export function RbacMatrix() {
             Test and verify whether a specific role template possesses permission rights to execute a given action without modifying active production grants.
           </p>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-foreground uppercase tracking-wider mb-1.5">
                 Role Template
@@ -1180,6 +1208,19 @@ export function RbacMatrix() {
                   <option key={c.id} value={c.code} />
                 ))}
               </datalist>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-foreground uppercase tracking-wider mb-1.5">
+                Grantee Username (Optional)
+              </label>
+              <input
+                type="text"
+                value={simUsername}
+                onChange={(e) => setSimUsername(e.target.value)}
+                placeholder="e.g. auditor_lead (checks active TTL)"
+                className="w-full px-3 py-2 text-sm bg-background border border-border rounded-md text-xs"
+              />
             </div>
           </div>
 
@@ -1229,6 +1270,11 @@ export function RbacMatrix() {
               <div className="space-y-1 text-xs">
                 <p>
                   <strong>Role:</strong> {simulationResult.roleName}
+                  {simulationResult.username && (
+                    <span className="ml-2 text-muted-foreground font-normal">
+                      (User: {simulationResult.username})
+                    </span>
+                  )}
                 </p>
                 <p>
                   <strong>Target Code:</strong>{" "}
@@ -1236,6 +1282,20 @@ export function RbacMatrix() {
                     {simulationResult.evaluatedCode}
                   </code>
                 </p>
+                {simulationResult.grantedViaEphemeral && (
+                  <div className="my-1.5 p-2 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs flex items-center gap-2 font-medium">
+                    <Timer className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span>
+                      Granted via Active Temporal Ephemeral Grant (Expires:{" "}
+                      {simulationResult.activeEphemeralGrant?.expiresAt
+                        ? new Date(
+                            simulationResult.activeEphemeralGrant.expiresAt
+                          ).toLocaleTimeString()
+                        : "Active"}
+                      )
+                    </span>
+                  </div>
+                )}
                 <p className="mt-1 leading-relaxed">
                   <strong>Evaluation Reason:</strong> {simulationResult.reason}
                 </p>

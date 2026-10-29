@@ -23,6 +23,7 @@ import 'package:peggy/presentation/widgets/tag_filter_bar.dart';
 import 'package:peggy/presentation/widgets/saved_searches_sheet.dart';
 import 'package:peggy/presentation/widgets/transaction_card.dart';
 import 'package:peggy/presentation/widgets/active_filters_banner.dart';
+import 'package:peggy/presentation/widgets/context_aware_empty_state.dart';
 import 'package:peggy/domain/services/local_workflow_memory.dart';
 import 'package:peggy/domain/services/supabase_auth_service.dart';
 import 'package:peggy/domain/services/entry_preference_memory.dart';
@@ -994,51 +995,31 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.search_off,
-                size: 54,
-                color: Colors.grey.shade400,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'No Transactions Match Your Search',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Try removing some filters, searching for a different merchant or note, or clearing the date range.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            if (_filter.isActive)
-              ElevatedButton.icon(
-                onPressed: _clearAllFilters,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Reset All Filters'),
-                style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+    if (_filter.isActive) {
+      return ContextAwareEmptyState.noFilterResults(
+        key: const ValueKey('advanced_search_empty_state'),
+        activeFilterCount: _filter.activeFilterCount,
+        searchQuery: _searchController.text.trim().isNotEmpty
+            ? _searchController.text.trim()
+            : null,
+        primaryButtonKey: const ValueKey('search_clear_active_filters_button'),
+        onClearFilters: _clearAllFilters,
+      );
+    }
+
+    return ContextAwareEmptyState(
+      key: const ValueKey('advanced_search_idle_state'),
+      icon: Icons.search_rounded,
+      iconColor: Colors.blueGrey,
+      badgeText: 'Transaction Search',
+      badgeColor: Colors.blueGrey,
+      title: 'Search Your Transactions',
+      subtitle:
+          'Search by merchant name, category, pocket, tags, notes, or specific amount ranges.',
+      primaryButtonLabel: 'Search All Transactions',
+      primaryButtonIcon: Icons.refresh,
+      primaryButtonKey: const ValueKey('search_all_tx_button'),
+      onPrimaryPressed: _loadData,
     );
   }
 }

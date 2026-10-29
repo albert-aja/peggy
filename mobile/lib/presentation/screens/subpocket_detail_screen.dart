@@ -16,6 +16,7 @@ import 'package:peggy/presentation/widgets/pocket_activity_feed_view.dart';
 import 'package:peggy/presentation/widgets/pocket_discussion_view.dart';
 import 'package:peggy/presentation/screens/balance_reconciliation_screen.dart';
 import 'package:peggy/presentation/screens/historical_balance_screen.dart';
+import 'package:peggy/presentation/widgets/context_aware_empty_state.dart';
 
 class SubpocketDetailScreen extends StatefulWidget {
   final Pocket pocket;
@@ -1126,25 +1127,54 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
                 if (_isLoadingTx)
                   const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
                 else if (_filteredTransactions.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.receipt_long, size: 56, color: Colors.grey[300]),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No transactions in this pocket',
-                          style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Tap + to add your first transaction',
-                          style: TextStyle(color: Colors.grey[400], fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  )
+                  _pocketTransactions.isEmpty
+                      ? ContextAwareEmptyState.newPocket(
+                          pocketName: _currentPocket.name,
+                          primaryButtonKey: const ValueKey('pocket_record_first_expense_button'),
+                          onRecordExpense: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AddTransactionScreen(
+                                  initialPocketId: int.tryParse(_currentPocket.id),
+                                  initialType: TransactionType.expense,
+                                ),
+                              ),
+                            );
+                            _loadTransactions();
+                          },
+                          onAddIncome: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AddTransactionScreen(
+                                  initialPocketId: int.tryParse(_currentPocket.id),
+                                  initialType: TransactionType.income,
+                                ),
+                              ),
+                            );
+                            _loadTransactions();
+                          },
+                        )
+                      : ContextAwareEmptyState.noFilterResults(
+                          activeFilterCount: _txTypeFilter != null ? 1 : null,
+                          primaryButtonKey: const ValueKey('pocket_clear_filters_button'),
+                          onClearFilters: () {
+                            setState(() => _txTypeFilter = null);
+                          },
+                          onAddTransaction: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AddTransactionScreen(
+                                  initialPocketId: int.tryParse(_currentPocket.id),
+                                  initialType: _txTypeFilter,
+                                ),
+                              ),
+                            );
+                            _loadTransactions();
+                          },
+                        )
                 else
                   ..._filteredTransactions.map((tx) {
                     final isExpense = tx.type == TransactionType.expense;

@@ -51,6 +51,12 @@ class RbacMatrixServiceTest {
 	@Mock
 	private AuditLogService auditLogService;
 
+	@Mock
+	private com.peggy.base.auth.mapper.AuthEphemeralGrantMapper ephemeralGrantMapper;
+
+	@Mock
+	private com.peggy.base.auth.converter.AuthEphemeralGrantConverter ephemeralGrantConverter;
+
 	@InjectMocks
 	private RbacMatrixServiceImpl rbacMatrixService;
 

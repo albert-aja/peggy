@@ -115,6 +115,15 @@ document remains only as a navigation redirect, not a competing specification.
   - [4.53 User-Defined Custom Auto-Categorization Rules Engine](#453-user-defined-custom-auto-categorization-rules-engine)
   - [4.54 Has-Receipt Transaction Filter](#454-has-receipt-transaction-filter)
   - [4.55 Privacy "Peep Shield" Quick-Hide (Sensor-Driven Balance Obfuscation)](#455-privacy-peep-shield-quick-hide-sensor-driven-balance-obfuscation)
+  - [4.56 Context-Aware Empty & No-Results States](#456-context-aware-empty--no-results-states)
+  - [4.57 News-to-Glossary Encyclopedia Hyperlinking](#457-news-to-glossary-encyclopedia-hyperlinking)
+  - [4.58 Future Balance & Purchase Planner](#458-future-balance--purchase-planner)
+  - [4.59 Glossary Offline Audio Pronunciation & Term Bookmarking (with News TTS Audio Reader)](#459-glossary-offline-audio-pronunciation--term-bookmarking-with-news-tts-audio-reader)
+  - [4.60 Smart Rule Auto-Suggester from User Reclassifications (On-Device Pattern Miner & Rule Generator)](#460-smart-rule-auto-suggester-from-user-reclassifications-on-device-pattern-miner--rule-generator)
+  - [4.61 Dynamic Asset On-Demand Download HUD & Background Downloader (Optional Module Assets)](#461-dynamic-asset-on-demand-download-hud--background-downloader-optional-module-assets)
+  - [4.62 Auto-Categorization Rule Shadowing & Overlap Diagnostic Lint (Static Analyzer & 1-Tap Priority Rebalancer)](#462-auto-categorization-rule-shadowing--overlap-diagnostic-lint-static-analyzer--1-tap-priority-rebalancer)
+  - [4.63 Form Discard Draft Protection: Uncommitted State Interception, PopScope Navigation Guard & Standardized Discard Dialog](#463-form-discard-draft-protection-uncommitted-state-interception-popscope-navigation-guard--standardized-discard-dialog)
+  - [4.64 Reusable Fast Transaction Templates: 1-Tap Dashboard Presets & Add Sheet Quick-Launch](#464-reusable-fast-transaction-templates-1-tap-dashboard-presets--add-sheet-quick-launch)
 - [5. Admin Panel Feature Guide (React TypeScript Web Console)](#5-admin-panel-feature-guide-react-typescript-web-console)
   - [5.1 System Telemetry & Executive Analytics Dashboard](#51-system-telemetry--executive-analytics-dashboard)
   - [5.2 Master Data Management & Request Moderation Hub](#52-master-data-management--request-moderation-hub)
@@ -147,6 +156,9 @@ document remains only as a navigation redirect, not a competing specification.
   - [5.29 Admin Feature Module Governance & Extension Center](#529-admin-feature-module-governance--extension-center)
   - [5.30 Master Data Icon Asset Library & SVG Sanitization Engine](#530-master-data-icon-asset-library--svg-sanitization-engine)
   - [5.31 Dedicated Bills & Subscriptions Manager](#531-dedicated-bills--subscriptions-manager)
+  - [5.32 Master Data Version History & 1-Tap Rollback](#532-master-data-version-history--1-tap-rollback)
+  - [5.33 Temporal Role Delegation & Ephemeral Grants: Time-Bound Privilege Elevation, TTL Expiration Engine & Governance HUD](#533-temporal-role-delegation--ephemeral-grants-time-bound-privilege-elevation-ttl-expiration-engine--governance-hud)
+  - [5.34 Unsaved Form Dirty State Navigation Guard & Master Data Discard Protection](#534-unsaved-form-dirty-state-navigation-guard--master-data-discard-protection)
 - [6. Technical Deep-Dive Reports & Implementation Archives](#6-technical-deep-dive-reports--implementation-archives)
   - [6.1 Security, Identity & Authentication Architecture](#61-security-identity--authentication-architecture)
   - [6.2 Low-Level Performance & Hardware Optimization](#62-low-level-performance--hardware-optimization)
@@ -355,7 +367,7 @@ Peggy is an enterprise-grade personal finance management ecosystem designed to d
 | **28** | **🎯 Goal Pocket** | • Savings goals with target amounts and dates<br>• Visual milestone gauges (Bronze, Silver, Gold, Diamond)<br>• Collaborative shared savings envelopes | Core<br>Core<br>Advanced | ✅<br>✅<br>✅ | Implemented with 4-tier milestone checkpoints, savings velocity diagnostics, collaborative envelopes, and `goal_milestone_detail_sheet.dart`. |
 | **29** | **🎁 Referral System** | • Shareable user referral codes & invite links<br>• Tiered referral reward progress tracker (Starter -> Legend) | Core | ✅ | Implemented in `ReferralScreen.dart`, `referral_service.dart`, backend `ReferralController.java`, and `ReferralService.java`. |
 | **30** | **🌐 Multi-Language** | • English and Bahasa Indonesia localization<br>• Instant runtime language toggle<br>• Cultural adaptation (IDR, Sembako, QRIS) | Core<br>Core<br>Core | ✅<br>✅<br>✅ | Implemented in Flutter `l10n` / `AppLocalizations` and frontend `react-i18next`. |
-| **31** | **🏦 Investment, Bills & Behavioral Layers** | • Stock & Crypto portfolio watchlist and tracker<br>• Dedicated Bill & Subscription manager<br>• Regret tracking ("Worth it" vs "Regret" evaluation)<br>• Impulse spending cooling-off timer<br>• Financial Persona identity profile<br>• Simulated Credit Bureau score (300-850 rating)<br>• City cost-of-living comparison | Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced | ✅<br>✅<br>❌<br>❌<br>❌<br>✅<br>❌ | Stock & Crypto portfolio watchlist and tracker implemented in `investment_portfolio_service.dart`, `investment_models.dart`, `investment_portfolio_screen.dart`, and `portfolio_dashboard_card.dart`; dedicated local IDR bills manager adds payment agenda/calendar, recurring-cost equivalents, lifecycle tracking, price history, foreground reminders and explicit recorded-payment reconciliation without moving money (section 5.31). Algorithmic Simulated Credit Bureau Score (300-850) and What-If Simulator implemented in `CreditBureauService.dart`, `credit_score_screen.dart`, and `CreditScoreCard.dart`. |
+| **31** | **🏦 Investment, Bills & Behavioral Layers** | • Stock & Crypto portfolio watchlist and tracker<br>• Dedicated Bill & Subscription manager<br>• Regret tracking ("Worth it" vs "Regret" evaluation)<br>• Purchase Planner with optional cooling-off timer<br>• Financial Persona identity profile<br>• Simulated Credit Bureau score (300-850 rating)<br>• City cost-of-living comparison<br>• Future Balance & Purchase Planner | Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced<br>Advanced | ✅<br>✅<br>❌<br>✅<br>❌<br>✅<br>❌<br>✅ | **Partially complete.** Delivered: portfolio tracker (`investment_portfolio_service.dart`, `investment_models.dart`, `investment_portfolio_screen.dart`), dedicated local bills manager (section 5.31), simulated credit score (`credit_score_screen.dart`), and Future Balance & Purchase Planner (section 4.58), including purchase-plan cooling-off workflow. Regret tracking, Financial Persona, and city cost-of-living comparison remain planned; do not treat this entire feature group as complete. |
 
 ---
 
@@ -1571,6 +1583,481 @@ follows from these heuristics.
 - **Verification & Test Suite**:
   - [peep_shield_test.dart](mobile/test/peep_shield_test.dart) (100% pass covering default-off safety, shake threshold detection, face-down latching, sub-toggle deactivation, and unmasking lifecycle).
 
+### 4.56 Context-Aware Empty & No-Results States
+
+**Status:** Implemented and verified.
+
+- **Purpose**: Eliminates blank, unhelpful screens and user drop-off across the money management lifecycle by replacing static "no data" placeholders with rich, actionable, state-specific empty views. Every empty view provides contextual intelligence and 1-tap resolution buttons to guide users directly into active tracking workflows without ambiguity.
+- **Architectural Component (`ContextAwareEmptyState`)**:
+  - Implemented in [context_aware_empty_state.dart](mobile/lib/presentation/widgets/context_aware_empty_state.dart).
+  - Reusable, responsive widget styled in strict accordance with Peggy design tokens (`AppColors.darkBg`, `AppColors.accent`, `AppColors.incomeGreen`, micro-badge aura containers, high-contrast typography, and dark-mode adaptation).
+  - Features configurable circular aura icons, contextual badge pills, primary 1-tap resolution buttons (with full Key attribution), and optional secondary action triggers.
+- **State-Specific Implementations**:
+  1. **Newly Declared Pockets ("Record First Expense")**:
+     - **Location**: [subpocket_detail_screen.dart](mobile/lib/presentation/screens/subpocket_detail_screen.dart) and [pocket_screen.dart](mobile/lib/presentation/screens/pocket_screen.dart).
+     - **Context**: Triggered when a newly declared pocket has zero recorded ledger transactions (`_pocketTransactions.isEmpty`).
+     - **Visuals**: Displays an emerald badge (`Newly Declared Pocket`), an account balance wallet icon, and explanatory text indicating the pocket is initialized and awaiting its first record.
+     - **1-Tap Resolution**: Dedicated primary button **"Record First Expense"** (`pocket_record_first_expense_button`) immediately navigates to `AddTransactionScreen` pre-configured with the pocket's ID and `TransactionType.expense`.
+     - **Secondary Action**: "Record Initial Inflow" button opens `AddTransactionScreen` configured for `TransactionType.income` to log opening deposits.
+     - **Pocket Screen Zero State**: In `pocket_screen.dart`, when a pocket type filter produces zero results, an actionable view provides **"Clear Active Filters"** alongside an "Add [Type] Pocket" button; when no pockets exist in the app, it presents **"Create First Pocket"**.
+  2. **Zero-Match Filter & Search Feeds ("Clear Active Filters")**:
+     - **Location**: [home_screen.dart](mobile/lib/presentation/screens/home_screen.dart) and [advanced_search_screen.dart](mobile/lib/presentation/screens/advanced_search_screen.dart).
+     - **Context**: Triggered when the transaction feed is empty due to active filters (transaction type, pocket, pocket type, category, tags, has-receipt, or nominal amount range) or search query terms.
+     - **Visuals**: Amber warning aura with badge showing exact active filter count (e.g. `3 Filters Active` or `Query: "coffee"`).
+     - **1-Tap Resolution**: Primary button **"Clear Active Filters"** (`home_clear_active_filters_button` / `search_clear_active_filters_button`) instantly purges all filter dimensions in a single tap (`_clearAllActiveFilters()`), resetting preferences and restoring the complete transaction ledger.
+     - **Clean Month Handling**: In `home_screen.dart`, if zero transactions exist for an unfiltered month, displays "Record First Expense" with 1-tap navigation to `AddTransactionScreen` for that calendar month.
+  3. **Inactive Calendar Periods ("Expand Date Horizon")**:
+     - **Location**: [calendar_screen.dart](mobile/lib/presentation/screens/calendar_screen.dart).
+     - **Context**: Triggered when viewing a calendar date or period with zero scheduled obligations or activities.
+     - **Visuals**: Gold accent aura with badge (`Inactive Date Horizon`) indicating no commitments exist for the selected day.
+     - **1-Tap Resolution**: Primary button **"Expand Date Horizon"** (`calendar_expand_obligations_horizon_button` / `calendar_expand_activities_horizon_button`).
+     - **Autonomous Horizon Expansion Algorithm**:
+       1. First inspects subsequent dates in the current month for active obligations (`_expandObligationsHorizon`) or activities (`_expandActivitiesHorizon`). If found, jumps to the nearest active date and selects it with instant SnackBar confirmation.
+       2. If none remain in the current month, scans forward across all future scheduled obligations via `FinancialObligationService().getAllObligations()` or next month's activities via `ActivityService().getActivitiesForMonth()`, jumping the calendar grid directly to that date.
+       3. If no upcoming commitments exist, smoothly advances the calendar horizon by +1 month to uncover future periods.
+     - **Secondary Action**: Preserves direct "Plan Obligation" / "Plan Activity" shortcuts to schedule new obligations on the selected date.
+- **Verification & Test Suite**:
+  - [context_aware_empty_state_test.dart](mobile/test/widgets/context_aware_empty_state_test.dart): Unit and widget verification testing all three presets (`newPocket`, `noFilterResults`, `inactiveCalendar`), confirming title/subtitle/badge rendering, primary 1-tap tap resolution handlers, and secondary action callbacks.
+  - Integration verified against [pocket_screen_test.dart](mobile/test/pocket/pocket_screen_test.dart), [advanced_search_test.dart](mobile/test/transaction/advanced_search_test.dart), and [calendar_active_filter_banner_test.dart](mobile/test/calendar/calendar_active_filter_banner_test.dart).
+
+### 4.57 News-to-Glossary Encyclopedia Hyperlinking
+
+**Status:** Implemented and verified.
+
+- **Purpose**: Bridges the gap between complex macroeconomic news (interest rate benchmarks, sovereign bond issuances, monetary policies) and day-to-day personal money management. Automatically detects technical financial terms in news headlines and snippets, rendering them as interactive hyperlinked definitions with a 1-tap bottom sheet and seamless navigation to a dedicated multi-language encyclopedia.
+- **Pure Money Management Compliance**:
+  - The feature operates strictly as an educational glossary and contextual helper for personal budgeting and cash-flow management. It does not execute banking transactions, clear payments, or broker securities.
+- **Architectural Components & Multi-Language Infrastructure**:
+  1. **Multi-Language Concept Domain Model (`EconomyConcept` & `LocalizedConceptContent`)**:
+     - Located in [economy_concept_model.dart](mobile/lib/domain/education/models/economy_concept_model.dart).
+     - Introduces `LocalizedConceptContent` (localized `title`, `category`, `shortDescription`, `definition`) and `LocalizedSectionContent` (localized `heading`, `content`, `bulletPoints`).
+     - Added fallback-safe getters: `getTitle([locale])`, `getCategory([locale])`, `getShortDescription([locale])`, `getDefinition([locale])`, `getHeading([locale])`, `getContent([locale])`, and `getBulletPoints([locale])`. Defaults to active user locale or falls back gracefully to standard English.
+  2. **Comprehensive Bilingual Economy Encyclopedia (`EconomyEncyclopediaService`)**:
+     - Located in [economy_encyclopedia_service.dart](mobile/lib/domain/education/services/economy_encyclopedia_service.dart).
+     - Curates 14 macro- and personal-finance concepts with complete parallel Indonesian (`id`) and English (`en`) translations:
+       - `concept_inflation` ("Inflation" / "Inflasi")
+       - `concept_interest_rates` ("Interest Rates & BI-Rate" / "Suku Bunga Acuan (BI-Rate)")
+       - `concept_sbn` ("Sovereign Debt & SBN" / "Surat Berharga Negara (SBN)")
+       - `concept_capital_gain` ("Capital Gain" / "Capital Gain (Keuntungan Modal)")
+       - `concept_bonds` ("Bonds & Fixed Income" / "Obligasi & Surat Utang")
+       - `concept_stocks` ("Stocks & Equities" / "Saham & Ekuitas")
+       - `concept_gdp` ("Gross Domestic Product (GDP)" / "Produk Domestik Bruto (PDB)")
+       - `concept_monetary_policy` ("Monetary Policy" / "Kebijakan Moneter")
+       - `concept_fiscal_policy` ("Fiscal Policy" / "Kebijakan Fiskal")
+       - `concept_purchasing_power` ("Purchasing Power" / "Daya Beli Uang")
+       - `concept_recession` ("Economic Recession" / "Resesi Ekonomi")
+       - `concept_liquidity` ("Market & Cash Liquidity" / "Likuiditas Pasar & Kas")
+       - `concept_quantitative_easing` ("Quantitative Easing (QE)" / "Pelonggaran Kuantitatif (QE)")
+       - `concept_market_capitalization` ("Market Capitalization" / "Kapitalisasi Pasar")
+     - Search method supports locale-aware filtering across titles, tags, and definitions.
+  3. **High-Precision Alias Dictionary & Matcher (`EconomyGlossaryMatcher`)**:
+     - Located in [economy_glossary_matcher.dart](mobile/lib/domain/education/services/economy_glossary_matcher.dart).
+     - Uses token boundary regex matching (`(?=(?<![A-Za-z0-9_])(...)(?![A-Za-z0-9_]))`) to prevent false-positive substring matches inside unrelated words.
+     - Maintains extensive bilingual aliases mapping Indonesian terms (e.g., "inflasi", "suku bunga bi", "sbn", "surat berharga negara", "capital gain", "keuntungan modal", "pdb", "daya beli") and English terms to their authoritative concept entries.
+     - Sorts match patterns by text length descending so compound phrases (e.g. "Suku Bunga BI") match preferentially over individual sub-words ("suku bunga").
+  4. **Interactive News View Integration (`EconomyNewsScreen`)**:
+     - Located in [economy_news_screen.dart](mobile/lib/presentation/screens/economy_news_screen.dart).
+     - Implements `_buildGlossaryText(text, style, {maxLines, overflow})`: splits text into `InlineSpan` sequences, wrapping detected terms in `WidgetSpan` with dotted underline styling, accessibility `Semantics(button: true, label: 'Explain [Term]')`, and dedicated tap gestures.
+     - Modal bottom sheet `_showGlossaryDefinition(match)`:
+       - Displays term pill, category tag, and localized core definition.
+       - Features an interactive **`[ ID | EN ]`** language toggle chip allowing instantaneous live language switching.
+       - Provides a **"Read full entry"** / **"Buka Penjelasan Lengkap di Ensiklopedia"** action button that pushes the full concept reader without dropping the sheet navigation context.
+  5. **Bilingual Reader Screen (`ConceptDetailScreen`)**:
+     - Located in [concept_detail_screen.dart](mobile/lib/presentation/screens/education/concept_detail_screen.dart).
+     - Converted into a stateful view with an AppBar `[ ID | EN ]` switcher chip.
+     - Dynamically renders localized titles, summaries, core definitions, and structured educational sections ("Why It Matters to You" / "Mengapa Ini Berdampak bagi Anda", "How It Works" / "Cara Kerja", and "Peggy Financial Insight" / "Wawasan Manajemen Finansial Peggy").
+- **Verification & Test Suite**:
+  - [economy_news_test.dart](mobile/test/news/economy_news_test.dart): Verified `EconomyGlossaryMatcher` Indonesian phrase precedence, alias matching, and end-to-end widget test tapping "BI-Rate" and "inflasi" to display encyclopedia sheets and navigate to full concept entries.
+  - [economy_glossary_multilang_test.dart](mobile/test/education/economy_glossary_multilang_test.dart): Verified that all 14 concepts have valid Indonesian and English translations, dedicated entries for SBN and Capital Gain exist and match accurately, search queries work in Indonesian, and `ConceptDetailScreen` dynamically switches between English and Indonesian.
+
+### 4.58 Future Balance & Purchase Planner
+
+**Status:** Implemented; focused calculation, persistence, widget, What-If, goal, obligation, cashflow, and pocket regression tests pass. Estimates are advisory and depend on the data-quality state shown in the UI.
+
+The Future Balance & Purchase Planner answers **"When can I?"** while the existing What-If Simulator remains the separate **"What if?"** scenario editor. The planner estimates a balance on a selected date, shows the dated events that affect it, and evaluates a planned purchase against a user-selected pocket scope and reserve. It never makes a purchase, reserves funds, transfers money, changes a ledger balance, or creates a transaction.
+
+#### A. Projection Architecture and Inputs
+
+- **Separate presentation, shared finance concepts**: [future_planner_screen.dart](mobile/lib/presentation/screens/future_planner_screen.dart) owns the planner UI. [future_planner_data_service.dart](mobile/lib/domain/services/future_planner_data_service.dart) adapts existing Peggy data. [future_balance_projection_service.dart](mobile/lib/domain/services/future_balance_projection_service.dart) performs deterministic date/event calculations using [future_projection.dart](mobile/lib/domain/models/future_projection.dart). Existing `SimulationScenario` and What-If calculation service are reused for explicit scenario handoff; the What-If screen itself remains unchanged unless handoff is enabled.
+- **Starting balance and scope**: Uses current IDR balances from selected personal pockets. Shared pockets are excluded because the current model has no individual ownership fraction; non-IDR pockets are excluded because this projection does not perform currency conversion. Users may project all eligible personal pockets or one pocket.
+- **Dated event sources**: Pending financial obligations contribute their recorded due dates; active recurring transaction rules are expanded on their scheduled cadence. A past-due active recurring occurrence is represented once at projection start, followed by future cadence dates. Completed obligations are excluded because their actual transaction is already reflected in the current pocket balance.
+- **Double-count protection**: The projection starts from current pocket balances, so historical transactions are not replayed. Transfers are not treated as net income or spending. Recurring entries matching an obligation by title, amount, date, and pocket are deduplicated. Single-pocket projections omit unassigned obligations and disclose that omission.
+- **Protected funds**: User-entered reserve amounts and persisted personal goal allocations linked to a selected pocket are protected. Actual savings/goal subpocket balances are also protected; matching goal/envelope names count once. Shared, unassigned, and sample goals are excluded and disclosed. The goal read path does not seed starter sample goals.
+
+#### B. Purchase Plans and Affordability
+
+- **Plan fields and lifecycle**: A plan stores a name, estimated price, optional product URL, target date, eligible funding pocket, reserve amount, notes, status, and optional What-If scenario snapshot. Users can create, edit, postpone, mark complete, or abandon plans. Marking a plan complete only updates that plan's status; it does not record a purchase or add a financial transaction.
+- **Affordability result**: The planner distinguishes affordable under current/certain balances, potentially affordable if expected inflows arrive, not affordable within the projected horizon, and insufficient data. A displayed earliest date is an estimate, not a guarantee. A plan can be evaluated against a selected target date or a funding-pocket scope; available balance after purchase is shown for review.
+- **Cooling-off workflow**: Optional waits are 1 hour, 24 hours, 3 days, or 7 days. Start and review timestamps are persisted in UTC, and each restart appends timer history. Users may disable the wait. Expiration is checked when the app returns to the foreground; the review presents planned price, current affordability, buy-now and delayed-balance comparisons, and upcoming known commitments. This timer does not prevent purchases outside Peggy.
+- **Persistence**: [purchase_plan.dart](mobile/lib/data/models/purchase_plan.dart) stores the plan and cooling-off history. [purchase_plan_service.dart](mobile/lib/domain/services/purchase_plan_service.dart) serializes account-scoped plans in `FlutterSecureStorage` and accepts a controllable clock for deterministic tests.
+
+#### C. What-If Handoff
+
+- From the planner, users can open What-If Simulator and return the current scenario assumptions without saving them or changing an existing preset.
+- The plan stores a scenario snapshot, so later review can retain the hypothetical context. The screen labels results as hypothetical and shows baseline affordability alongside the scenario result.
+- Monthly scenario delta is applied at month boundaries after the current date. A one-time emergency shock is applied once at projection start. Because What-If is based on monthly aggregates, this portion is explicitly labeled an estimate rather than an event-level forecast.
+- A scenario is not applied when recent transaction data lacks both income and expense activity. The planner explains that limitation rather than silently using What-If fallback/sample figures.
+
+#### D. Data Quality, Safety, and Limitations
+
+- **Personalized / partial / illustrative / insufficient**: The screen labels estimate quality and exposes its assumptions. Seeded starter pocket balances are marked illustrative; purchase-affordability decisions return insufficient data for illustrative balances rather than claiming a personalized result.
+- **Known schedule, not full cashflow prediction**: Only recorded obligations and active recurring rules are projected. Ordinary future daily spending, unscheduled bills, inferred salary, calendar activities, and liability ownership are not reconstructed. The UI warns that this can overstate future balances.
+- **Uncertain inflows**: Expected inflows contribute to the optimistic expected balance but not the conservative balance used for the affordability assessment. No statistical confidence or predictive-accuracy claim is made.
+- **Notifications**: Cooling-off state survives restarts, and an in-app review appears when the user returns after expiry. Peggy's current notification service does not provide a local OS alarm scheduler for this feature, so a background notification is not promised.
+- **Core boundary**: All outputs are estimates. No future balance is guaranteed; hypothetical assumptions never become actual financial records automatically.
+
+#### E. Verification
+
+- [future_balance_projection_service_test.dart](mobile/test/simulation/future_balance_projection_service_test.dart): dated event windows, uncertain inflows, same-day ordering, invalid date range, illustrative affordability guard, recurring cadence, and overdue recurrence.
+- [purchase_plan_service_test.dart](mobile/test/purchase_planner/purchase_plan_service_test.dart): persistence, lifecycle transitions, timer restart/disable/history, UTC expiry timestamp, validation, and scenario snapshot serialization.
+- [future_planner_screen_test.dart](mobile/test/purchase_planner/future_planner_screen_test.dart): planner estimate-quality, balance summary, and empty-plan rendering.
+- Regression coverage includes existing What-If scenario math and screen, financial obligation service, cashflow forecast, pocket/subpocket behavior, and goal-service projection reads.
+
+---
+
+### 4.59 Glossary Offline Audio Pronunciation & Term Bookmarking (with News TTS Audio Reader)
+
+- **Domain Scope Clarification**:
+  In accordance with Peggy's core architecture as a personal and collaborative money management system, this feature delivers on-device macroeconomic literacy tooling: offline Text-to-Speech (TTS) audio pronunciation, concept bookmarking, personal financial note reflections, and news audio playback. **It is strictly a money management and financial education capability; it does not process banking transactions, clear payments, or move bank funds.**
+- **Problem Solved**:
+  Complex macroeconomic concepts (e.g. *Quantitative Easing*, *Surat Berharga Negara*, *Stagflasi*, *BI-Rate*, *Defisit Fiskal*) frequently present pronunciation and cognitive barriers to retail budgeters. Users reading market news or encyclopedia entries previously lacked an intuitive way to hear accurate pronunciations, save takeaways directly to their budgeting notes, or listen to economic headlines hands-free while on the go.
+- **Architectural Components & Capabilities**:
+  1. **Offline Text-to-Speech Engine (`TtsService`)**:
+     - Located in [tts_service.dart](mobile/lib/core/services/tts_service.dart).
+     - Lightweight singleton service (`ChangeNotifier`) wrapping `flutter_tts` with robust fallback handling and test-safe mock mode (`enableMockMode`).
+     - **Bilingual Language Routing**:
+       - Indonesian terms and domestic articles automatically route to locale `'id-ID'`.
+       - International terms and global market stories route to locale `'en-US'`.
+     - **Calibrated Speech Cadence**:
+       - Standard speech defaults to 0.5x.
+       - Term pronunciation (`pronounceTerm`) applies a measured 0.45x speech rate for maximum phonetic clarity on complex financial definitions.
+     - **Reactive Playback State (`TtsPlaybackState`)**:
+       - Tracks `state` (`playing`, `paused`, `stopped`), `activeId`, `text`, `locale`, and `speechRate`.
+       - Calling `speak` on an already active item acts as an instant toggle to stop playback.
+       - Explicit `clearActiveId` and `clearText` flags prevent stale pointer retention.
+  2. **Personal Financial Notes & Bookmarking Service (`PersonalFinancialNotesService`)**:
+     - Located in [personal_financial_notes_service.dart](mobile/lib/domain/education/services/personal_financial_notes_service.dart).
+     - Singleton `ChangeNotifier` providing zero-drift, device-local persistence via `SharedPreferences` under storage key `educational_financial_notes_v1`.
+     - **Entity Model (`EducationalFinancialNote`)**:
+       - Located in [educational_financial_note_model.dart](mobile/lib/domain/education/models/educational_financial_note_model.dart).
+       - Attributes: `id` (UUIDv4), `conceptId`, `conceptTitle`, `category`, `note` (personal reflection/action plan), `tags`, `preferredLocale`, `createdAt`, `updatedAt`, and `isPinned`.
+       - Serializes SQLite/JSON friendly integer booleans (`isPinned: 1 | 0`).
+     - **Operational Methods**:
+       - `toggleBookmark`: 1-tap save/remove of terms from any screen.
+       - `saveNote`: Creates or updates personal reflections and tags.
+       - `togglePin`: Pins priority terms to the top of the notes repository.
+       - `searchNotes`: Multi-field search across titles, reflections, and tags.
+       - `deleteNote` / `deleteByConceptId`: Safe cleanup without modifying budget ledgers.
+  3. **Personal Financial Notes Screen (`PersonalFinancialNotesScreen`)**:
+     - Located in [personal_financial_notes_screen.dart](mobile/lib/presentation/screens/education/personal_financial_notes_screen.dart).
+     - Dedicated knowledge repository displaying user's bookmarked macroeconomic concepts.
+     - Provides category filtering chips (`All`, `Macroeconomics`, `Monetary Policy`, `Fiscal Policy`, `Markets & Investing`), live search bar, and empty state illustrations.
+     - Each card features:
+       - 1-tap TTS audio pronunciation button with live amber waveform/stop indicator.
+       - Pin indicator and pin toggle.
+       - Personal note reflection box with modal editor sheet.
+       - Direct link to open the full interactive reader in `ConceptDetailScreen`.
+       - Confirmation dialog before deleting notes.
+  4. **News Article TTS Audio Reader & Global Audio Bar**:
+     - Located in [economy_news_screen.dart](mobile/lib/presentation/screens/economy_news_screen.dart).
+     - **1-Tap News Audio Buttons**: Added to both Featured Hero cards and standard news article cards beside the bookmark icon, allowing users to listen to article summaries with a single tap.
+     - **Persistent Floating Audio Player Bar (`_buildAudioPlayerBar`)**:
+       - Placed in `Scaffold.bottomNavigationBar`.
+       - Automatically slides into view when audio is active, displaying an animated wave icon, article/term title, live status (Reading / Paused), Play/Pause toggle, and Stop button.
+     - **AppBar Personal Notes Shortcut**: Added dedicated note action button in `EconomyNewsScreen` AppBar for 1-tap navigation to `PersonalFinancialNotesScreen`.
+     - **In-Modal Audio & Bookmarking**: `_showGlossaryDefinition` bottom sheet provides 1-tap audio pronunciation and 1-tap bookmarking to personal financial notes.
+     - **Article Detail Sheet**: `_showArticleDetail` includes an offline TTS News Audio Reader card with local/international language indicators.
+  5. **Encyclopedia Hub & Concept Reader Integrations**:
+     - Located in [concept_detail_screen.dart](mobile/lib/presentation/screens/education/concept_detail_screen.dart) and [economy_learning_hub_screen.dart](mobile/lib/presentation/screens/education/economy_learning_hub_screen.dart).
+     - `ConceptDetailScreen`: AppBar TTS button and bookmark icon, floating 1-tap audio pronunciation pill, and an interactive "Personal Financial Note & Action Plan" card with full note editing bottom sheet.
+     - `EconomyLearningHubScreen`: AppBar notes action button, top notes access banner, and 1-tap TTS pronunciation + bookmark icon buttons on every concept list item.
+- **Verification & Test Suite**:
+  - [tts_and_financial_notes_test.dart](mobile/test/education/tts_and_financial_notes_test.dart): 15 focused tests passed (100% pass rate):
+    - `EducationalFinancialNote` serialization (`toMap`, `fromMap`, `toJson`, `fromJson`) and `copyWith`.
+    - `PersonalFinancialNotesService`: bookmark creation, removal toggle, personal reflection updates, pinning order, multi-field search, and initial state.
+    - `TtsService`: singleton check, mock mode playback state transitions (`speak`, toggle stop on same id, `pronounceTerm` 0.45 rate, `pause`, `resume`, `stop`, `setRate`).
+    - `PersonalFinancialNotesScreen` widget rendering: empty state and notes list with 1-tap TTS pronunciation.
+  - [economy_news_test.dart](mobile/test/news/economy_news_test.dart) & [economy_glossary_multilang_test.dart](mobile/test/education/economy_glossary_multilang_test.dart): 21/21 tests passed covering term detection, encyclopedia sheets, and tab views.
+
+### 4.60 Smart Rule Auto-Suggester from User Reclassifications (On-Device Pattern Miner & Rule Generator)
+
+- **Domain Scope Clarification**:
+  In accordance with Peggy's core architecture as a personal and collaborative money management system, this feature delivers on-device bookkeeping automation: lightweight pattern mining, repetition frequency detection, heuristic brand extraction, and interactive rule generation. **It is strictly a money management and bookkeeping capability; it does not process banking transactions, clear payments, or execute funds transfers.**
+- **Problem Solved**:
+  Retail budgeters frequently log recurring expenses at identical or similar merchants (e.g. daily coffee at "Kopi Kenangan", groceries at "Alfamart Point", or rides via "Grab"). Manually categorizing these transactions every time causes cognitive fatigue. While Peggy supports a user-defined rules engine, users rarely open rule configuration screens proactively. This feature bridges manual habit tracking with automated ledger categorization by intelligently noticing repeated manual categorization behaviors ($\ge 3$ times) and offering a 1-tap conversion into an automated rule.
+- **Architectural Components & Capabilities**:
+  1. **On-Device Pattern Miner Engine (`SmartRuleSuggesterService`)**:
+     - Located in [smart_rule_suggester_service.dart](mobile/lib/domain/services/smart_rule_suggester_service.dart).
+     - Extends `ChangeNotifier` to notify listening UI hubs reactively.
+     - Persistent zero-drift device storage via `SharedPreferences` under key `peggy_smart_rule_suggester_v1_${userScope ?? 'local'}`.
+     - **Entity Model (`MerchantReclassificationRecord`)**:
+       - Attributes: `merchant` (raw title), `normalizedMerchant` (canonical lowercase Unicode key), `targetCategoryId`, `count` (manual assignment frequency), `firstObservedAt`, `lastObservedAt`, `dismissed`, `dismissedAt`, `convertedRuleId`, `convertedAt`.
+       - Full JSON serialization (`toJson`, `fromJson`) and immutable updates (`copyWith`).
+     - **Frequency Threshold Calculus**:
+       - Configurable threshold (defaults to $\ge 3$ manual events).
+       - Counts are tracked per composite key `${normalizedMerchant}___${targetCategoryId}`, ensuring consistent category intention before prompting.
+     - **Redundancy & Conflict Suppression**:
+       - Evaluates against active rules in `AutoCategorizationRuleService`: if an existing rule already matches the merchant text and categorizes it into the target category, prompts are automatically suppressed.
+       - If an existing rule categorizes the merchant into a *different* category, the suggestion is permitted so users can create a higher-priority override rule.
+     - **Dismissal & Conversion Lifecycle**:
+       - `dismissSuggestion`: Permanently suppresses prompts for that merchant if user declines.
+       - `markConverted`: Links the generated `ruleId`, marking the habit as automated and suppressing further prompts.
+       - `resetDismissed` & `clearAll`: Full developer and user reset capabilities.
+  2. **Heuristic Pattern Extractor & Brand Normalizer (`HeuristicPatternExtractor`)**:
+     - Located in [smart_rule_suggestion.dart](mobile/lib/data/models/smart_rule_suggestion.dart).
+     - Leverages Peggy's [smart_merchant_normalizer.dart](mobile/lib/domain/services/smart_merchant_normalizer.dart) to strip noisy m-banking and payment prefixes (`QRIS - `, `TRSF `, `TRANSFER `, `M-BCA `, `BI-FAST `, `EDC `, `POS `, `PT `, `CV `, etc.) and terminal suffixes (`-BDG-01`, `#123`, `Cabang ...`).
+     - **Salient Keyword Extractor**:
+       - Preserves Indonesian and global brand names (e.g. `Kopi Kenangan`, `Starbucks`, `Alfamart`).
+       - Differentiates generic food/store prefixes (`kopi`, `warung`, `toko`, `cafe`, `kedai`, `rm`, `mie`, `bakso`, `soto`) to retain 2-word brand identities.
+       - Formulates case-insensitive Dart regular expressions with word boundary guards (`r'\b' + keyword + r'\b'`).
+     - **Suggestion Entity (`SmartRuleSuggestion`)**:
+       - Pre-populates: `suggestedName`, `suggestedPatternType` (`contains`, `regex`, `exact`, `startsWith`), `suggestedPattern`, `suggestedRegexPattern`, `suggestedExactPattern`, and `suggestedEssentiality` (50/30/20 budget pillar).
+  3. **High-Aesthetic Rule Suggestion Sheet (`SmartRuleSuggestionSheet`)**:
+     - Located in [smart_rule_suggestion_sheet.dart](mobile/lib/presentation/widgets/smart_rule_suggestion_sheet.dart).
+     - Modal bottom sheet with amber/violet gradient theme, drag handle, and sparkler AI badge (`Icons.auto_awesome_rounded`).
+     - Clear copy explaining: *"You've manually assigned '[Merchant]' into [Category] 3 times. Create an auto-rule to apply this category automatically?"*
+     - **Interactive Form & Live Testing**:
+       - Editable Rule Name field.
+       - Pattern Strategy ChoiceChips (`Contains Keyword`, `Regex Pattern`, `Exact Match`, `Starts With`), switching pattern text dynamically.
+       - Live regex/pattern validation badge that tests against the sample merchant text in real time (emerald green checkmark on match, amber warning on non-match, red error on syntax flaw).
+       - Category & 50/30/20 Essentiality toggles (`Default`, `Needs`, `Wants`).
+     - **Actions**:
+       - Primary: **"Create Auto-Rule"** (persists rule to `AutoCategorizationRuleService`, marks miner converted, shows success snackbar).
+       - Secondary: **"Don't Suggest Again"** (marks miner dismissed, prevents future prompts) and **"Not Now"** (closes without dismissing).
+  4. **Transaction Logging Integration (`AddTransactionScreen`)**:
+     - Located in [add_transaction_screen.dart](mobile/lib/presentation/screens/add_transaction_screen.dart).
+     - Hooked into `_saveTransaction` after local ledger mutation is safely committed.
+     - Detects manual category assignment (`_categoryWasManuallySelected` or category change in edit mode).
+     - Asynchronously queries miner: if threshold $\ge 3$ is reached and eligible, displays `SmartRuleSuggestionSheet` before screen pops.
+  5. **Rules Hub Habit Suggestions Banner (`AutoCategorizationRulesScreen`)**:
+     - Located in [auto_categorization_rules_screen.dart](mobile/lib/presentation/screens/auto_categorization_rules_screen.dart).
+     - Added dynamic `_buildHabitSuggestionsBanner` above the rules list.
+     - Displays pending mined suggestions with habit count badge and 1-tap "Review & Create Rule" button.
+- **Verification & Test Suite**:
+  - [smart_rule_suggester_test.dart](mobile/test/rules/smart_rule_suggester_test.dart): 13 tests passed (100% pass rate):
+    - `HeuristicPatternExtractor`: transaction noise stripping, 2-word brand keyword extraction, regex word boundaries.
+    - Serialization: `MerchantReclassificationRecord` and `SmartRuleSuggestion` JSON round-trip.
+    - Pattern Miner: threshold detection (< 3 null, >= 3 triggers), duplicate rule suppression, category override triggers, dismissal suppression, conversion marking.
+    - Widget Tests: `SmartRuleSuggestionSheet` rendering, pre-populated inputs, live match badge, rule creation callback, and permanent dismissal.
+  - [auto_categorization_rule_test.dart](mobile/test/rules/auto_categorization_rule_test.dart): 13/13 tests passed covering regex, exact match, case sensitivity, token lists, priority reordering, and KPI cards.
+
+### 4.61 Dynamic Asset On-Demand Download HUD & Background Downloader (Optional Module Assets)
+
+- **Domain Scope Clarification**:
+  In strict alignment with Peggy's core architecture as a money management and ledger allocation tracker, this feature provides non-blocking on-demand asset distribution, live byte-progress telemetry, background streaming, and cryptographic SHA-256 integrity verification for optional module assets (such as 3D creature sprites, environmental abyss shaders, and soundscapes for the Aquascape simulation module). **It is purely an asset management and storage-optimization system; it has zero involvement with banking activities, payment clearing, or monetary transfers.**
+- **Problem Solved**:
+  Heavy multimedia assets (3D meshes, particle spritesheets, high-fidelity audio) can bloat mobile app binaries beyond 100+ MB if bundled monolithically, incurring high network penalties in developing mobile markets and exhausting user storage. Conversely, blocking the user during asset downloads creates frustrating UX barriers that obstruct essential financial activities (logging transactions, tracking envelope balances, reviewing spending). This feature decouples optional asset payloads from the base app, enabling asynchronous byte streaming with pause/resume support, automated cryptographic SHA-256 verification, and an unobtrusive floating HUD so users can continue their day-to-day money management completely uninterrupted.
+- **Architectural Components & Capabilities**:
+  1. **Dynamic Asset Model & Telemetry Engine (`dynamic_asset_package.dart`)**:
+     - Located in [dynamic_asset_package.dart](mobile/lib/data/models/dynamic_asset_package.dart).
+     - **Entity Model (`DynamicAssetPackage`)**:
+       - Metadata: `id`, `name`, `description`, `moduleTag` (`aquascape`), `version`, `totalSizeBytes`, `expectedSha256`, `assetFiles`, `category`, and `isOptional`.
+       - Size and hash formatters: `formattedSize` (e.g. `14.6 MB`), `truncatedSha256` (e.g. `9f86d...08`).
+       - Canonical test payload generator and SHA-256 calculation helpers.
+     - **Progress Snapshot (`AssetDownloadSnapshot`)**:
+       - Tracks: `packageId`, `status` (`notDownloaded`, `downloading`, `paused`, `verifying`, `installed`, `failed`), `downloadedBytes`, `totalBytes`, `bytesPerSecond` (speed), `currentStepDescription`, `computedSha256`, `isSha256Valid`, and `errorMessage`.
+       - Calculus: `progressRatio` (0.0 to 1.0), `progressPercent` (0 to 100%), `formattedDownloadedSize`, `formattedTotalSize`, `formattedSpeed` (`2.4 MB/s`), and dynamic time-to-completion `formattedEta` (`4s`, `1m 12s`).
+  2. **Background Downloader & Integrity Service (`DynamicAssetDownloaderService`)**:
+     - Located in [dynamic_asset_downloader_service.dart](mobile/lib/domain/services/dynamic_asset_downloader_service.dart).
+     - Global reactive singleton extending `ChangeNotifier` to seamlessly update floating HUDs, bottom sheets, and module settings simultaneously.
+     - **Non-Blocking Background Execution**:
+       - Downloads byte chunks asynchronously without halting the Dart UI thread or locking ledger operations.
+       - Users can navigate across tabs (Dashboard, Pockets, Calendar, Insights), record expenses, and sweep envelopes while downloads proceed.
+     - **Exact-Offset Pause & Resume Protocol**:
+       - Pausing stores the exact byte count in local `SharedPreferences` under `dynamic_asset_bytes_${packageId}`.
+       - Resuming initiates byte transfer directly from the recorded offset without restarting from zero.
+     - **Cryptographic SHA-256 Verification Pipeline**:
+       - Upon reaching 100% byte download, the status transitions to `AssetDownloadStatus.verifying`.
+       - Computes cryptographic SHA-256 digest over the downloaded byte stream.
+       - Compares against `package.expectedSha256`.
+       - Bit-for-bit match: marks status as `installed`, records verified timestamp in `SharedPreferences`, and activates dependent modules (e.g. Aquascape simulation).
+       - Hash mismatch: sets status to `failed`, records forensic diagnostic error, and prompts user for 1-tap re-download.
+     - **Storage Offload Utility**:
+       - Reclaims device storage by deleting cached asset bundles upon user command (`offloadPackage`) while keeping ledger data, unlocked collectibles, and pearl progress permanently intact.
+  3. **Visual Byte-Progress Sheet (`DynamicAssetDownloadSheet`)**:
+     - Located in [dynamic_asset_download_sheet.dart](mobile/lib/presentation/widgets/dynamic_asset_download_sheet.dart).
+     - Futuristic dark-themed modal bottom sheet (`#0A1118`) with glassmorphic cards and teal accents.
+     - **Visual Gauge Card**: Dual linear progress indicator, transferred vs total byte metrics (`11.4 MB / 14.6 MB`), live speed pill (`⚡ 2.4 MB/s`), and estimated countdown ETA.
+     - **SHA-256 Verification Card**: Target SHA-256 checksum with 1-tap clipboard copy, live verification spinner, and emerald green verified badge.
+     - **Control Actions**: Start download, Pause/Resume toggle, Cancel transfer, and "Minimize to HUD (Keep Budgeting)".
+     - **Asset Manifest**: Expandable list of bundled files with download state indicators.
+  4. **Non-Blocking Floating & Docked HUD (`DynamicAssetDownloadHud`)**:
+     - Located in [dynamic_asset_download_hud.dart](mobile/lib/presentation/widgets/dynamic_asset_download_hud.dart).
+     - Compact HUD pill docked unobtrusively on money management screens (`HomeScreen` feed, `AquascapeDlcScreen`).
+     - Appears automatically when an asset is downloading, paused, or verifying; disappears when complete or dismissed.
+     - Displays: animated download pulse icon, package name, percentage, byte progress, transfer rate, quick Pause/Resume icon, and tap-to-expand gesture into the full visual sheet.
+  5. **Aquascape Module & HomeScreen Integration**:
+     - [home_screen.dart](mobile/lib/presentation/screens/home_screen.dart): Mounted `DynamicAssetDownloadHud` directly above the ledger feed, keeping users informed of asset downloads without interrupting transaction entry.
+     - [aquascape_dlc_screen.dart](mobile/lib/presentation/screens/aquascape/aquascape_dlc_screen.dart): Replaced static text lists with interactive on-demand asset cards displaying package categories, byte sizes, truncated SHA-256 fingerprints, and live status badges.
+- **Verification & Test Suite**:
+  - [dynamic_asset_downloader_test.dart](mobile/test/assets/dynamic_asset_downloader_test.dart): 12 tests passed (100% pass rate):
+    - `DynamicAssetPackage` size formatting, truncated SHA-256, and canonical payload generation.
+    - `AssetDownloadSnapshot` progress ratio, percent calculation, speed telemetry, and estimated time remaining (ETA).
+    - JSON serialization and round-trip deserialization.
+    - Catalog initialization across all 4 optional Aquascape packages.
+    - Start download byte accumulation and state transitions.
+    - Pause protocol preserving exact byte offset, and resume continuing from persisted offset.
+    - Cryptographic SHA-256 verification passing for authentic bitstreams.
+    - Cryptographic SHA-256 verification failing with structured error on corrupted chunks.
+    - Storage offload deleting bundles and resetting status.
+    - HUD dismiss and restore controls.
+    - Widget tests for `DynamicAssetDownloadHud` rendering, progress display, and pause/resume buttons.
+    - Widget tests for `DynamicAssetDownloadSheet` progress card and SHA-256 verification card.
+
+### 4.62 Auto-Categorization Rule Shadowing & Overlap Diagnostic Lint (Static Analyzer & 1-Tap Priority Rebalancer)
+
+- **Domain Scope Clarification**:
+  In strict alignment with Peggy's core architecture as a personal and collaborative money management system, this feature delivers on-device static rule analysis, token subsumption parsing, and priority conflict diagnostics for user-configured transaction auto-categorization. **It is strictly a money management and ledger categorization tool; it does not process banking transactions, clear payments, or execute funds transfers.**
+- **Problem Solved**:
+  As users add more custom auto-categorization rules (e.g. `contains: Grab` with priority 10 for Transport, and `contains: GrabFood` with priority 20 for Dining), evaluation order dictates behavior: rules with lower priority values execute first. When a broad rule (e.g. `Grab`) precedes a more specific rule (e.g. `GrabFood`), any transaction matching the specific pattern is intercepted and stolen by the broad rule first, rendering the specific rule completely unreachable ("dead rule"). Previously, users had no visibility into why their specific rules never triggered. This feature provides a static diagnostic analyzer and interactive bottom sheet that alerts users to shadowing, explains the exact collision with realistic examples, and provides 1-tap reordering auto-fixes.
+- **Architectural Components & Capabilities**:
+  1. **Rule Diagnostic Issue Model & Severity Architecture (`rule_diagnostic_issue.dart`)**:
+     - Located in [rule_diagnostic_issue.dart](mobile/lib/data/models/rule_diagnostic_issue.dart).
+     - **Enums**:
+       - `RuleLintSeverity`: `error` (critical unreachable rule with different category outcome), `warning` (shadowed rule with identical category), and `info` (redundant duplicate).
+       - `RuleLintIssueType`: `completeShadowing` (higher-priority rule subsumes lower rule), `conflictingOverlap` (partial pattern collision with category ambiguity), and `redundantDuplicate` (exact identical pattern and category).
+     - **Entity Model (`RuleLintIssue`)**:
+       - Attributes: `higherPriorityRule`, `shadowedRule`, `issueType`, `severity`, `sampleCollisionText`, `explanation`, `recommendation`, and `canAutoFix`.
+       - Color and badge icon utilities: `severityColor` (crimson red `#E53935`, amber warning `#FFA000`, azure info `#2196F3`), `severityIcon`, `severityLabel`.
+  2. **Static Shadowing & Overlap Diagnostic Analyzer Engine (`RuleShadowingLinter`)**:
+     - Located in [rule_diagnostic_issue.dart](mobile/lib/data/models/rule_diagnostic_issue.dart).
+     - Static analyzer `RuleShadowingLinter.analyze(List<AutoCategorizationRule> rules)` performing pairwise permutation testing across all enabled rules:
+       - **Pairwise Ordering Assertion**: Compares rules where `ruleA.priority < ruleB.priority`.
+       - **Disjoint Amount Domain Boundary Suppression**: If Rule A has `minAmount >= X` and Rule B has `maxAmount <= Y` where $X > Y$, their financial domains are mutually exclusive and cannot collide; diagnostic alarms are safely suppressed.
+       - **Identical Pattern & Redundancy Detection**: Flags identical pattern strings and evaluates whether target categories differ (error) or match (redundant duplicate).
+       - **Contains Subsumption**: Tests if broad keyword tokens in Rule A are substrings of tokens in Rule B (`lToken.contains(hToken)`). For comma/pipe-separated tokens, verifies total subsumption and surfaces the first colliding token as `sampleCollisionText`.
+       - **Contains vs Exact / StartsWith / EndsWith**: Detects when broad substring rules intercept strict exact/prefix rules.
+       - **Contains vs Regex Subsumption**: Strips regex syntactic noise and tokenizes word boundaries to detect when a broad keyword (e.g. `contains: Grab`) intercepts lower-priority regexes (e.g. `\bGrabFood\b`).
+       - **Prefix & Suffix Shadowing**: Identifies when a shorter prefix rule (`startsWith: Starbucks`) shadows a longer prefix/exact rule (`startsWith: Starbucks Reserve`).
+       - **Wildcard Regex Catch-All Detection**: Alarms immediately when wildcard regex rules (`.*`, `.+`, `^.*$`, `\w+`) are positioned above specific rules, preventing catastrophic rule starvation.
+  3. **Diagnostic Auto-Fix & Priority Rebalancer Service (`AutoCategorizationRuleService`)**:
+     - Located in [auto_categorization_rule_service.dart](mobile/lib/domain/services/auto_categorization_rule_service.dart).
+     - **Static Diagnostic Runner**: `runDiagnosticLint()` provides an instantaneous snapshot of current rule health.
+     - **1-Tap Auto-Fix (`applyLintAutoFix`)**:
+       - Automatically repositions the shadowed specific rule immediately before the shadowing broad rule.
+       - Re-indexes all sequential rule priorities in clean increments of 10 (`(index + 1) * 10`), resolving priority crowding and preserving relative order.
+       - Automatically commits updated priorities to local `SharedPreferences` and triggers `notifyListeners()`.
+     - **Bulk Auto-Fix (`resolveAllLintAutoFixes`)**: Iteratively promotes all fixable specific rules until zero fixable conflicts remain.
+     - **Manual Priority Swapping (`swapRulePriorities`)**: Allows users to swap priorities between any two rules with single-tap precision.
+  4. **Interactive Rule Diagnostics Sheet (`RuleDiagnosticsSheet`)**:
+     - Located in [rule_diagnostics_sheet.dart](mobile/lib/presentation/widgets/rule_diagnostics_sheet.dart).
+     - Dark-themed modal bottom sheet displaying comprehensive rule health diagnostics:
+       - **KPI Metric Strip**: Total Conflicts, Critical Dead Rules, and 1-Tap Fixable counters.
+       - **Bulk Auto-Fix Action**: "1-Tap Fix All Conflicts" button for multi-issue batches with emerald green button styling.
+       - **Collision Cards**:
+         - Displays Higher-Priority Broad Rule and Shadowed Dead Rule side-by-side with priority tags, pattern badges, and category labels.
+         - Animated "INTERCEPTS & SHADOWS" warning tag with downward chevron.
+         - Exact collision badge: `Collision: "GrabFood"`.
+         - Clear explanation and actionable recommendation.
+         - Individual 1-tap "Promote Specific Rule" button with haptic feedback.
+       - **Zero-Conflict Empty State**: Clean illustration with shield-check icon and "No Rule Conflicts Detected — All rules execute in optimal priority order" confirmation.
+  5. **Rules Hub Integration & Visual Dead-Rule Badging (`AutoCategorizationRulesScreen`)**:
+     - Located in [auto_categorization_rules_screen.dart](mobile/lib/presentation/screens/auto_categorization_rules_screen.dart).
+     - **AppBar Diagnostic Action**: Diagnostic stethoscope icon with dynamic error/warning counter badge.
+     - **Alert Banner (`_buildDiagnosticConflictBanner`)**:
+       - Sits above the rules list whenever conflicts exist.
+       - Displays crimson warning banner with issue count and direct "Review & 1-Tap Fix" button.
+     - **Shadowed Rule Card Badging**:
+       - `_RuleItemCard` receives `shadowedByRuleName` parameter.
+       - Highlights shadowed rules in red tint with an alert badge: `⚠️ Shadowed by "[HigherRule]" · Tap diagnostics to fix`.
+- **Verification & Test Suite**:
+  - [rule_shadowing_linter_test.dart](mobile/test/rules/rule_shadowing_linter_test.dart): 10 tests passed (100% pass rate):
+    - `contains` vs `contains` subsumption with `sampleCollisionText`.
+    - `contains` vs `regex` word boundary shadowing.
+    - `startsWith` shorter prefix shadowing longer prefix.
+    - Wildcard regex catch-all (`.*`) dead rule detection.
+    - Disjoint amount boundary filter preventing false positives.
+    - Disjoint pattern verification producing zero issues.
+    - `applyLintAutoFix` reordering and priority re-indexing in steps of 10.
+    - `resolveAllLintAutoFixes` bulk conflict resolution.
+    - `RuleDiagnosticsSheet` widget rendering and 1-tap promote button.
+    - `AutoCategorizationRulesScreen` diagnostic badge and conflict banner.
+  - [auto_categorization_rule_test.dart](mobile/test/rules/auto_categorization_rule_test.dart) & [smart_rule_suggester_test.dart](mobile/test/rules/smart_rule_suggester_test.dart): 26/26 tests passed with zero regressions.
+
+---
+
+### 4.63 Form Discard Draft Protection: Uncommitted State Interception, PopScope Navigation Guard & Standardized Discard Dialog
+
+- **Overview & Domain Boundaries**:
+  - Implements protective interception against accidental screen exits, physical hardware back button presses, Android navigation bar clicks, predictive back gestures, and sheet drag-to-dismiss gestures whenever uncommitted or unsaved data exists across core authoring workflows.
+  - In strict compliance with Peggy's domain rules as a personal money management application, all ledger entries, envelope allocations, and bill splits represent personal tracking records rather than banking transactions. Preventing accidental draft loss ensures users never lose complex multi-category expense splits, calculator tape computations, or multi-payer restaurant bill itemizations during unexpected touch gestures or OS navigation triggers.
+- **Architecture & Technical Components**:
+  - **Standardized Discard Dialog (`showDiscardDraftDialog`)**:
+    - Centralized, high-contrast modal confirmation dialog designed with Peggy's design system tokens (amber warning accent, rounded 20px card shape, dark/light theme aware).
+    - Clear, unambiguous user actions: "Keep Editing" (cancels dismissal and restores focus to input fields) versus "Discard Changes" (confirms uncommitted draft destruction and safely pops the route).
+    - Source: [form_discard_protection.dart](mobile/lib/presentation/widgets/form_discard_protection.dart).
+  - **Declarative Navigation Guard (`FormDiscardScope`)**:
+    - Reusable wrapper widget utilizing Flutter 3.16+ modern `PopScope(canPop: !isDirty, onPopInvokedWithResult: ...)` API.
+    - Transparently integrates with hardware back gestures, system navigation bars, and `Navigator.maybePop(context)` calls from custom AppBar back buttons and cancel triggers.
+    - Eliminates legacy `WillPopScope` deprecation warnings while ensuring predictable pop mechanics across Android 14+ predictive back gestures and iOS edge-swipe pop transitions.
+- **Workflow Integrations**:
+  - **Transaction Creation & Editing ([add_transaction_screen.dart](mobile/lib/presentation/screens/add_transaction_screen.dart))**:
+    - Evaluates reactive `_isFormDirty` getter: detects non-zero nominal amounts, composed descriptions, merchant names, scanned QRIS payloads, uploaded receipt attachments, or multi-category splits (`_splits.isNotEmpty`).
+    - For transaction edit mode (`widget.transaction != null`), deterministically compares current field values against baseline values (`amount`, `title`, `description`, `type`, `category`, `pocketId`, `date`).
+    - Safely bypasses discard dialog upon successful transaction ledger commit (`_isCommitted = true`).
+  - **Multi-Payer Bill Splitter ([bill_splitter_screen.dart](mobile/lib/presentation/screens/bill_splitter_screen.dart))**:
+    - Monitors uncommitted session mutations (`_isDirty = true` upon adding dishes, adjusting participant shares, updating tax/discounts, or switching equal split modes).
+    - Automatically clears dirty state when user explicitly triggers `_saveCurrentSession()` or logs the bill to personal pocket ledger via `_showPostToLedgerDialog()`.
+  - **Profile & Settings Editing ([settings_screen.dart](mobile/lib/presentation/screens/settings_screen.dart))**:
+    - Wraps the modal bottom sheet in `_showEditProfileDialog` with `FormDiscardScope`.
+    - Detects modifications to display name (`nameController.text != currentName`) or selected avatar selection (`selectedAvatar != currentAvatar`), preventing accidental swipe-down dismissals.
+- **Verification & Test Suite**:
+  - Automated widget test suite: [form_discard_protection_test.dart](mobile/test/widgets/form_discard_protection_test.dart) (100% pass rate):
+    - Asserts immediate clean pop when `isDirty == false` with zero prompt overhead.
+    - Asserts intercept and modal dialog display when `isDirty == true`.
+    - Asserts "Keep Editing" retains route and entered text fields intact.
+    - Asserts "Discard Changes" cleanly pops route.
+    - Asserts custom titles, messages, and button labels format correctly.
+
+---
+
+### 4.64 Reusable Fast Transaction Templates: 1-Tap Dashboard Presets & Add Sheet Quick-Launch
+
+- **Overview & Domain Boundaries**:
+  - Implements rapid 1-tap logging presets for frequently repeated everyday expenses (e.g., *"Daily Kopi Kenangan Rp 22.000"*, *"MRT Commute Rp 14.000"*, *"Weekly Futsal Rp 45.000"*, *"Makan Siang Warteg Rp 18.000"*, *"Bensin Pertalite Rp 25.000"*).
+  - In strict alignment with Peggy's domain rules as a personal money management application, all template executions create **personal ledger entries** within local and synced financial records. This feature is purely money management and does **not** process banking payments, digital wallet debiting, or external merchant clearances.
+  - Eliminates repetitive manual data entry friction for everyday routine habits, driving daily bookkeeping adherence and preventing untracked small-cash leakages ("latte factor").
+- **Architecture & Technical Components**:
+  - **Data Model ([transaction_template.dart](mobile/lib/data/models/transaction_template.dart))**:
+    - Defines `TransactionTemplate` with immutable fields: `id` (UUIDv4), `userId`, `title`, `amount`, `type` (`TransactionType.expense` / `income`), `category`, `pocketId`, `institution`, `description`, `tags` (`List<String>`), `icon`, `colorValue`, `useCount` (frequency tracking), `lastUsedAt`, `isPinned` (priority pin), `sortOrder`, `createdAt`, and `updatedAt`.
+    - Features `toTransaction()` factory method automatically constructing valid `Transaction` records with formatted hashtag strings (e.g. `#coffee #daily`) and timestamped ledger records.
+  - **SQLite Database Schema ([app_database.dart](mobile/lib/data/datasources/local/app_database.dart))**:
+    - Upgraded schema to Database Version `24`.
+    - Table `local_transaction_templates` created with compound index `idx_transaction_templates_user_sort` on `(user_id, is_pinned DESC, sort_order ASC, use_count DESC)`.
+    - Backwards-compatible `_onUpgrade` migration path for legacy databases (`oldVersion < 24`).
+  - **Domain Service ([transaction_template_service.dart](mobile/lib/domain/services/transaction_template_service.dart))**:
+    - Singleton state manager extending Flutter's `ChangeNotifier` for real-time reactivity across screens.
+    - Manages `templates` and `activeTemplates` getter (pinned items prioritize the top, followed by frequency/use count and manual sort order).
+    - CRUD operations: `createTemplate()`, `updateTemplate()`, `deleteTemplate()`, `togglePin()`, `reorderTemplates()`, `recordTemplateUse()`, `resetToDefaults()`, and `seedDefaultTemplatesIfEmpty()`.
+    - `executeTemplate()`: Atomically commits a new transaction through `TransactionService.addTransaction`, increments template `useCount`, and updates `lastUsedAt`.
+  - **Dashboard Widget ([fast_transaction_templates_card.dart](mobile/lib/presentation/widgets/fast_transaction_templates_card.dart))**:
+    - Horizontal scrollable card carousel embedded into the customizable dashboard ([dashboard_widget_item.dart](mobile/lib/data/models/dashboard_widget_item.dart) enum `DashboardWidgetType.fastTemplates`).
+    - Visual indicators: Category emoji, pinned badge (`Icons.push_pin`), formatted nominal (`IDR Rp 22.000`), and quick `⚡ 1-Tap` chip.
+    - Tap action immediately logs the transaction and displays a high-contrast dark SnackBar with a 4-second **"Undo"** action to revert accidental taps cleanly.
+    - Long-press triggers a context options sheet: *1-Tap Log Now*, *Open & Edit in Add Form*, *Pin/Unpin*, *Manage All Presets*, or *Delete Preset*.
+  - **Management Modal Sheet ([manage_transaction_templates_sheet.dart](mobile/lib/presentation/widgets/manage_transaction_templates_sheet.dart))**:
+    - Dedicated full-featured modal bottom sheet for inspecting, reordering, pinning, creating, editing, and resetting fast presets to initial Indonesian defaults.
+  - **Add Transaction Quick-Launch Integration ([add_transaction_screen.dart](mobile/lib/presentation/screens/add_transaction_screen.dart))**:
+    - Horizontal quick-preset chip bar rendered directly above the amount input field.
+    - Tapping any preset automatically pre-fills title, nominal, expense/income type, category, and pocket.
+    - Top AppBar preset menu action allowing users to save their current custom form inputs as a new reusable fast preset with 1 tap.
+  - **Transaction Detail Integration ([transaction_detail_screen.dart](mobile/lib/presentation/screens/transaction_detail_screen.dart))**:
+    - Contextual AppBar bookmark action enabling users to save any existing historical transaction directly as a new fast preset.
+- **Verification & Test Suite**:
+  - Automated test suite: [transaction_template_test.dart](mobile/test/transaction/transaction_template_test.dart) (12/12 passing):
+    - `serializes to and from Map correctly`: validates JSON/SQLite serialization roundtrips.
+    - `toTransaction produces valid Transaction with hashtags appended`: asserts hashtags extraction and ledger properties.
+    - `copyWith updates properties immutably`: verifies immutable property mutations.
+    - `seeds default presets when initial database is empty`: validates default Indonesian everyday presets.
+    - `createTemplate persists to database and activeTemplates sorts pinned first`: checks SQLite persistence and sorting.
+    - `togglePin updates pin status in memory and database`: verifies reactive pin toggle.
+    - `executeTemplate creates transaction and increments usage counter`: asserts ledger record creation and use count increment.
+    - `deleteTemplate removes preset from database`: checks clean deletion.
+    - `resetToDefaults restores original default presets`: validates reset mechanics.
+    - `FastTransactionTemplatesCard renders header and presets carousel`: verifies widget layout, emojis, and labels.
+    - `Tapping a preset on FastTransactionTemplatesCard logs transaction and shows SnackBar with Undo`: tests 1-tap logging flow and SnackBar prompt.
+    - `ManageTransactionTemplatesSheet renders template management list`: tests modal sheet rendering.
+
 ---
 
 ## 5. Admin Panel Feature Guide (React TypeScript Web Console)
@@ -2240,6 +2727,126 @@ and mobile consumption. No external icon service or new storage table is require
   compilation was attempted but blocked by unrelated concurrent deep-link errors
   (`SupportCenterScreen` reference and unhandled `DeepLinkType.featureCenter`
   switches); no full-app build success is claimed.
+
+---
+
+### 5.32 Master Data Version History & 1-Tap Rollback
+
+- **Scope:** Merchants, categories and institutions. Status: **Implemented**
+  (backend compiles, admin TypeScript typecheck passes; no automated tests or live
+  database run were added for this feature).
+- **What is recorded:** Every create, update and delete made through the admin
+  controllers (`/api/masterdata/merchants|categories|institutions`, and the legacy
+  `/api/...` aliases) or by approving a merchant/institution request appends an
+  immutable row to `master_data_revisions` (migration
+  [016_master_data_version_history.sql](backend/sql/migrations/016_master_data_version_history.sql)).
+  Each row stores entity type, entity id, a per-entity `revision_no`, the action
+  (`BASELINE`, `CREATE`, `UPDATE`, `DELETE`, `ROLLBACK`), the full business-field
+  JSON snapshot (no id or audit columns), the list of fields that changed versus
+  the previous revision, the actor (`X-User-Id` header, else `admin`) and an
+  optional reason. `(entity_type, entity_id, revision_no)` is unique.
+- **Baseline for existing rows:** Rows created before tracking have no history.
+  On their first tracked edit or delete, the pre-change state is stored first as a
+  `BASELINE` revision, so the very first change is already reversible.
+- **1-tap rollback:** `POST /api/masterdata/revisions/{revisionId}/rollback`
+  restores the chosen snapshot with a direct SQL update of all business columns
+  (nulls included, which MyBatis-Plus partial updates would skip) and resets the
+  logical-delete flag, so a deleted merchant/category/institution is un-deleted.
+  It runs in one transaction and appends a `ROLLBACK` revision pointing at the
+  restored revision number. History is never rewritten, so a rollback can itself
+  be rolled back. Rolling back to a revision that already equals the live,
+  non-deleted definition is rejected with `ALREADY_CURRENT`.
+- **Read APIs:** `GET /api/masterdata/revisions?type=&limit=` (recent changes,
+  limit capped at 200) and `GET /api/masterdata/revisions/{type}/{entityId}`
+  (full history, newest first). Entity ids are returned as strings to avoid
+  JavaScript precision loss on snowflake ids. All paths sit under the existing
+  gateway route `/api/masterdata/**`.
+- **Admin UI:** Master Data -> Version History
+  ([MasterDataVersionHistory.tsx](frontend/src/pages/masterdata/MasterDataVersionHistory.tsx),
+  route `#/masterdata/version-history`). Filter by type, look up one entity id,
+  see action badges, changed fields, actor, time and an expandable snapshot, and
+  tap **Restore** (with a confirmation dialog). The live revision is marked
+  `current` and cannot be restored unless it is a `DELETE`.
+- **Failure behavior:** History recording never blocks an admin write; a recording
+  failure is logged as a warning and the write still succeeds. Rollback failures
+  (for example a unique-name conflict) roll back the transaction and surface as an
+  error toast.
+- **Limits:** Only the three entity types above are tracked; direct database edits
+  and bulk import/merge paths that bypass the controllers are not captured.
+  Rollback restores definitions only; it does not alter user transactions that
+  referenced them. No role restriction is added beyond existing admin access.
+- **Not a ledger feature:** This is admin reference-data governance only. It moves
+  no money and touches no user balances.
+
+### 5.33 Temporal Role Delegation & Ephemeral Grants: Time-Bound Privilege Elevation, TTL Expiration Engine & Governance HUD
+
+- **Business & Security Purpose**: In enterprise personal money management platforms, administrators, compliance officers, and operations specialists frequently require elevated permissions for short-lived operational windows (e.g. exporting tax/audit ledgers via `reports:export`, running balance mismatch diagnostics via `data_quality:reconcile`, or covering shifts via role delegation `FINANCE_AUDITOR`). Leaving permanent superuser or high-privilege access open perpetually violates the Principle of Least Privilege and ISO 27001 / SOC 2 security compliance guidelines. Temporal Ephemeral Grants enable time-bound privilege elevation backed by automated Time-To-Live (TTL) expiration and mandatory business justification.
+- **Strict Money Management Boundary**: This feature is purely a security governance and authorization mechanism over the personal money management platform. It does not execute banking payment rails, initiate fund transfers, or handle banking settlements. Elevated capabilities govern internal money envelopes, budget category reconciliations, data quality diagnostic runs, and export audit packages.
+- **Database Architecture & Migration**:
+  - Implemented in [017_temporal_role_delegation_ephemeral_grants.sql](backend/sql/migrations/017_temporal_role_delegation_ephemeral_grants.sql).
+  - Core table `auth_ephemeral_grants`:
+    - `id` (BIGINT PK)
+    - `grant_type` (VARCHAR: `'CAPABILITY'` or `'ROLE_DELEGATION'`)
+    - `grantee_username` (VARCHAR, username receiving elevation)
+    - `capability_id` / `capability_code` (e.g., `'reports:export'`, `'data_quality:reconcile'`, `'transactions:audit'`)
+    - `role_template_id` / `role_name` (e.g., `'FINANCE_AUDITOR'`, `'OPERATIONS_MODERATOR'`)
+    - `status` (`'ACTIVE'`, `'EXPIRED'`, `'REVOKED'`)
+    - `ttl_seconds` (BIGINT duration in seconds)
+    - `starts_at` / `expires_at` (TIMESTAMP windows)
+    - `justification` (TEXT, mandatory business reason)
+    - `granted_by` / `revoked_by` / `revoked_at` / `revocation_reason` (Audit trail metadata)
+    - Composite indices: `idx_ephemeral_grant_status_exp` on `(status, expires_at)` and `idx_ephemeral_grant_user_status` on `(grantee_username, status)`.
+- **Backend Service Implementation**:
+  - Entity: [AuthEphemeralGrant.java](backend/base-service/src/main/java/com/peggy/base/auth/entity/AuthEphemeralGrant.java)
+  - Mapper: [AuthEphemeralGrantMapper.java](backend/base-service/src/main/java/com/peggy/base/auth/mapper/AuthEphemeralGrantMapper.java)
+  - Service: [AuthEphemeralGrantService.java](backend/base-service/src/main/java/com/peggy/base/auth/service/AuthEphemeralGrantService.java) & [AuthEphemeralGrantServiceImpl.java](backend/base-service/src/main/java/com/peggy/base/auth/service/impl/AuthEphemeralGrantServiceImpl.java)
+  - Controller: [AuthEphemeralGrantController.java](backend/base-service/src/main/java/com/peggy/base/auth/controller/AuthEphemeralGrantController.java) exposed under `/api/auth/ephemeral-grants`
+  - Automated TTL Expiration Reaper: Scheduled daemon `@Scheduled(fixedRate = 60000)` sweeps overdue active grants (`now >= expires_at`) and marks them `EXPIRED`, recording an immutable system audit trail entry in `AuditLogService`.
+  - Manual Expiration Sweep Endpoint: `POST /api/auth/ephemeral-grants/reap` enables instantaneous on-demand sweeping with reaped grant counts.
+  - Early Administrative Revocation: `POST /api/auth/ephemeral-grants/{id}/revoke` deactivates active grants early with a required revocation justification.
+  - Policy Simulation Integration: [RbacMatrixServiceImpl.java](backend/base-service/src/main/java/com/peggy/base/auth/service/impl/RbacMatrixServiceImpl.java) enhanced `simulate()` method to evaluate active ephemeral grants and role delegations for a given username, returning `grantedViaEphemeral: true` and active TTL metadata.
+- **Frontend Admin Console**:
+  - Dedicated screen [EphemeralGrants.tsx](frontend/src/pages/EphemeralGrants.tsx) mounted at `#/ephemeral-grants` and `#/security/ephemeral-grants`.
+  - Metrics HUD: Active Ephemeral Grants (with live pulsating indicator), Expiring Soon (< 30m), Active Role Delegations, and Historical Purged counts.
+  - Real-Time Countdown: 1-second interval timer computing remaining TTL with dynamic color states (emerald for >1h, amber for 15m–1h, pulsing red for <15m).
+  - Elevation Modal: Toggle between atomic capability and role delegation, username autocomplete suggestions (`auditor_lead`, `ops_junior`, `support_lead`), TTL quick presets (`15m`, `30m`, `1h`, `2h`, `4h`, `8h`, `24h`), live calculated expiration preview, and common justification shortcuts.
+  - Revocation Modal: Prompts for mandatory reason before early deactivation.
+  - Cross-Navigation & Sidebar: Direct links between [RbacMatrix.tsx](frontend/src/pages/RbacMatrix.tsx) and Ephemeral Grants HUD, with a dedicated entry in [Sidebar.tsx](frontend/src/components/Sidebar.tsx).
+- **Automated Verification**:
+  - Backend: [AuthEphemeralGrantServiceTest.java](backend/base-service/src/test/java/com/peggy/base/auth/AuthEphemeralGrantServiceTest.java) and [RbacMatrixServiceTest.java](backend/base-service/src/test/java/com/peggy/base/auth/RbacMatrixServiceTest.java) (9/9 unit tests passing, full base-service test suite 97/97 passing).
+  - Frontend: [EphemeralGrants.test.tsx](frontend/src/test/EphemeralGrants.test.tsx) (3/3 Vitest tests passing; full frontend test suite 51/51 passing; production TypeScript bundle build verified).
+
+### 5.34 Unsaved Form Dirty State Navigation Guard & Master Data Discard Protection
+
+- **Overview & Operational Rationale**:
+  - Enforces client-side navigation protection and modal dismiss guards across all Master Data management tables (Categories, Subcategories, Institutions, Currencies, Countries, Pocket Types, Merchants, Merchant Tags), Feature Flag configurations, and RBAC matrix workflows.
+  - Prevents accidental data loss when operators are editing critical financial metadata (e.g., configuring brand hex codes, uploading SVG category icons, setting sort orders, or modifying institution bin routing codes) and inadvertently click modal backdrops, close buttons (`✕`), press the `Escape` key, or navigate via the administrative sidebar.
+- **Architecture & Technical Components**:
+  - **Global Dirty State Registry (`useUnsavedChangesStore`)**:
+    - Centralized Zustand reactive store tracking dirty form instances across the admin console.
+    - Exports `isAnyDirty: boolean`, `setFormDirty(id, bool)`, `clearDirty(id)`, and `resetAll()` for atomic multi-component synchronization.
+    - Source: [unsavedChangesStore.ts](frontend/src/stores/unsavedChangesStore.ts).
+  - **Browser Lifecycle Guard Hook (`useUnsavedChangesGuard`)**:
+    - Automatically binds to the browser's native `beforeunload` event whenever a form is marked dirty, triggering the OS/browser native prompt if the operator attempts to reload the page or close the tab.
+    - Source: [useUnsavedChangesGuard.ts](frontend/src/hooks/useUnsavedChangesGuard.ts).
+  - **Enhanced Modal with Discard Protection ([Modal.tsx](frontend/src/components/Modal.tsx))**:
+    - Extended with `isDirty?: boolean`, `confirmDiscardTitle?: string`, and `confirmDiscardDescription?: string`.
+    - Intercepts backdrop clicks, top-right `✕` buttons, and `Escape` keyboard events when `isDirty` is true.
+    - Renders an amber-accented glassmorphism confirmation dialog over the modal: "Discard Unsaved Changes?" with options "Keep Editing" (cancels dismissal) and "Discard Changes" (executes modal `onClose()`).
+  - **In-App Hash Route Navigation Guard ([App.tsx](frontend/src/App.tsx))**:
+    - Intercepts `hashchange` browser events. If an active form in `useUnsavedChangesStore` is marked dirty and the user clicks another navigation item in [Sidebar.tsx](frontend/src/components/Sidebar.tsx), prompts an explicit confirmation modal.
+    - If cancelled, cleanly reverts the hash to the current route without re-rendering or losing form input.
+- **Workflow & Master Data Integration ([Categories.tsx](frontend/src/pages/masterdata/Categories.tsx))**:
+    - Dynamically evaluates `isFormDirty` by comparing active `formData` (name, type, sort order, SVG icon asset path) against baseline values of the record being edited, or checking non-empty draft values on creation.
+    - Binds `isDirty={isFormDirty}` directly into `<Modal>`, protecting both creation and update workflows.
+- **Verification & Test Suite**:
+  - Dedicated Vitest test suite: [ModalDiscardProtection.test.tsx](frontend/src/test/ModalDiscardProtection.test.tsx) (4/4 tests passing; full frontend test suite 64/64 passing):
+    - Asserts modal closes immediately without prompt when `isDirty == false`.
+    - Asserts modal intercepts close button and shows confirmation dialog when `isDirty == true`.
+    - Asserts "Keep Editing" dismisses prompt while retaining modal and input state.
+    - Asserts "Discard Changes" cleanly closes the modal.
+    - Asserts `Escape` keypress triggers dirty prompt.
+    - Asserts `useUnsavedChangesStore` reactive state transitions.
 
 ---
 
@@ -5310,7 +5917,49 @@ $$V_j^{(\text{new})} = \max\left(0, V_j^{(\text{old})} - \delta \cdot \frac{V_j^
 #### 2. Strategic Ratio Presets
 
 | Preset | Target Fixed Needs ($F$) | Target Living Wants ($V$) | Target Savings Goals ($G$) | Calculus Objective |
-| :
+| :--- | :--- | :--- | :--- | :--- |
+| **50/30/20 Classical** | 50% | 30% | 20% | Standard balanced budget |
+| **60/20/20 Defensive** | 60% | 20% | 20% | High living cost / single earner stability |
+| **70/20/10 Wealth Accelerator** | 70% | 20% | 10% | Aggressive early goal compounding |
+
+### 6.33 Table Filter, Sort & Pagination State Preservation: Dual-Tier SessionStorage & URL Query Parameter Memory Engine
+- **Architectural Motivation**:
+  - In enterprise financial back-office operations and master data administration portals, operators frequently engage in high-velocity triage workflows: searching for a specific merchant request, filtering by verification status (`PENDING`), sorting by submission timestamp, and advancing through deep pagination pages.
+  - When an operator clicks to inspect, review, or edit a record in a modal drawer or secondary route, standard React component unmounting and data re-fetching destroys the table's ephemeral state.
+  - Forcing operators to manually re-type search terms, re-select filter chips, re-sort columns, and re-advance pagination offsets upon returning introduces severe operational friction, high cognitive fatigue, and increased risk of operational errors.
+  - Peggy eliminates this friction through a dual-tier state preservation engine combining browser `sessionStorage` and URL query parameters with zero-friction reactive hydration.
+- **Dual-Tier State Preservation Architecture**:
+  1. **Tier 1: URL Query Parameters (Shareable, Deep-Linkable & History-Aware)**:
+     - Encodes active table state directly into URL parameters (`?q=starbucks&status=PENDING&sort=name&dir=asc&page=3&pageSize=25`).
+     - Fully compatible with SPA hash routing (`#/masterdata/requests?q=...`), allowing operators to copy and bookmark links, open records in new browser tabs, and navigate via native browser Back/Forward buttons without losing filter context.
+     - Automatically updates using `window.history.replaceState` with a debounced sync interval (150ms), preventing pollution of the browser history stack while typing in search fields.
+  2. **Tier 2: Browser Session Storage (Tab-Scoped Resilient Fallback Memory)**:
+     - Persists per-table state records (`peggy_table_state_${tableId}`) scoped to the active browser tab session.
+     - Acts as a seamless fallback when an operator navigates away (e.g. from the sidebar menu) and returns without query params, instantly restoring their previous workspace.
+     - Includes timestamped metadata (`timestamp: Date.now()`) with defensive try/catch boundaries handling private browsing or storage quota restrictions gracefully.
+  3. **Hydration Cascade Hierarchy**:
+     $$\text{Active State} = \text{URL Query Parameters} \succ \text{SessionStorage Cache} \succ \text{Component Defaults}$$
+- **State Properties Preserved**:
+  - **Search Query Terms**: Persists query strings across table searches (`q`, `search`).
+  - **Applied Filter Chips**: Multi-dimensional key-value filter dictionaries (e.g. `status`, `category`, `type`, `role`, `action`).
+  - **Active Sort Column & Direction**: Active column key and sort orientation (`sort`, `dir` $\in \{\text{"asc"}, \text{"desc"}\}$).
+  - **Pagination Offsets & Size**: Active page offset (`page \ge 1`) and rows-per-page selection (`pageSize \in \{10, 25, 50, 100\}`).
+  - **Virtual Grid Scroll Position**: Scroll offsets (`scrollOffset`, `scrollTop`) restored via `@tanstack/react-virtual` coordinate math for high-volume virtualized ledgers ([VirtualDataTable.tsx](frontend/src/components/VirtualDataTable.tsx)).
+- **Core Components & Hooks**:
+  - [tableStateStorage.ts](frontend/src/lib/tableStateStorage.ts): Serialization, URL parameter parsing/syncing, and sessionStorage storage abstraction.
+  - [useTableState.ts](frontend/src/hooks/useTableState.ts): Reactive hook managing state, automatic page-1 resets on new search/filter input, debounced persistence, and convenience props bundle (`tableStateProps`).
+  - [TableStateIndicator.tsx](frontend/src/components/TableStateIndicator.tsx): Accessible UI status bar rendering active filter chips, search query tag, sort pill, page counter, and 1-click "Reset Table State" action.
+  - [DataTable.tsx](frontend/src/components/DataTable.tsx): Support for controlled pagination (`page`, `pageSize`, `onPageChange`, `onPageSizeChange`), automatic out-of-bounds clamping, and prevention of unwarranted page-1 resets upon data re-renders.
+  - [VirtualDataTable.tsx](frontend/src/components/VirtualDataTable.tsx): Automatic scroll offset persistence and restoration on mount.
+  - [App.tsx](frontend/src/App.tsx): Query-string-aware hash route normalization (`route.split("?")[0]`) preventing fallback navigation bugs.
+- **Integrated Surfaces**:
+  - Master Data Requests ([MasterDataRequests.tsx](frontend/src/pages/masterdata/MasterDataRequests.tsx))
+  - Categories & Master Data ([Categories.tsx](frontend/src/pages/masterdata/Categories.tsx))
+  - Pocket Moderation ([PocketModeration.tsx](frontend/src/pages/PocketModeration.tsx))
+  - User Accounts ([Users.tsx](frontend/src/pages/Users.tsx))
+  - System Audit Logs ([Logs.tsx](frontend/src/pages/Logs.tsx))
+- **Test Matrix & Verification**:
+  - Automated test suite in [TableStatePreservation.test.tsx](frontend/src/test/TableStatePreservation.test.tsx) asserting sessionStorage roundtrips, URL query parameter synchronization, hydration priority cascade, debounced updates, 1-click state reset, pagination preservation, and virtual scroll tracking (64 passing frontend tests).
 
 ---
 
@@ -5366,7 +6015,7 @@ The remaining general roadmap is organized into four delivery phases. Recently u
    - Better empty and no-results states with actionable CTAs.
    - List viewport and filter state preservation upon return navigation.
    - Form discard draft protection prompt.
-   - Admin table filter, sort and pagination state memory.
+   - Admin table filter, sort and pagination state memory (Implemented: dual-tier sessionStorage & URL query parameter persistence engine with TableStateIndicator in Section 6.33).
 2. **Phase B — Transaction Entry & Financial Comprehension**:
    - Duplicate transaction as a form starting point (`AddTransactionScreen` pre-fill).
    - Transaction list chronological date grouping with daily income/expense/net totals.
@@ -5551,10 +6200,7 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 40. **Duplicate Transaction as Form Starting Point ("Pre-fill Add Form")**:
     - Enhance existing transaction duplication by offering an alternative action: launch `AddTransactionScreen` pre-populated with merchant, category, pocket, tags, and notes from an existing entry. Lets the user review and modify nominal amounts and transaction dates before generating a unique UUID and committing to the ledger.
 
-41. **Context-Aware Empty & No-Results States**:
-    - Replace blank screens with actionable, state-specific empty views: "Record First Expense" for newly declared pockets, "Clear Active Filters" for zero-match search queries, and "Expand Date Horizon" for inactive calendar periods, complete with 1-tap resolution buttons.
-
-42. **Transaction Edit Audit Timeline**:
+41. **Transaction Edit Audit Timeline**:
     - Add a collapsible, human-readable change timeline card inside `transaction_detail_screen.dart` utilizing existing audit metadata. Clearly highlights creation timestamps, subsequent edits (nominal adjustments, category reclassifications, pocket moves), and modifier attribution.
 
 43. **Pocket Available vs. Allocated Envelopes Breakdown**:
@@ -5572,103 +6218,137 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 47. **Financial Obligation Reminder Action Suite**:
     - Contextual action buttons on reminder notifications and cards: Snooze (+1 Day, +3 Days, +1 Week), Mark Handled (flags obligation as settled without auto-generating a fake financial transaction), or Open Fulfillment Sheet.
 
-48. **News-to-Glossary Encyclopedia Hyperlinking**:
-    - Automatically detect financial terminology in `economy_news_screen.dart` (e.g. "Inflasi", "Suku Bunga BI", "SBN", "Capital Gain") and display an interactive bottom-sheet definition upon tapping, reusing existing educational content from `EconomyEncyclopediaService`.
-
-49. **List Viewport & Filter State Preservation**:
+48. **List Viewport & Filter State Preservation**:
     - Retain active search keywords, applied category/pocket filter chips, scroll offset, and selected tabs when users navigate from transaction feeds into detail screens and pop back.
 
-50. **Form Discard Draft Protection**:
-    - Intercept back button presses and dismiss gestures in transaction creation, bill splitting, and settings editing when uncommitted changes exist, prompting a confirmation dialog to prevent accidental data loss.
-
-51. **Unified State Feedback & Offline Retry Architecture**:
+50. **Unified State Feedback & Offline Retry Architecture**:
     - Standardize visual state presentation across mobile screens, cleanly differentiating Loading, Empty, Offline-Cached, and Failed states with explicit 1-tap retry triggers.
 
-52. **Explicit Local-Save vs. Cloud-Sync Visual Feedback**:
+51. **Explicit Local-Save vs. Cloud-Sync Visual Feedback**:
     - Provide clear status chips in transaction details distinguishing "Saved on Device" (Offline Local), "Pending Sync" (Outbox Queue), "Synced to Cloud", and "Sync Conflicted".
 
-53. **Generic Bank Mutasi CSV Import & Visual Column Mapper**:
+52. **Generic Bank Mutasi CSV Import & Visual Column Mapper**:
     - In-app file importer allowing users to upload standard bank CSV / Excel mutasi exports, preview raw table rows, map Date / Description / Debit / Credit columns, and run automated duplicate checks before committing to the ledger.
 
-54. **Step-by-Step Pocket Balance Reconciliation Wizard**:
+53. **Step-by-Step Pocket Balance Reconciliation Wizard**:
     - Dedicated session wizard guiding users through reconciling physical bank statements against Peggy's pocket balance, reviewing net variance, and recording an auditable balance adjustment journal entry.
 
-55. **App-Wide Global Search**:
+54. **App-Wide Global Search**:
     - High-speed unified search bar querying across transactions, verified merchants, categories, pockets, subpockets, tags, and notes with categorized result sections.
 
-56. **Reusable Fast Transaction Templates**:
-    - Save frequently repeated transactions (e.g. "Daily Kopi Kenangan Rp 22.000", "MRT Commute Rp 14.000", "Weekly Futsal Rp 45.000") as 1-tap launch presets on the dashboard or add sheet.
-
-57. **Data Source & Freshness Badges**:
+55. **Data Source & Freshness Badges**:
     - Subtle informational chips on FX exchange rates, daily commodity tickers, and news feeds displaying the data provider and timestamp of the last successful synchronization.
 
-58. **Data Portability Coverage Summary**:
+56. **Data Portability Coverage Summary**:
     - Pre-export inventory screen summarizing export coverage (total transaction count, date boundaries, covered pockets, and attachment counts) prior to exporting JSON, CSV, or PDF statements.
 
-59. **Interactive Multi-Envelope "Rollover & Leftover Sweeper"** *(New Feature Recommendation)*:
+57. **Interactive Multi-Envelope "Rollover & Leftover Sweeper"** *(New Feature Recommendation)*:
     - End-of-cycle wizard triggered at month-end identifying surplus funds in under-budget envelopes (e.g. Rp 180.000 unspent in Dining) and providing 1-tap sweeping into designated Goal Pockets or Emergency Funds to accelerate savings velocity.
 
-60. **Subscription Price Hike & Renewal Watchdog** *(New Feature Recommendation)*:
+58. **Subscription Price Hike & Renewal Watchdog** *(New Feature Recommendation)*:
     - Proactive monitor for recurring digital subscriptions that alerts users 48 hours prior to auto-renewal dates and automatically flags price increases compared to previous billing cycles.
 
-61. **Inflation Purchasing Power Deflator & Basket Tracker** *(New Feature Recommendation)*:
+59. **Inflation Purchasing Power Deflator & Basket Tracker** *(New Feature Recommendation)*:
     - Correlates the user's actual grocery spending drift against regional Indonesian BPS inflation benchmarks, visualizing personal purchasing power shifts across 3, 6, and 12-month horizons.
 
-62. **Shared Pocket Expense Fair-Share Calculator** *(New Feature Recommendation)*:
+60. **Shared Pocket Expense Fair-Share Calculator** *(New Feature Recommendation)*:
     - Proportional expense-sharing engine for collaborative household pockets that computes target monthly contributions based on declared member income ratios (e.g. 60/40 or 70/30) rather than simplistic equal splits.
 
-63. **Mid-Month Envelope Rebalancing Assistant** *(New Feature Recommendation)*:
+61. **Mid-Month Envelope Rebalancing Assistant** *(New Feature Recommendation)*:
     - Contextual prompt triggered when a variable envelope exceeds 85% burn rate before the 15th of the month, proposing safe intra-envelope reallocations from under-utilized envelopes without breaking the zero-base balance.
 
-64. **Freelancer Variable Income Smoother & Buffer Engine** *(New Feature Recommendation)*:
+62. **Freelancer Variable Income Smoother & Buffer Engine** *(New Feature Recommendation)*:
     - Statistical 3-month trailing median income buffer calculator for irregular earners, providing recommended baseline income declarations for the Zero-Base Budgeting Wizard.
 
-65. **Envelope Over-Spend Grace Period & Auto-Offset Invariant** *(New Feature Recommendation)*:
+63. **Envelope Over-Spend Grace Period & Auto-Offset Invariant** *(New Feature Recommendation)*:
     - Configurable grace period allowing users to offset accidental overspending in one envelope (e.g. Dining) by deducting from another discretionary envelope (e.g. Entertainment) within 48 hours to preserve zero-base compliance.
 
-66. **Dynamic Asset On-Demand Download HUD** *(New Feature Recommendation)*:
-    - Dedicated visual byte-progress sheet and background downloader for optional assets (such as 3D creature sprites for Aquascape), supporting pause, resume, and SHA-256 integrity verification without blocking the main money-management experience.
-
-67. **Background Poller Suspender Daemon for Inactive Modules** *(Performance Optimization)*:
+64. **Background Poller Suspender Daemon for Inactive Modules** *(Performance Optimization)*:
     - Worker service monitoring `FeatureRegistry` state changes that automatically deregisters background periodic fetch timers (e.g. RSS news feeds, FX rate tickers) when their respective modules are disabled, maximizing battery life and saving mobile data.
 
-68. **Granular Module Diagnostic Audit Log** *(Reliability & Diagnostics)*:
+65. **Granular Module Diagnostic Audit Log** *(Reliability & Diagnostics)*:
     - Local SQLite table recording timestamps and contextual details for every module enable, disable, remote sync, or dependency failure event, viewable in developer settings to diagnose customer support issues.
 
-69. **Auto-Categorization Rule Shadowing & Overlap Diagnostic Lint** *(Reliability & UX)*:
-    - Static diagnostic analyzer alerting power users when a higher-priority rule completely shadows or conflicts with a subsequent rule (e.g. `contains: Grab` with priority 0 shadows `regex: GrabFood` with priority 1), offering 1-tap reordering suggestions.
-
-70. **Retroactive Rule Replay Engine ("Backfill Categorization")** *(Data Integrity & Power Tools)*:
+66. **Retroactive Rule Replay Engine ("Backfill Categorization")** *(Data Integrity & Power Tools)*:
     - Power-user utility to replay a newly created or edited rule across historical transactions, showing an interactive diff review sheet before updating category and tag attributes across existing records.
 
-71. **Smart Rule Auto-Suggester from User Reclassifications** *(AI & Heuristics)*:
-    - Lightweight on-device pattern miner detecting when a user manually reclassifies a merchant ≥3 times, prompting a bottom sheet offering to create a custom auto-categorization rule with pre-populated keywords or regex.
-
-72. **Multi-Dimensional Filter Quick Presets** *(New Micro-UX Recommendation)*:
+67. **Multi-Dimensional Filter Quick Presets** *(New Micro-UX Recommendation)*:
     - Save frequently combined filter states (e.g. `Cash · Food`, `Has Receipt · Reimbursements`, `Bank · Expenses > Rp 500k`) as 1-tap pinned filter preset chips directly above the home dashboard ledger.
 
-73. **Receipt Thumbnail Popover Preview on Transaction Cards** *(New Micro-UX Recommendation)*:
+68. **Receipt Thumbnail Popover Preview on Transaction Cards** *(New Micro-UX Recommendation)*:
     - Tapping the receipt indicator badge on a transaction card opens an instant lightweight lightbox preview of the receipt/invoice attachment without navigating away to the full transaction edit screen.
 
-74. **Sticky Filter Summary & One-Tap Reset Pill** *(New Micro-UX Recommendation)*:
+69. **Sticky Filter Summary & One-Tap Reset Pill** *(New Micro-UX Recommendation)*:
     - Floating compact chip when scrolling deep down a filtered transaction feed showing active criteria count and 1-tap clear action to return to unfiltered month view.
 
-75. **Contextual Category Spending Velocity Radar (Burn-Rate Pacer)** *(New Micro-UX Recommendation)*:
+70. **Contextual Category Spending Velocity Radar (Burn-Rate Pacer)** *(New Micro-UX Recommendation)*:
     - Dynamic pacer gauge on category envelopes calculating the maximum safe daily burn rate ($S_{\text{safe}} = \frac{\text{Remaining Envelope Balance}}{\text{Days Left in Month}}$). Compares today's actual expenditure against $S_{\text{safe}}$ and illuminates an emerald / amber / crimson indicator to prevent mid-month envelope depletion.
 
-76. **Multi-Pocket Predictive Cashflow Runway Dial** *(New Financial Intelligence Recommendation)*:
+71. **Multi-Pocket Predictive Cashflow Runway Dial** *(New Financial Intelligence Recommendation)*:
     - Algorithmic liquidity runway simulator modeling trailing 60-day median discretionary spending plus scheduled fixed obligations against total liquid cash across all personal pockets, calculating projected cash depletion date ($T_{\text{exhaust}}$) without real-world banking intervention.
 
-77. **Biometric Authorization Guard for Irreversible Allocations** *(New Security Recommendation)*:
+72. **Biometric Authorization Guard for Irreversible Allocations** *(New Security Recommendation)*:
     - Optional secondary local biometric prompt (`local_auth` Face ID / Fingerprint) before executing irreversible actions: sweeping goal envelopes, archiving shared collaborative pockets, or resetting balance reconciliation baselines.
 
-78. **Offline SQLite Foreign Key & Balance Self-Check Diagnostic** *(New Reliability Recommendation)*:
+73. **Offline SQLite Foreign Key & Balance Self-Check Diagnostic** *(New Reliability Recommendation)*:
     - Periodic on-device background consistency check asserting $\text{Pocket Balance} = \sum \text{Transaction Amounts} + \text{Opening Balance}$ and scanning for orphaned split line items or missing category references, reporting health status in developer settings.
 
-79. **Interactive Debt Payoff Visualizer (Snowball vs. Avalanche)** *(New Financial Intelligence Recommendation)*:
+74. **Interactive Debt Payoff Visualizer (Snowball vs. Avalanche)** *(New Financial Intelligence Recommendation)*:
     - Comparative debt reduction simulator for credit liabilities, modeling interest savings and debt-free calendar dates under the Debt Avalanche method (highest interest first) versus the Debt Snowball method (lowest balance first).
 
----llowing users to bulk-delete, bulk-change category, bulk-move pockets, or bulk-assign tags in a single tap (ideal after importing bank CSV mutasi).
+75. **Batch Transaction Selection & Bulk Operations Bar** *(New Productivity Recommendation)*:
+    - Multi-select checkbox mode on the transaction feed allowing users to bulk-delete, bulk-change category, bulk-move pockets, or bulk-assign tags in a single tap (ideal after importing bank CSV mutasi).
+
+76. **Empty State Haptic Micro-Celebration & Contextual Action Memory** *(New Micro-UX Recommendation)*:
+    - Dispatch distinct tactile vibrations (`HapticFeedback.lightImpact`) when 1-tap empty state resolutions are triggered (e.g. clearing zero-match filters or creating a first pocket expense), and track resolved filter patterns locally to preemptively prevent zero-match states.
+
+77. **In-Article Economic Impact Calculator** *(New Financial Intelligence Recommendation)*:
+    - Interactive micro-simulator embedded inside economic news sheets allowing users to model how benchmark BI-rate shifts or consumer price index inflation directly affect their monthly pocket expenses, loan obligations, or time deposit yields.
+
+78. **Audio Pronunciation Queue & Continuous News Playlist** *(Educational UX & Productivity)*:
+    - Background audio playlist mode allowing users to queue multiple bookmarked terms or top economic headlines into continuous playback with audio controls (play/pause/next) for hands-free study during daily commutes.
+
+79. **Personal Financial Notes Tag Filtering & Multi-Format Exporter** *(Educational UX & Data Portability)*:
+    - Interactive tag-cloud filter chips and export engine (`.md` and `.txt`) for personal financial notes, allowing users to back up their macroeconomic reflections and study plans to external note-taking tools (Obsidian, Notion) without touching banking data.
+
+80. **Educational Audio Voice Pitch & Variable Speech Speed Drawer** *(Accessibility & Micro-UX)*:
+    - Modal speed selector providing 0.5x, 0.75x, 1.0x, 1.25x, and 1.5x playback presets alongside voice pitch adjustments for `TtsService`, accommodating diverse auditory learning preferences.
+
+81. **Auto-Categorization Rule Precision Score & False-Positive Analyzer** *(AI & Rules Reliability)*:
+    - Evaluates historical effectiveness of user-defined and auto-suggested rules by tracking user override rates (when a user reclassifies a transaction categorized by an auto-rule), calculating a precision index ($P = \frac{\text{Accepted}}{\text{Total Matched}}$) and flagging low-confidence rules with 1-tap refinement prompts.
+
+82. **Dynamic Rule Priority Rebalancer & Hit Counter Aging** *(Performance & Algorithm Optimization)*:
+    - Time-decayed rule prioritization engine giving higher evaluation priority to frequently and recently matched rules while automatically demoting stale rules, reducing average regex match evaluations per transaction by up to 60%.
+
+83. **Interactive Rule Shadowing DAG Visualizer & Collision Graph** *(UX & Advanced Rule Architecture)*:
+    - Interactive directed acyclic graph (DAG) visualizer illustrating rule execution hierarchies, color-coding subsumed branches, and displaying real-time branch interception warnings when priority inversions occur.
+
+84. **Cellular Data Warning & Metered Network Gate for Large Assets** *(Performance & Network Efficiency)*:
+    - Pre-flight connection check asserting unmetered Wi-Fi connectivity before downloading large optional asset bundles (> 10 MB), providing an explicit byte consumption warning sheet when initiated over cellular data.
+
+85. **Asset Bundle LRU Cache Garbage Collector & Storage Quota Balancer** *(Storage Optimization & Reliability)*:
+    - Configurable storage governor that tracks asset usage timestamps and recommends 1-tap offloading of stale or unplayed optional asset packs when local device storage falls below safe margins, guaranteeing core SQLite financial ledgers remain unharmed.
+
+86. **Rule Dry-Run Batch Simulation Matrix (Multi-Merchant Match Inspector)** *(Power Tools & Rules Reliability)*:
+    - Power-user testing workbench in the diagnostics sheet allowing users to input a list of sample transaction titles and observe the complete priority cascade, showing which rule triggers first, which rules are bypassed, and the final assigned category.
+
+87. **Auto-Categorization Disjoint Token Splitter & Rule De-Duplication Wizard** *(Rules Engine Optimization)*:
+    - Automated refactoring assistant that detects partial token collisions between rules and generates disjoint tokens or prefix boundaries with 1-tap confirmation.
+
+88. **Form Draft Local Auto-Recovery Snapshot Vault** *(Productivity & Data Protection)*:
+    - Periodically autosave dirty transaction forms to encrypted local SQLite/SharedPreferences drafts every 3 seconds, enabling a 1-tap "Resume previous draft" recovery prompt if the OS terminates the app while composing.
+
+89. **Discard Reason Telemetry & Abandonment Analytics** *(Micro-UX & Quality)*:
+    - Local privacy-preserving diagnostic counter logging which specific fields or workflows triggered form discard (e.g. complex multi-splits vs amount calculation) to pinpoint UX friction points in transaction logging.
+
+90. **Template Geofencing & Location-Aware Preset Sorting** *(New Micro-UX Recommendation)*:
+    - Contextual reordering of fast transaction presets based on on-device coarse location fences (e.g. prioritize "MRT Commute" when entering train stations or "Daily Kopi Kenangan" when within commercial zones), completely local on-device without remote tracking.
+
+91. **Fast Preset Usage Analytics & Habit Drift Detector** *(New Financial Intelligence Recommendation)*:
+    - Analyzes statistical deviation between preset nominals and actual logged amounts over time (e.g. detecting coffee nominal drift from Rp 22.000 to Rp 35.000 due to upsizing or inflation), offering 1-tap preset update suggestions.
+
+92. **OS Home Screen Quick-Action App Shortcuts for Fast Presets** *(New Micro-UX Recommendation)*:
+    - Dynamic Android / iOS App Shortcuts (`flutter_app_shortcuts`) linking the top 3 pinned fast presets directly to the app launcher icon for 1-tap logging directly from the home screen without opening the full UI first.
 
 ---
 
@@ -5681,7 +6361,6 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 | **Dead Letter Queue (DLQ) & Webhook Re-Drive** | Operations | DLQ console for banking notifications and e-statements that failed regex parsing, with live regex dictionary editing and 1-click re-drive. | Medium | P2 |
 | **Master Data Visual Change Diffs** | Governance | Before-and-after visual diff viewer for user-submitted master data modification requests before approving changes. | Medium | P3 |
 | **UU PDP Indonesian Data Protection Compliance** | Compliance | End-to-end data export, PII anonymization, and cryptographic purge pipeline fulfilling Indonesian Personal Data Protection regulations. | High | P3 |
-| **Temporal Role Delegation & Ephemeral Grants** | Security & Governance | Time-bound privilege elevation with automated expiration (e.g. temporary `reports:export` for 2 hours during audit windows). | Medium | P3 |
 | **Attribute-Based Access Control (ABAC) Scope Filters** | Authorization | Contextual policy rules restricting role capabilities by pocket category, currency threshold, or subscription tier. | Medium | P3 |
 | **Web Worker Dataset Stream Exporter** | Performance | Client-side background CSV/XLSX generation for 100,000+ virtual rows on a Web Worker thread to eliminate UI lockups. | Medium | P3 |
 | **Admin Canary & Staged Rollout Slider for Modules** | Deployment & Governance | Percentage-based rollout engine (e.g. enable `aquascape` for 10% of users first) with automated rollback triggers on error spike. | Medium | P2 |
@@ -5700,8 +6379,8 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 3. **Admin Multi-Factor Authentication (MFA / TOTP)**:
    - Enforce Google Authenticator / Authy TOTP 2FA for all administrative logins to prevent credential compromise.
 
-4. **Master Data Version History & 1-Tap Rollback**:
-   - Complete revision tracking for all merchant, category, and institution definitions, allowing instant 1-tap rollback to previous revisions if errors occur.
+4. **Version History Coverage Expansion & Side-by-Side Diff**:
+   - Extend revision tracking to subcategories, merchant tags, currencies, countries and pocket types, add a field-level before/after diff view, and block rollback to revisions that reference a since-deleted category or country.
 
 5. **User Impersonation / View-As Mode**:
    - Read-only administrative view of a user's dashboard to diagnose reported sync or balance bugs with explicit audit logging.
@@ -5742,8 +6421,8 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 17. **Web Worker Background Stream Exporter for Virtualized Datasets**:
     - Offload client-side CSV / multi-sheet Excel generation of 100,000+ virtual rows to a dedicated Web Worker thread with incremental chunking and cryptographic audit watermarking, avoiding main UI thread contention.
 
-18. **Temporal Role Delegation & Time-To-Live (TTL) Ephemeral Grants**:
-    - Enable time-bound privilege elevation with automatic expiry (e.g., grant temporary `reports:export` or `data_quality:reconcile` rights for 2 hours during audit windows).
+18. **Dual-Key Ephemeral Elevation Approval (Four-Eyes Principle for High-Impact TTL Privileges)**:
+    - Multi-person approval workflow requiring a secondary administrator's cryptographic verification or sign-off before activating sensitive temporal capability elevations (e.g. bulk ledger exports or orphan pocket deletions).
 
 19. **Attribute-Based Access Control (ABAC) Pocket Scope Filters**:
     - Extend RBAC with contextual attribute evaluation restricting role capabilities by pocket category, currency threshold, or user subscription tier.
@@ -5766,10 +6445,7 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 25. **Geo-Fencing & IP-Radius Regulatory Feature Gating**:
     - Contextual feature gating allowing admin operators to restrict or enable specific regional financial features (e.g., regional sembako scrapers, tax invoice export, local currency scratchpad) based on client IP geolocation or user-declared province without requiring separate binary releases.
 
-26. **Table Filter, Sort & Pagination State Preservation**:
-    - Persist search query terms, applied filter chips, active sort column, and pagination offsets in browser session storage and URL query params when opening a record and returning, preventing repetitive table re-filtering.
-
-27. **Bulk Row Select with Action Impact Preview Modal**:
+26. **Bulk Row Select with Action Impact Preview Modal**:
     - Enable multi-row checkbox selection on Master Data, User Moderation, and Ticket tables. Triggers a pre-flight confirmation modal summarizing selected record count, affected dependencies, and explicit warnings for destructive or irreversible actions.
 
 28. **Smartphone Canvas Mockup Asset & Social Proof Exporter**:
@@ -5777,9 +6453,6 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 
 29. **Support Ticket Queue Stepper Navigation**:
     - In-sheet Next / Previous queue navigation in `ticket_detail` views, enabling support operators to progress through pending ticket queues smoothly without jumping back to the list view after each resolution.
-
-30. **Unsaved Form Dirty State Navigation Guard**:
-    - Client-side route transition blocker (`useBlocker` / dirty form detector) warning administrators before navigating away from modified master data, feature flags, or RBAC settings if unsaved edits are present.
 
 31. **Status Badge Transition Provenance Popover & Audit History Hover**:
     - Interactive popover on `<StatusBadge />` revealing the actor identity, timestamp, and decision justification note associated with the entity's latest status transition (e.g. who approved the merchant request, who froze the shared pocket) without opening the full audit drawer.
@@ -5839,6 +6512,21 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 
 49. **Master Data Multi-Locale Translation Diff & Untranslated String Finder** *(Governance & Internationalization)*:
     - Audit tool scanning all active master data entities (categories, subcategories, institutions) to highlight missing Indonesian, English, or regional localized names and descriptions.
+
+50. **Emergency Break-Glass Auto-Notification Webhook (Slack / PagerDuty)** *(Security Telemetry)*:
+    - Real-time webhook dispatch firing incident telemetry notifications to security operation channels whenever emergency ephemeral role delegations or high-privilege temporary grants are issued.
+
+51. **Dynamic Ephemeral Grant Extension Request with Justification** *(Operations UX)*:
+    - Self-service 1-tap extension mechanism allowing an active grantee to request an extra 30-minute operational window prior to TTL expiration without interrupting ongoing audit review sessions.
+
+52. **Admin Table Saved Views & Filter Bookmarks** *(Operations & Productivity)*:
+    - Allow operators to save frequently combined combinations of search keywords, multi-status chips, and active column sorting as 1-tap named filter preset bookmarks (e.g. `Pending High-Risk Requests`, `Frozen Shared Pockets Review`, `Active Indonesian Merchants`) accessible via a quick-selection pill cluster directly above admin tables.
+
+53. **Debounced Table Search Global Keyboard Shortcut (`/` or `Ctrl+K`)** *(Accessibility & Power User Micro-UX)*:
+    - Global keyboard shortcut focusing the table search input instantly across Master Data, Pocket Moderation, Audit Logs, and User Accounts tables, displaying an instant escape-to-clear affordance to accelerate administrative triage.
+
+54. **Form Unsaved State Visual Field Highlight & Diff Tooltip** *(Operations & Form UX)*:
+    - Subtle amber ring and baseline value hover badge highlighting exactly which inputs have uncommitted changes in master data dialogs before discarding.
 
 ---
 

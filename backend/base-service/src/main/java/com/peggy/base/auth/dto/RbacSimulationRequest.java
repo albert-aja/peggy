@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Request payload to simulate and evaluate RBAC authorization against a role.
+ * Request payload to simulate and evaluate RBAC authorization against a role or operator username.
  */
 @Data
 @Builder
@@ -16,6 +16,7 @@ public class RbacSimulationRequest {
 
 	private Long roleTemplateId;
 	private String roleName;
+	private String username;
 	private String capabilityCode;
 	private String resource;
 	private String action;

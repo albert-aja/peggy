@@ -10,11 +10,13 @@ import 'package:peggy/presentation/providers/theme_provider.dart';
 class WhatIfSimulationScreen extends StatefulWidget {
   final SimulationScenario? initialScenario;
   final WhatIfSimulationService? simulationService;
+  final bool enableScenarioHandoff;
 
   const WhatIfSimulationScreen({
     super.key,
     this.initialScenario,
     this.simulationService,
+    this.enableScenarioHandoff = false,
   });
 
   @override
@@ -204,6 +206,12 @@ class _WhatIfSimulationScreenState extends State<WhatIfSimulationScreen>
           ],
         ),
         actions: [
+          if (widget.enableScenarioHandoff)
+            IconButton(
+              icon: const Icon(Icons.call_made_rounded),
+              tooltip: 'Use scenario in Future Planner',
+              onPressed: () => Navigator.of(context).pop(_currentScenario),
+            ),
           IconButton(
             icon: const Icon(Icons.bookmark_outline),
             tooltip: 'Saved Scenarios',

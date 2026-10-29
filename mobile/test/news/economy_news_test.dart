@@ -78,8 +78,8 @@ void main() {
 
         expect(matches.map((match) => match.concept.id), [
           'concept_inflation',
-          'concept_bonds',
-          'concept_stocks',
+          'concept_sbn',
+          'concept_capital_gain',
         ]);
       });
 

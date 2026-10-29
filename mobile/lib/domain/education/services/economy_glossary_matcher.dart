@@ -18,17 +18,33 @@ class EconomyGlossaryMatch {
 class EconomyGlossaryMatcher {
   static const Map<String, String> _aliasesByConceptId = {
     'concept_inflation':
-        'inflasi|consumer price index|cpi|indeks harga konsumen|ihk',
+        'inflasi|inflation|consumer price index|cpi|indeks harga konsumen|ihk',
     'concept_interest_rates':
-        'suku bunga|suku bunga bi|bi-rate|bi rate|benchmark rate',
-    'concept_bonds': 'sbn|surat berharga negara|obligasi|fixed income',
-    'concept_stocks': 'capital gain|capital gains|saham|equities',
-    'concept_gdp': 'pdb|produk domestik bruto',
-    'concept_monetary_policy': 'kebijakan moneter',
-    'concept_fiscal_policy': 'kebijakan fiskal',
-    'concept_purchasing_power': 'daya beli',
-    'concept_recession': 'resesi',
-    'concept_liquidity': 'likuiditas',
+        'suku bunga bi|suku bunga|bi-rate|bi rate|interest rates|benchmark rate',
+    'concept_sbn':
+        'sbn|surat berharga negara|sukuk ritel|sukuk tabungan|obligasi negara|sovereign debt',
+    'concept_capital_gain':
+        'capital gain|capital gains|keuntungan modal',
+    'concept_bonds':
+        'obligasi|bonds|fixed income|surat utang',
+    'concept_stocks':
+        'saham|equities|stocks|ihsg',
+    'concept_gdp':
+        'pdb|produk domestik bruto|gdp|gross domestic product',
+    'concept_monetary_policy':
+        'kebijakan moneter|monetary policy',
+    'concept_fiscal_policy':
+        'kebijakan fiskal|fiscal policy',
+    'concept_purchasing_power':
+        'daya beli|purchasing power',
+    'concept_recession':
+        'resesi|recession|resesi ekonomi',
+    'concept_liquidity':
+        'likuiditas|liquidity',
+    'concept_quantitative_easing':
+        'pelonggaran kuantitatif|quantitative easing|qe',
+    'concept_market_capitalization':
+        'kapitalisasi pasar|market cap|market capitalization',
   };
 
   static final List<_GlossaryTerm> _terms = _buildTerms();
@@ -41,16 +57,23 @@ class EconomyGlossaryMatcher {
 
     void addTerm(String text, EconomyConcept concept) {
       final normalized = text.trim().toLowerCase();
-      if (normalized.isNotEmpty) termsByText[normalized] = concept;
+      if (normalized.length >= 2) termsByText[normalized] = concept;
     }
 
     for (final concept in conceptsById.values) {
       addTerm(concept.title, concept);
+      addTerm(concept.getTitle('id'), concept);
       addTerm(concept.slug.replaceAll('-', ' '), concept);
+
       final acronym = RegExp(
-        r'\(([A-Z]{2,})\)',
+        r'\(([A-Za-z0-9\-]{2,})\)',
       ).firstMatch(concept.title)?.group(1);
       if (acronym != null) addTerm(acronym, concept);
+
+      final acronymId = RegExp(
+        r'\(([A-Za-z0-9\-]{2,})\)',
+      ).firstMatch(concept.getTitle('id'))?.group(1);
+      if (acronymId != null) addTerm(acronymId, concept);
     }
 
     for (final entry in _aliasesByConceptId.entries) {

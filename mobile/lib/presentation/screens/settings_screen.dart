@@ -50,6 +50,7 @@ import 'package:peggy/presentation/widgets/snooze_digest_modal_sheet.dart';
 import 'package:peggy/presentation/screens/personalization_privacy_screen.dart';
 import 'package:peggy/presentation/screens/feature_center_screen.dart';
 import 'package:peggy/presentation/screens/auto_categorization_rules_screen.dart';
+import 'package:peggy/presentation/widgets/form_discard_protection.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -1595,6 +1596,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       text: (currentAvatar != null && currentAvatar.startsWith('http')) ? currentAvatar : '',
     );
     String? selectedAvatar = currentAvatar ?? _presetAvatars.first.id;
+    bool isCommitted = false;
 
     showModalBottomSheet(
       context: context,
@@ -1603,155 +1605,173 @@ class _SettingsScreenState extends State<SettingsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            top: 20,
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
+        builder: (ctx, setSheetState) {
+          final isDirty = !isCommitted && (
+              nameController.text.trim() != currentName ||
+              (selectedAvatar != currentAvatar && selectedAvatar != null));
+          return FormDiscardScope(
+            isDirty: isDirty,
+            title: 'Discard Profile Changes?',
+            message: 'You have uncommitted profile changes. Leaving will discard your new name and avatar.',
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: 20,
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _UserAvatar(
-                      radius: 28,
-                      avatarUrl: selectedAvatar,
-                      fallbackName: nameController.text.isNotEmpty ? nameController.text : 'User',
-                    ),
-                    const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Edit Profile',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                        Text(
-                          'Update your avatar and display name',
-                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _UserAvatar(
+                          radius: 28,
+                          avatarUrl: selectedAvatar,
+                          fallbackName: nameController.text.isNotEmpty ? nameController.text : 'User',
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Edit Profile',
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                'Update your avatar and display name',
+                                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.maybePop(ctx),
                         ),
                       ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: nameController,
-                  autofocus: true,
-                  onChanged: (_) => setSheetState(() {}),
-                  decoration: InputDecoration(
-                    labelText: 'Display Name',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    prefixIcon: const Icon(Icons.person_outline),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Choose Avatar',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  children: _presetAvatars.map((opt) {
-                    final isSelected = selectedAvatar == opt.id;
-                    return GestureDetector(
-                      onTap: () {
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Display Name',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(Icons.person_outline),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Choose Avatar',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: _presetAvatars.map((opt) {
+                        final isSelected = selectedAvatar == opt.id;
+                        return GestureDetector(
+                          onTap: () {
+                            setSheetState(() {
+                              selectedAvatar = opt.id;
+                              urlController.clear();
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 20,
+                              backgroundColor: opt.color,
+                              child: Icon(opt.icon, size: 20, color: Colors.white),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: urlController,
+                      decoration: InputDecoration(
+                        labelText: 'Or Image URL (optional)',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        prefixIcon: const Icon(Icons.link),
+                      ),
+                      onChanged: (val) {
                         setSheetState(() {
-                          selectedAvatar = opt.id;
-                          urlController.clear();
+                          if (val.trim().isNotEmpty) {
+                            selectedAvatar = val.trim();
+                          } else {
+                            selectedAvatar = _presetAvatars.first.id;
+                          }
                         });
                       },
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
-                            width: 2.5,
-                          ),
-                        ),
-                        child: CircleAvatar(
-                          radius: 20,
-                          backgroundColor: opt.color,
-                          child: Icon(opt.icon, size: 20, color: Colors.white),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: urlController,
-                  decoration: InputDecoration(
-                    labelText: 'Or Image URL (optional)',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    prefixIcon: const Icon(Icons.link),
-                  ),
-                  onChanged: (val) {
-                    setSheetState(() {
-                      if (val.trim().isNotEmpty) {
-                        selectedAvatar = val.trim();
-                      } else {
-                        selectedAvatar = _presetAvatars.first.id;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    onPressed: () async {
-                      final name = nameController.text.trim();
-                      if (name.isEmpty) return;
-                      Navigator.pop(ctx);
-                      try {
-                        await _authService.updateProfile(
-                          displayName: name,
-                          avatarUrl: selectedAvatar,
-                        );
-                        if (mounted) {
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Profile updated successfully')),
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Error updating profile: $e')),
-                          );
-                        }
-                      }
-                    },
-                    child: const Text('Save Profile'),
-                  ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () async {
+                          final name = nameController.text.trim();
+                          if (name.isEmpty) return;
+                          isCommitted = true;
+                          Navigator.pop(ctx);
+                          try {
+                            await _authService.updateProfile(
+                              displayName: name,
+                              avatarUrl: selectedAvatar,
+                            );
+                            if (mounted) {
+                              setState(() {});
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Profile updated successfully')),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error updating profile: $e')),
+                              );
+                            }
+                          }
+                        },
+                        child: const Text('Save Profile'),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

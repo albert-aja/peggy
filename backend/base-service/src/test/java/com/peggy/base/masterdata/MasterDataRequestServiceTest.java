@@ -72,6 +72,9 @@ class MasterDataRequestServiceTest {
 	@Mock
 	private MerchantService merchantService;
 
+	@Mock
+	private MasterDataRevisionService revisionService;
+
 	@Spy
 	private MasterDataRequestConverter converter = Mappers.getMapper(MasterDataRequestConverter.class);
 

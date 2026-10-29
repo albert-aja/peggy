@@ -12,6 +12,7 @@ import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/shared_wallet_service.dart';
 import 'package:peggy/presentation/providers/theme_provider.dart';
 import 'package:peggy/presentation/widgets/qris_display_card.dart';
+import 'package:peggy/presentation/widgets/form_discard_protection.dart';
 
 class BillSplitterScreen extends StatefulWidget {
   final BillSplitSession? initialSession;
@@ -31,6 +32,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
   late BillSplitSession _currentSession;
   List<BillSplitSession> _savedSessions = [];
   bool _isLoading = true;
+  bool _isDirty = false;
 
   @override
   void initState() {
@@ -71,6 +73,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
 
   void _recalculate() {
     setState(() {
+      _isDirty = true;
       _currentSession = _service.calculateSplit(_currentSession);
     });
   }
@@ -84,6 +87,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
     await _service.saveSession(_currentSession);
     await _loadSessions();
     if (mounted) {
+      setState(() => _isDirty = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Row(
@@ -469,6 +473,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
                         category: 'Food & Drink',
                       );
                       if (mounted) {
+                        setState(() => _isDirty = false);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Expense logged to ${p.name}!'),
@@ -493,61 +498,70 @@ class _BillSplitterScreenState extends State<BillSplitterScreen>
     final symbol = theme.currencySymbol;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Bill Splitter & QRIS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text(
-              'Multi-payer dining split & dynamic ASPI QRIS 2.0',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
+    return FormDiscardScope(
+      isDirty: _isDirty,
+      title: 'Discard Bill Split?',
+      message: 'You have uncommitted bill split changes. If you leave now, your session calculations will be lost.',
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bill Splitter & QRIS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'Multi-payer dining split & dynamic ASPI QRIS 2.0',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.save_outlined),
+              tooltip: 'Save Session',
+              onPressed: _saveCurrentSession,
+            ),
+            IconButton(
+              icon: const Icon(Icons.receipt_long_outlined),
+              tooltip: 'Post to Ledger',
+              onPressed: _showPostToLedgerDialog,
             ),
           ],
+          bottom: TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Split Calculator', icon: Icon(Icons.calculate_outlined, size: 18)),
+              Tab(text: 'QRIS & Debts', icon: Icon(Icons.qr_code, size: 18)),
+              Tab(text: 'Saved History', icon: Icon(Icons.history, size: 18)),
+            ],
+          ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save_outlined),
-            tooltip: 'Save Session',
-            onPressed: _saveCurrentSession,
-          ),
-          IconButton(
-            icon: const Icon(Icons.receipt_long_outlined),
-            tooltip: 'Post to Ledger',
-            onPressed: _showPostToLedgerDialog,
-          ),
-        ],
-        bottom: TabBar(
+        body: TabBarView(
           controller: _tabController,
-          tabs: const [
-            Tab(text: 'Split Calculator', icon: Icon(Icons.calculate_outlined, size: 18)),
-            Tab(text: 'QRIS & Debts', icon: Icon(Icons.qr_code, size: 18)),
-            Tab(text: 'Saved History', icon: Icon(Icons.history, size: 18)),
+          children: [
+            // Tab 1: Calculator & Items
+            _buildCalculatorTab(symbol, isDark),
+
+            // Tab 2: Settlement Debts & Dynamic QRIS
+            _buildSettlementTab(symbol, isDark),
+
+            // Tab 3: Saved History
+            _buildHistoryTab(symbol, isDark),
           ],
         ),
+        floatingActionButton: _tabController.index == 0
+            ? FloatingActionButton.extended(
+                onPressed: _showAddItemDialog,
+                icon: const Icon(Icons.add),
+                label: const Text('Add Dish'),
+                backgroundColor: Colors.purple.shade700,
+                foregroundColor: Colors.white,
+              )
+            : null,
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          // Tab 1: Calculator & Items
-          _buildCalculatorTab(symbol, isDark),
-
-          // Tab 2: Settlement Debts & Dynamic QRIS
-          _buildSettlementTab(symbol, isDark),
-
-          // Tab 3: Saved History
-          _buildHistoryTab(symbol, isDark),
-        ],
-      ),
-      floatingActionButton: _tabController.index == 0
-          ? FloatingActionButton.extended(
-              onPressed: _showAddItemDialog,
-              icon: const Icon(Icons.add),
-              label: const Text('Add Dish'),
-              backgroundColor: Colors.purple.shade700,
-              foregroundColor: Colors.white,
-            )
-          : null,
     );
   }
 

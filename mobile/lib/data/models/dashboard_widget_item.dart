@@ -10,6 +10,7 @@ enum DashboardWidgetType {
   pocketsCarousel,
   insightsPreview,
   investmentPortfolio,
+  fastTemplates,
   monthlyTransactions;
 
   String get defaultTitle {
@@ -18,6 +19,8 @@ enum DashboardWidgetType {
         return 'Total Balance & Cashflow';
       case DashboardWidgetType.quickActions:
         return 'Quick Actions Bar';
+      case DashboardWidgetType.fastTemplates:
+        return 'Fast Transaction Presets';
       case DashboardWidgetType.featureShortcuts:
         return 'Feature Shortcuts';
       case DashboardWidgetType.economicPulse:
@@ -41,6 +44,8 @@ enum DashboardWidgetType {
         return 'Net worth, income, expense, and pocket type breakdown';
       case DashboardWidgetType.quickActions:
         return '1-tap Expense, Income, Transfer, and QRIS launch';
+      case DashboardWidgetType.fastTemplates:
+        return '1-tap launch presets for frequently repeated transactions';
       case DashboardWidgetType.featureShortcuts:
         return 'Direct shortcuts to AI Copilot, Budgets, Aquascape, Learn';
       case DashboardWidgetType.economicPulse:
@@ -64,6 +69,8 @@ enum DashboardWidgetType {
         return Icons.account_balance_wallet_rounded;
       case DashboardWidgetType.quickActions:
         return Icons.flash_on_rounded;
+      case DashboardWidgetType.fastTemplates:
+        return Icons.bolt_rounded;
       case DashboardWidgetType.featureShortcuts:
         return Icons.apps_rounded;
       case DashboardWidgetType.economicPulse:
@@ -87,6 +94,8 @@ enum DashboardWidgetType {
         return const Color(0xFF2563EB); // Royal Blue
       case DashboardWidgetType.quickActions:
         return const Color(0xFF059669); // Emerald
+      case DashboardWidgetType.fastTemplates:
+        return const Color(0xFFF59E0B); // Amber Gold
       case DashboardWidgetType.featureShortcuts:
         return const Color(0xFF7C3AED); // Violet
       case DashboardWidgetType.economicPulse:
@@ -183,6 +192,14 @@ class DashboardWidgetItem {
           type: DashboardWidgetType.quickActions,
           title: DashboardWidgetType.quickActions.defaultTitle,
           subtitle: DashboardWidgetType.quickActions.defaultSubtitle,
+          isEnabled: true,
+          isLocked: false,
+        ),
+        DashboardWidgetItem(
+          id: 'fast_templates',
+          type: DashboardWidgetType.fastTemplates,
+          title: DashboardWidgetType.fastTemplates.defaultTitle,
+          subtitle: DashboardWidgetType.fastTemplates.defaultSubtitle,
           isEnabled: true,
           isLocked: false,
         ),
