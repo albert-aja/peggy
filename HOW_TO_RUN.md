@@ -10,6 +10,7 @@
 
 This guide provides end-to-end instructions for configuring, launching, and testing all components of the Peggy platform:
 1. **Prerequisites & Infrastructure** (PostgreSQL, Redis, Java, Node.js, Flutter)
+   - Optional: Kafka + SMTP sink for Event Service
 2. **Backend Services** (Spring Boot multi-module: Base Service, Business Service, API Gateway)
 3. **Admin Panel** (React 18 + Vite Web App on port 3000)
 4. **Mobile User App** (Flutter Client for Android, iOS, Windows, and Web)
@@ -43,7 +44,11 @@ This guide provides end-to-end instructions for configuring, launching, and test
 | **Business Service** | Spring Boot 3.3 | `8082` | `http://localhost:8082` |
 | **Admin Panel** | React 18 / Vite | `3000` | `http://localhost:3000` |
 | **Mobile Client** | Flutter 3.x | Device / Emul | Local Host / Device |
+| **Event Service** *(optional)* | Spring Boot 3.3 | `8083` | `http://localhost:8083` |
 | **PostgreSQL** | PostgreSQL 15+ | `5432` | `localhost:5432` |
+| **Redis** | Redis 6+ | `6379` | `localhost:6379` |
+| **Kafka** *(Event Service only)* | Kafka | `9092` | `localhost:9092` |
+| **SMTP sink** *(Event Service only)* | e.g. MailHog | `1025` | `localhost:1025` |
 
 ---
 
@@ -55,6 +60,8 @@ Ensure the following tools are installed on your machine:
 - **Node.js**: v18.x or v20.x LTS (`node -v`, `npm -v`)
 - **Flutter SDK**: 3.24+ (`flutter --version`, `flutter doctor`)
 - **PostgreSQL**: 15+ (or Supabase instance)
+- **Redis**: running on `localhost:6379` (required by API Gateway, Base Service, Business Service)
+- **Kafka + SMTP sink** *(optional)*: only for Event Service (`localhost:9092` / `localhost:1025`)
 - **Git**
 
 ---
@@ -74,7 +81,7 @@ Ensure the following tools are installed on your machine:
      psql -U postgres -d peggy_base -f backend/sql/database-schema.sql
      psql -U postgres -d peggy_business -f backend/sql/database-schema.sql
      ```
-4. Verify database credentials in configuration:
+4. Verify database credentials in configuration (repo defaults are `peggy`/`peggy` - create that role or edit the yml):
    - In `backend/base-service/src/main/resources/application.yml`:
      ```yaml
      spring:
@@ -126,6 +133,14 @@ cd c:\D\Project\Peggy\backend\api-gateway
 ..\mvnw.cmd spring-boot:run
 ```
 *Wait until you see:* `Started ApiGatewayApplication in ... seconds (JVM running for ...)`
+
+#### Terminal 4 *(optional)*: Event Service (Kafka consumer, email)
+Requires Kafka on `9092` and an SMTP sink on `1025`. Skip if you don't need event/email features.
+```powershell
+cd c:\D\Project\Peggy\backend\event-service
+..\mvnw.cmd spring-boot:run
+```
+*Wait until you see:* `Started EventServiceApplication`
 
 ---
 
@@ -238,5 +253,8 @@ flutter test
 ### Q2: 401 Unauthorized from API Gateway
 - **Solution**: The API Gateway strictly verifies JWT Bearer tokens for all private routes. Ensure you are logging in via `/api/auth/login` (User) or `/api/auth/admin/login` (Admin) to obtain a valid session token.
 
-### Q3: Offline mutations queueing on mobile
+### Q3: Services fail on startup with Redis / connection refused
+- **Solution**: Start Redis on `localhost:6379` and PostgreSQL first. Start order: Base Service -> Business Service -> API Gateway (Base and Business call each other on 8081/8082).
+
+### Q4: Offline mutations queueing on mobile
 - **Solution**: When offline, transactions and budget allocations are automatically stored in the local queue. Tap the **Sync (Cloud)** button with the badge counter in the top AppBar to replay queued items once reconnected.

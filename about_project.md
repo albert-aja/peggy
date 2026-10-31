@@ -32,6 +32,8 @@ scope are separated so shipped work is not mistaken for a todo.
 | Architectural invariants and general delivery phases | Section 7 (principles in 7.1, phased sequence in 7.2). |
 | Unfinished mobile/admin/engineering work (Todo Backlog) | Section 8 (8.1-8.3); shipped items have been removed from these lists. |
 | Remaining physical-device/privacy verification, deployment prerequisites and rollout history | Section 8.4. |
+| Original foundation-scope briefs (backend/admin/mobile), legacy Go-to-Java migration report, repository layout | Section 9 (9.1-9.4); former `backend.md`, `frontend.md`, `mobile.md`, `IMPLEMENTATION_SUMMARY.md`, `PROJECT_MASTER_REPORT.md`. |
+| How to run the whole system (infra, backend, admin panel, mobile, tests, troubleshooting) | [HOW_TO_RUN.md](HOW_TO_RUN.md) - the single run guide. It replaced the duplicate `RUN_GUIDE.md` (byte-identical copy, removed 2026-10-31). It covers port map (8080/8081/8082, optional Event Service 8083), prerequisites incl. Redis 6379 and optional Kafka 9092/SMTP 1025, DB setup with default `peggy`/`peggy` credentials, 3 (+1 optional) backend terminals and start order, admin panel on 3000, mobile `.env` per device, verification commands and FAQ (emulator networking, 401, Redis/startup failures, offline sync). |
 
 **Status meanings:** **Implemented and verified** means the stated checks passed
 for the documented scope; **Implemented but unverified** means code exists but
@@ -209,6 +211,11 @@ document remains only as a navigation redirect, not a competing specification.
     - [8.3.2 P1 — Operational Reliability, Observability & Trust](#832-p1--operational-reliability-observability--trust)
     - [8.3.3 P2 — Financial Domain Rules & Modeling](#833-p2--financial-domain-rules--modeling)
   - [8.4 Local Personalization Follow-Up Roadmap](#84-local-personalization-follow-up-roadmap)
+- [9. Consolidated Legacy Reference Documents](#9-consolidated-legacy-reference-documents)
+  - [9.1 Backend Foundation Agent Brief](#91-backend-foundation-agent-brief-former-backendmd)
+  - [9.2 Admin Frontend Foundation Agent Brief](#92-admin-frontend-foundation-agent-brief-former-frontendmd)
+  - [9.3 Mobile Foundation Agent Brief](#93-mobile-foundation-agent-brief-former-mobilemd)
+  - [9.4 Project Master Report](#94-project-master-report-architecture-migration--implementation-former-project_master_reportmd--implementation_summarymd)
     - [8.4.1 Remaining Tier 1 Evaluation, Privacy and Lifecycle Work](#841-remaining-tier-1-evaluation-privacy-and-lifecycle-work)
     - [8.4.2 Rollout History and Remaining Sequence](#842-rollout-history-and-remaining-sequence)
 
@@ -6963,6 +6970,1361 @@ completed work in an actionable todo list.
 | 10 | **Add note, tag, and amount suggestions incrementally**, preserving field-specific rules. | Delivered (current Tier 1 scope) |
 | 11 | **Build recurring detection separately**, once transaction history and edit/reversal semantics are reliable. | Delivered: reviewed paused drafts |
 | 12 | **Evaluate allocation suggestions, search memory, and anomaly detection** based on demonstrated user friction and data quality. | Conservative advisory workflows delivered; empirical field evaluation outstanding |
+
+---
+
+---
+
+## 9. Consolidated Legacy Reference Documents
+
+> Merged 2026-10-31 from the former standalone files `backend.md`, `frontend.md`, `mobile.md`, `IMPLEMENTATION_SUMMARY.md` and `PROJECT_MASTER_REPORT.md` (the last two were byte-identical; kept once). Sections 9.1-9.3 are the original **foundation-scope agent briefs**: they describe the *initial* scaffold boundaries and engineering rules (e.g. Flyway/Supabase-only, modular monolith). The shipped system has since grown into the multi-module microservice stack described in sections 1-8 and 9.4, so where a brief conflicts with sections 1-8 or 9.4, those win. Run instructions live in [HOW_TO_RUN.md](HOW_TO_RUN.md).
+
+### 9.1 Backend Foundation Agent Brief (former backend.md)
+
+##### 1. Purpose
+
+Build Peggy's **foundational backend architecture**, not the entire financial product.
+
+Create one secure, maintainable, runnable Spring Boot application that proves authentication, authorization, persistence, user isolation, basic administration, auditing, and Pocket CRUD work end to end. Future financial intelligence must be able to build on this foundation without requiring a rewrite.
+
+##### 2. Authoritative Stack
+
+- Java 21.
+- Spring Boot.
+- Spring Security.
+- MyBatis-Plus.
+- PostgreSQL hosted by Supabase.
+- Flyway migrations.
+- OpenAPI / Swagger UI.
+- JUnit 5 and Spring testing utilities.
+- REST and JSON over HTTPS.
+
+Do not use JPA, Hibernate, H2, or a second ORM.
+
+Supabase provides PostgreSQL and preferably identity through Supabase Auth. Spring Boot remains the application boundary and must verify tokens, derive identity, enforce authorization, validate input, and own business rules.
+
+Do not introduce Redis, RabbitMQ, Kafka, forecasting services, or LLM integrations for the foundation. Keep extension boundaries where useful, but avoid speculative infrastructure.
+
+##### 3. Scope Boundary
+
+###### Implement now
+
+- Configuration and environment profiles.
+- PostgreSQL connectivity.
+- Safe Flyway migrations.
+- Supabase access-token verification.
+- Server-side user and admin authorization.
+- User-profile fetch and update.
+- Basic Pocket create, list, view, update, and archive.
+- Cross-user isolation.
+- Admin dashboard foundation, user list, and basic user detail.
+- Basic audit logging.
+- Validation, pagination, logging, and consistent error responses.
+- OpenAPI documentation.
+- Meaningful automated tests.
+
+###### Do not implement now
+
+Do not build the final ledger, balance engine, Subpockets, Allocations, transaction processing, recurring execution, credit-card statements, deposits, budgets, goals, shared-finance workflows, notifications, analytics, forecasting, scoring, AI, education, or gamification.
+
+Do not invent accounting rules to make placeholders appear complete. Document extension points instead.
+
+##### 4. Deployment and Trust Boundary
+
+```text
+Flutter Mobile ─┐
+                ├─ HTTPS / REST / JSON ─> Spring Boot ─> PostgreSQL
+React Admin ────┘
+```
+
+Neither frontend may connect directly to PostgreSQL. The backend owns:
+
+- Authentication verification.
+- Acting-user derivation.
+- Authorization.
+- Record ownership.
+- Validation.
+- Business rules.
+- Audit decisions.
+- Public API contracts.
+
+Never authorize using a client-provided user ID. Derive the acting identity from the verified access token.
+
+##### 5. Repository and Package Structure
+
+```text
+peggy/
+├── apps/mobile/
+├── apps/admin/
+├── backend/
+│   ├── pom.xml
+│   └── src/
+├── database/
+│   ├── migrations/
+│   ├── seeds/
+│   └── README.md
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── API_CONVENTIONS.md
+│   ├── AUTHENTICATION.md
+│   ├── DEVELOPMENT.md
+│   └── DECISIONS.md
+├── .env.example
+├── README.md
+└── AGENTS.md
+```
+
+Start as one deployable modular monolith:
+
+```text
+backend/src/main/java/com/peggy/
+├── PeggyApplication.java
+├── config/
+├── common/
+│   ├── exception/
+│   ├── response/
+│   ├── validation/
+│   └── security/
+├── identity/
+├── user/
+├── pocket/
+├── transaction/     # documentation/placeholder only if useful
+├── admin/
+└── audit/
+```
+
+A business module may use:
+
+```text
+pocket/
+├── controller/
+├── service/
+├── mapper/
+├── entity/
+└── dto/
+```
+
+Separate controllers, DTOs, business services, MyBatis mappers, and persistence entities. Do not expose entities as API contracts. Do not add interfaces or generic abstractions merely to imitate layering.
+
+##### 6. Authentication and Authorization
+
+Use one identity strategy end to end. Prefer Supabase Auth.
+
+- Verify token signature, issuer, audience, expiry, and other required claims according to the configured Supabase project.
+- Derive the authenticated subject from the verified token.
+- Link `user_profiles` to the Supabase Auth user UUID.
+- Explicitly grant and verify administrator access server-side.
+- Return 401 for absent/invalid authentication and 403 for authenticated users lacking permission.
+- Never create a parallel username/password identity system alongside Supabase Auth.
+- Never expose or log access tokens, passwords, service-role keys, or database credentials.
+- If credentials are unavailable, implement the real integration structure, document missing configuration, and identify what could not be verified. Do not substitute fake production authentication.
+
+##### 7. Initial Database Foundation
+
+Before changing a database, inspect the existing Supabase schema and migration history. Never reset, drop, truncate, or overwrite existing data merely to make generated code work.
+
+Minimum application tables:
+
+- `user_profiles`: Peggy profile/preferences linked to Supabase Auth identity.
+- `pockets`: basic financial-account records owned by a user.
+- `admin_roles`: administrative roles if required by the chosen authorization model.
+- `user_admin_roles`: explicit admin assignments.
+- `audit_logs`: relevant administrative and account-management events.
+
+Database conventions:
+
+- UUID primary identifiers.
+- Foreign keys, check constraints, uniqueness rules, and appropriate indexes.
+- `TIMESTAMPTZ` for timestamps.
+- `NUMERIC`, never floating-point, for financial amounts.
+- Explicit Flyway migration files.
+- Safe sequential migrations.
+- Rollback guidance where feasible.
+- Soft archive/deletion where integrity or traceability requires preservation.
+- Ownership and admin permissions enforced in the backend.
+
+The initial Pocket model is only a foundation. Do not lock the future accounting system into a mutable balance field. Before real transactions are implemented, formally define the interaction among Pocket, Subpocket, Allocation, ledger entries, cached balances, and reconciliation.
+
+##### 8. API Conventions
+
+Use versioned REST endpoints such as:
+
+```text
+/api/v1/profile
+/api/v1/pockets
+/api/v1/admin/dashboard
+/api/v1/admin/users
+/api/v1/admin/audit-logs
+```
+
+Define and document:
+
+- Resource naming.
+- Request and response DTOs.
+- Pagination parameters and envelopes.
+- Sorting/filtering rules.
+- Validation errors.
+- Error codes and correlation/request IDs where appropriate.
+- HTTP status behavior.
+- Archive semantics.
+
+OpenAPI must match implemented behavior. Do not document endpoints that do not exist.
+
+##### 9. Required Foundation Workflows
+
+###### Authentication
+
+A real user session can call a protected endpoint. Missing, malformed, invalid, or expired tokens are rejected.
+
+###### User profile
+
+The authenticated user can fetch and update allowed profile fields. The user identity comes from the security context, not a request-supplied owner ID.
+
+###### Pocket CRUD
+
+An authenticated user can:
+
+- Create a basic Pocket.
+- List only their Pockets.
+- View only their Pocket.
+- Update allowed Pocket fields.
+- Archive a Pocket with an auditable state change.
+
+Do not allow one user to infer, read, update, or archive another user's records.
+
+###### Administration
+
+An explicitly authorized administrator can:
+
+- Access the basic dashboard API.
+- List users with pagination and supported filters.
+- View basic user details.
+- Read permitted audit entries.
+
+Ordinary users must receive a backend denial even if they manually call the endpoint.
+
+##### 10. Validation, Errors, and Logging
+
+- Validate all request bodies, parameters, and supported sort/filter values.
+- Use parameterized MyBatis access.
+- Keep business rules out of controllers.
+- Return a consistent error envelope without stack traces, SQL details, or secrets.
+- Distinguish validation, authentication, authorization, not-found, conflict, and unexpected failures.
+- Log useful operational context without sensitive identity or financial payload leakage.
+- Add request correlation where practical.
+- Audit sensitive administrative actions and important account-management changes.
+
+##### 11. Core Product Invariants for Future Work
+
+These rules are authoritative when future modules are implemented:
+
+1. A Pocket is an actual financial account or position.
+2. A Subpocket is optional logical structure, not a separate account.
+3. An Allocation represents the purpose of money and is not necessarily a transaction category.
+4. Transfers do not count as income or expense.
+5. Credit-card purchases increase liability.
+6. Credit-card repayment reduces liability and is not a new expense.
+7. Pocket state must remain reconcilable with transaction history.
+8. Shared money must not automatically be counted as each member's personal wealth.
+9. Actual, expected/scheduled, and predicted transactions are distinct.
+10. Administrative changes must be auditable.
+11. Deletion must preserve accounting integrity.
+12. Financial calculations must be deterministic.
+13. AI explains structured data; it is not the calculation engine and cannot directly modify financial records without deterministic validation.
+
+The dependency direction is:
+
+```text
+Authentication
+  ↓
+Financial Accounts
+  ↓
+Transactions
+  ↓
+Financial State
+  ↓
+Analytics
+  ↓
+Forecasting
+  ↓
+AI Explanation
+  ↓
+Advice
+```
+
+##### 12. Future Domain Boundaries
+
+Preserve conceptual boundaries for:
+
+- Identity and users.
+- Pockets, Subpockets, and Allocations.
+- Transactions, transfers, and balance adjustments.
+- Recurring schedules and executed occurrences.
+- Credit accounts, statements, and payments.
+- Deposit accounts, products, and maturity.
+- Budgets and goals.
+- Shared Pockets, ownership, roles, capabilities, invitations, approvals, and audit.
+- Analytics, net worth, and cash flow.
+- Forecasting and anomaly detection.
+- AI insights, recommendations, assistant, feedback, and scoring.
+- Notifications.
+- Education and gamification.
+- Administration, configuration, feature flags, and reports.
+
+Do not create empty packages for every future idea unless they clarify a genuine dependency boundary.
+
+##### 13. Future Event and Intelligence Compatibility
+
+Future financial operations should be able to publish domain events through an abstraction, for example `TransactionCreated`, `TransactionUpdated`, `TransactionDeleted`, `PocketCreated`, `BalanceAdjusted`, `DepositMatured`, and `GoalUpdated`. An in-process publisher is sufficient initially. Kafka is not an MVP requirement.
+
+The later intelligence flow is:
+
+```text
+Transaction
+→ Pattern Detection
+→ Event
+→ Rule Engine
+→ Context Builder
+→ Decision Engine
+→ Message Engine
+→ Health Score
+→ Logs and Feedback
+```
+
+Future intelligence contracts include:
+
+- Detection events with type, category, amount, metrics, confidence, baseline state, necessity, and timestamp.
+- DB-driven rules with conditions, modifiers, action, priority, and a maximum action stack.
+- Context containing adjusted confidence, tolerance, strictness, user type, stability, anomaly level, and timing.
+- Decision output containing actions, message group/tone, and explainable score impact.
+- Feedback such as normal, temporary, or unexpected behavior.
+- Message variants with gentle, neutral, and strict tones.
+
+Future priority order:
+
+1. Critical.
+2. Protective/fairness.
+3. Contextual.
+4. Default insight.
+5. Optional information.
+
+The intelligence system is a behavior-aware guidance system, not a full financial adviser, investment predictor, or life-planning engine. For the current foundation, document this boundary only; do not implement it.
+
+##### 14. Future Background Processing
+
+Later jobs may support recurring transactions, reminders, notifications, deposit maturity, aggregation, forecasts, and AI insights. When implemented, they must support idempotency, execution records, retries, and a clear distinction between scheduled intent and executed financial records.
+
+Do not add job infrastructure now unless required for an implemented foundation workflow.
+
+##### 15. Security and Test Requirements
+
+At minimum, test:
+
+- Valid token access.
+- Missing, invalid, and expired token rejection.
+- Ordinary-user denial from admin endpoints.
+- Cross-user Pocket read/update/archive denial.
+- DTO validation.
+- Pocket persistence and archive behavior.
+- Pagination behavior.
+- Audit creation for implemented sensitive actions.
+- Consistent error mapping.
+- Flyway migration compatibility with PostgreSQL.
+
+Do not use H2 to simulate PostgreSQL behavior. Use a documented PostgreSQL-compatible integration-test strategy when integration testing is available.
+
+##### 16. Environment and Documentation
+
+Provide placeholder-only configuration documentation for items such as:
+
+```dotenv
+SPRING_DATASOURCE_URL=
+SPRING_DATASOURCE_USERNAME=
+SPRING_DATASOURCE_PASSWORD=
+SUPABASE_URL=
+SUPABASE_JWT_ISSUER=
+SUPABASE_JWT_AUDIENCE=
+```
+
+Use the exact names selected by the implementation and document them. Keep secrets out of source control.
+
+Required documentation:
+
+- Architecture.
+- Authentication flow.
+- Database and migration conventions.
+- API conventions.
+- Environment variables.
+- Local development and production guidance.
+- Build, run, migrate, and test commands.
+- Significant architectural decisions.
+
+##### 17. Working Method
+
+1. Inspect the repository and existing database state.
+2. Identify human-supplied configuration.
+3. Propose a short plan.
+4. Scaffold the modular monolith.
+5. Configure PostgreSQL and safe migrations.
+6. Implement token verification and authorization.
+7. Implement profiles and Pocket CRUD.
+8. Implement foundational admin APIs and auditing.
+9. Add OpenAPI, tests, and documentation.
+10. Execute builds, tests, and migrations where permitted.
+11. Fix failures before proceeding when practical.
+12. Report verified results without exaggeration.
+
+Never overwrite existing work or destructive-reset a database without understanding the consequences.
+
+##### 18. Definition of Done
+
+The backend foundation is complete only when:
+
+- It builds on Java 21.
+- It connects to the intended PostgreSQL environment.
+- Flyway migrations apply safely and in order.
+- A real authenticated request reaches protected APIs.
+- Invalid authentication is rejected.
+- Profile and Pocket CRUD persist.
+- Cross-user access is denied.
+- Admin endpoints enforce server-side authorization.
+- OpenAPI matches implemented endpoints.
+- Relevant tests pass and commands/results are documented.
+- Remaining configuration and unimplemented modules are explicit.
+
+##### 19. Agent Completion Report
+
+Report:
+
+1. Repository and module structure.
+2. Implemented functionality.
+3. Architectural decisions.
+4. Database changes.
+5. Files created or modified.
+6. Required environment variables.
+7. Commands used to build, run, migrate, and test.
+8. Tests actually executed and exact results.
+9. Known limitations.
+10. Recommended next tasks.
+
+The goal is a reliable financial-system foundation, not broad but unverified feature coverage.
+
+### 9.2 Admin Frontend Foundation Agent Brief (former frontend.md)
+
+##### 1. Purpose
+
+Build the **starting architecture** for Peggy's administrative web application. This is not an instruction to implement the complete product roadmap.
+
+The deliverable must be a secure, maintainable, runnable React application that proves the admin architecture works end to end against the shared Peggy backend.
+
+##### 2. Scope Boundary
+
+###### Implement now
+
+- Administrator authentication using the selected Supabase Auth flow.
+- Protected routes and session-expiry handling.
+- Admin application shell with sidebar, top bar, routing, shared layouts, and reusable components.
+- Dashboard foundation.
+- Paginated user list with search and basic status filters.
+- Basic user-detail view.
+- Basic audit-log viewer.
+- Current administrator profile.
+- Access-denied and not-found pages.
+- Read-only safe application/environment information.
+- Centralized backend API integration.
+- Loading, empty, validation, error, and unavailable-data states.
+- Tests, formatting, environment documentation, and build instructions.
+
+###### Do not implement now
+
+Do not implement the complete product backlog, including full transaction administration, financial master data, deposit products, education CMS, gamification CMS, AI administration, notification orchestration, reports, granular permission design, or feature-flag rollout logic.
+
+Future routes may be visible only when clearly labeled **Planned**, **Unavailable**, or **Not implemented**. Never create fake buttons, fabricated metrics, or apparently functional controls that do nothing.
+
+##### 3. Authoritative Architecture
+
+- React with TypeScript.
+- Vite.
+- React Router.
+- TanStack Query for server state.
+- React Hook Form with Zod for forms and client-side validation.
+- Vitest and React Testing Library.
+- HTTPS, REST, and JSON through the Peggy backend.
+- API paths should use a consistent prefix such as `/api/v1`.
+
+The admin application must never connect directly to PostgreSQL or use a Supabase service-role key. It communicates with the same Spring Boot backend used by the mobile app. The backend owns authorization, validation, permissions, and business rules.
+
+Select mutually compatible stable dependency versions and record the exact installed versions.
+
+##### 4. Repository Location
+
+```text
+peggy/
+├── apps/
+│   └── admin/
+├── backend/
+├── database/
+├── docs/
+├── .env.example
+├── README.md
+└── AGENTS.md
+```
+
+Keep admin-specific source code under `apps/admin`.
+
+##### 5. Recommended Frontend Structure
+
+Use feature-oriented boundaries without creating unnecessary abstractions.
+
+```text
+apps/admin/src/
+├── app/                 # bootstrap, providers, router
+├── api/                 # API client and generated/typed contracts
+├── auth/                # session, guards, auth screens
+├── components/          # genuinely shared UI components
+├── features/
+│   ├── dashboard/
+│   ├── users/
+│   ├── audit/
+│   ├── administration/
+│   └── system/
+├── layouts/
+├── routes/
+├── theme/
+├── types/
+├── utils/
+└── test/
+```
+
+Avoid a single oversized component library, duplicated fetch logic, and business logic embedded in page components.
+
+##### 6. Authentication and Authorization
+
+- Prefer Supabase Auth as the single identity system.
+- Send the access token to the backend using the documented authorization header.
+- Treat the backend as the authority for administrator access.
+- Route guards improve UX but are not security boundaries.
+- Handle missing, invalid, and expired sessions explicitly.
+- On HTTP 401, follow the documented refresh/sign-in behavior.
+- On HTTP 403, render the access-denied experience without pretending the resource is missing.
+- Never trust role claims only because they exist in browser state.
+- Never expose service-role credentials, database credentials, or backend-only secrets.
+- Do not add fake authentication when external credentials are unavailable. Implement the integration boundary and document what remains unverified.
+
+##### 7. Initial Routes and Screens
+
+Suggested route inventory:
+
+```text
+/sign-in
+/forgot-password
+/admin
+/admin/dashboard
+/admin/users
+/admin/users/:userId
+/admin/audit-logs
+/admin/profile
+/admin/system
+/access-denied
+/*
+```
+
+###### Dashboard
+
+Include:
+
+- Navigation sidebar and top bar.
+- Summary-card layout.
+- System-status area.
+- Recent administrative activity area.
+- Time-filter UI only where the API supports it.
+
+Potential future metrics include total users, active users, registrations, transaction volume, failed jobs, AI usage, notification delivery, and important alerts. For the foundation, show only real backend data. Mark unsupported metrics as unavailable; never fabricate values.
+
+###### Users
+
+- Server-side pagination.
+- Search.
+- Supported status filters.
+- Registration date.
+- Role and account status.
+- User detail with identity, user code if available, registration date, last activity if available, Pocket count if supported, and administrative status.
+- Financial summaries are read-only and only shown if the backend explicitly supports them.
+
+###### Audit
+
+The basic viewer should support the implemented API contract. Future audit fields may include actor, action, entity, entity ID, previous value, new value, timestamp, and appropriate device/IP metadata. Do not imply that unavailable fields are captured.
+
+###### System
+
+Expose only safe, explicitly approved runtime metadata. Never expose secrets, tokens, connection strings, internal stack traces, or service-role details.
+
+##### 8. API Integration
+
+- Maintain one centralized typed API client.
+- Keep base URL and auth configuration environment-driven.
+- Use TanStack Query for requests, caching, invalidation, pagination, and mutation state.
+- Reuse backend DTO contracts where practical, but do not recreate backend business rules in TypeScript.
+- Implement consistent handling for 400, 401, 403, 404, 409, 422 if used, and 500-class responses.
+- Display validation errors at the relevant fields and preserve a general error summary when needed.
+- Do not expose raw server stack traces.
+- Follow the backend's pagination and error-envelope conventions exactly.
+
+##### 9. UI and Accessibility
+
+- Create a consistent administrative theme and reusable layout primitives.
+- Support keyboard navigation, visible focus, semantic landmarks, labels, and usable contrast.
+- Every asynchronous screen needs loading, empty, error, and success states.
+- Destructive or sensitive actions require clear confirmation when they are eventually implemented.
+- Keep future modules visible only when useful for orientation and clearly disabled/labeled.
+- Visual references from concept files provide direction, not pixel-perfect requirements.
+
+##### 10. Future Product Compatibility
+
+The admin architecture should leave clean extension points for:
+
+- Financial institutions, categories, Pocket types, currencies, countries, frequencies, tags, and notification templates.
+- Deposit-product configuration, including configurable tenor such as 14 days.
+- Education workflows: Draft → Review → Published → Archived.
+- Aquascape creatures, flora, achievements, rewards, and unlock conditions.
+- AI rules, message versions, insight logs, scoring configuration, and feedback.
+- Notification templates, channels, priorities, schedules, batching, and user controls.
+- Feature flags with global, user-specific, and percentage rollout modes.
+- Administrative reports and granular roles.
+
+These are future boundaries, not foundation implementation requirements.
+
+##### 11. Code Quality and Tests
+
+Add meaningful tests for:
+
+- Protected-route behavior.
+- Unauthorized and forbidden responses.
+- Session-expiry handling.
+- User-list pagination, filtering, loading, empty, and error states.
+- Form validation.
+- Audit-log rendering.
+- API-client error normalization.
+
+Use TypeScript strictly. Configure supported linting and formatting. Do not claim a build or test passed unless it was actually executed.
+
+##### 12. Required Environment Documentation
+
+Provide `.env.example` entries with placeholders only, such as:
+
+```dotenv
+VITE_API_BASE_URL=
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+Never place backend secrets or the Supabase service-role key in `VITE_*` variables.
+
+##### 13. Working Method
+
+1. Inspect existing repository files before writing or replacing anything.
+2. Identify required external configuration and existing conventions.
+3. Propose a short implementation plan.
+4. Scaffold the admin application and shared providers.
+5. Implement authentication and route protection.
+6. Implement dashboard, users, user detail, audit, and system foundations.
+7. Integrate real backend APIs.
+8. Add tests and documentation.
+9. Run build, tests, linting, and formatting checks.
+10. Fix failures where practical and report exact results.
+
+Do not overwrite existing work without first understanding it.
+
+##### 14. Definition of Done
+
+The admin foundation is complete only when:
+
+- The project builds successfully.
+- Real administrator authentication reaches the backend, subject to documented environment configuration.
+- Ordinary users are rejected by backend admin APIs.
+- Dashboard, user list, user detail, and audit-log routes work against implemented contracts.
+- Loading, empty, error, access-denied, and session-expiry states are present.
+- No unsupported metric is fabricated.
+- Tests and build commands are documented and have been executed where the environment permits.
+- Remaining configuration and unimplemented features are clearly documented.
+
+##### 15. Agent Completion Report
+
+At completion, report:
+
+1. Implemented functionality.
+2. Project structure.
+3. Key decisions.
+4. Files created or changed.
+5. Environment variables.
+6. Commands used to install, build, run, lint, and test.
+7. Tests actually executed and exact results.
+8. Known limitations.
+9. Recommended next tasks.
+
+The objective is a foundation the owner can understand and extend, not a polished illusion of the finished Peggy product.
+
+### 9.3 Mobile Foundation Agent Brief (former mobile.md)
+
+##### 1. Purpose
+
+Build the **starting mobile architecture** for Peggy, a personal-finance application. Do not attempt to implement the complete master product and feature list.
+
+The output must be a clean, runnable Flutter application that proves real authentication, protected navigation, profile access, and basic Pocket management work through the shared Peggy backend.
+
+##### 2. Authoritative Stack
+
+- Flutter and Dart for Android and iOS.
+- Riverpod for application state.
+- GoRouter for navigation.
+- Typed, centralized REST/JSON API client.
+- Supabase Auth as the preferred identity provider.
+- Flutter test framework.
+- Shared theme and reusable UI components.
+
+The mobile app must never connect directly to PostgreSQL and must never contain a Supabase service-role key. It communicates with Spring Boot over HTTPS. The backend owns authorization, data validation, and business rules.
+
+Select mutually compatible stable versions and document the exact installed versions.
+
+##### 3. Scope Boundary
+
+###### Implement now
+
+- Splash/loading and session restoration.
+- Sign-in.
+- Registration if supported by the configured Supabase flow.
+- Forgot-password flow.
+- Authentication error and session-expiry handling.
+- Initial profile setup.
+- Protected application shell.
+- Five-part navigation foundation: Home, Money, Transactions, Insights, More.
+- Home placeholder using real available data only.
+- Pocket list, creation, detail, editing, and archive confirmation.
+- Profile, basic preferences, app information, support information, and sign-out.
+- Centralized API and auth integration.
+- Loading, empty, validation, success, error, offline/unavailable, and retry states.
+- Tests, documentation, formatting, and build instructions.
+
+###### Do not implement now
+
+Do not implement the final financial ledger, transaction engine, Subpockets, Allocations, budgets, goals, recurring transactions, credit cards, deposits, shared finances, forecasting, AI insights, health scoring, notifications, education, aquascape, receipt scanning, external integrations, or full offline synchronization.
+
+Transactions and Insights may be navigable placeholders, but they must be clearly identified as not yet implemented. Do not show fake financial records or functional-looking controls that do nothing.
+
+##### 4. Repository Location and Structure
+
+```text
+peggy/
+└── apps/
+    └── mobile/
+```
+
+Recommended feature-oriented structure:
+
+```text
+apps/mobile/lib/
+├── app/                    # app bootstrap, router, providers
+├── core/
+│   ├── api/
+│   ├── auth/
+│   ├── config/
+│   ├── errors/
+│   ├── theme/
+│   ├── widgets/
+│   └── utils/
+├── features/
+│   ├── authentication/
+│   ├── onboarding/
+│   ├── home/
+│   ├── pockets/
+│   ├── transactions/
+│   ├── insights/
+│   └── settings/
+└── main.dart
+```
+
+Apply clean separation among presentation, application state/use cases, domain models where they add value, and data/API code. Avoid excessive layers, interfaces, and repositories that merely forward calls.
+
+##### 5. Navigation
+
+Use GoRouter with authentication-aware redirects.
+
+Primary application navigation:
+
+1. Home.
+2. Money.
+3. Transactions.
+4. Insights.
+5. More.
+
+Earlier concepts used four tabs, Calendar, Pockets, or a central FAB. Treat those as historical design input. The five-section structure above is the default foundation. A future planning/calendar capability can live within the appropriate module without forcing an incompatible root navigation today.
+
+Suggested route inventory:
+
+```text
+/splash
+/sign-in
+/register
+/forgot-password
+/onboarding/profile
+/app/home
+/app/money
+/app/money/pockets/new
+/app/money/pockets/:pocketId
+/app/money/pockets/:pocketId/edit
+/app/transactions
+/app/insights
+/app/more
+/app/more/profile
+/app/more/settings
+```
+
+##### 6. Authentication and Session Behavior
+
+- Prefer Supabase Auth as the single identity system.
+- Store and refresh sessions using the selected supported Supabase client behavior.
+- Send access tokens to the backend using its documented contract.
+- Let the backend derive the acting user from the verified token.
+- Never send a user ID as proof of ownership.
+- Handle token expiry, refresh failure, sign-out, and revoked/invalid sessions.
+- Distinguish unauthenticated, forbidden, connectivity, validation, and server errors.
+- Never silently replace unavailable authentication configuration with fake production auth.
+
+##### 7. Initial Screen Inventory
+
+###### Authentication and onboarding
+
+- Splash/loading.
+- Sign-in.
+- Registration where enabled.
+- Forgot-password.
+- Initial profile setup.
+- Authentication failure and expired-session handling.
+
+###### Application shell
+
+- Bottom navigation.
+- Shared page scaffolds.
+- Protected-route behavior.
+- Consistent loading and error presentation.
+
+###### Home
+
+The final Home is Peggy's financial command center, but the foundation must show only implemented, real data. It may display:
+
+- Greeting/profile summary.
+- Actual Pocket count or basic Pocket summary if supplied by the backend.
+- Clear unavailable/planned cards for unsupported metrics.
+
+Do not fabricate assets, liabilities, net worth, spending, alerts, upcoming transactions, or AI summaries.
+
+Future dashboard direction is semi-dynamic: mandatory core cards, optional/reorderable cards, explicit customization, and no hidden removal of essential financial context. It should eventually answer:
+
+1. Where is my money now?
+2. What changed recently?
+3. What needs my attention next?
+
+Document this future direction without implementing unsupported calculations.
+
+###### Money and Pockets
+
+Pocket foundation screens:
+
+- Pocket list.
+- Create Pocket.
+- Pocket detail.
+- Edit Pocket.
+- Archive confirmation.
+- Loading, empty, validation, success, and error states.
+
+A Pocket represents a real financial account or financial position, such as a bank account, e-wallet, cash, deposit, credit card, or other liability. For the foundation, implement only the backend-supported basic fields. Do not create final accounting behavior or treat credit as negative cash.
+
+###### Transactions and Insights
+
+Provide clearly labeled placeholders and stable navigation boundaries only. Do not invent transaction history, insight scores, recommendations, or charts.
+
+###### More, profile, and settings
+
+Foundation:
+
+- Profile details.
+- Basic preferences supported by the API.
+- Sign-out.
+- App version.
+- Support information.
+
+Future settings may include language, currency, date/number format, time zone, theme, notifications, PIN/biometrics, sessions, privacy, export/import, backup, and account deletion. Do not pretend unsupported settings persist.
+
+##### 8. API Integration
+
+- One centralized typed API client.
+- Environment-driven backend base URL.
+- Auth-token attachment in one place.
+- Consistent request timeout and error normalization.
+- Riverpod providers for session and feature state.
+- Separate API DTOs from UI/domain models where their responsibilities differ.
+- Do not duplicate backend financial rules in Dart.
+- Follow backend pagination, validation, and error-envelope contracts.
+- Invalidate/reload Pocket queries after successful mutations.
+- Provide clear retry behavior for recoverable failures.
+
+##### 9. Core Product Model for Future Compatibility
+
+Preserve these definitions:
+
+- **Pocket:** actual financial account or position.
+- **Subpocket:** optional logical structure inside a Pocket; not a separate account.
+- **Allocation:** purpose assigned to money; not necessarily a transaction category.
+- **Transaction category:** classification of an executed transaction.
+
+Future flow examples:
+
+```text
+Salary:               Income source → Bank Pocket
+Expense:              Bank Pocket → Merchant
+Transfer:             Pocket A → Pocket B
+Credit purchase:      Credit liability → Merchant
+Credit repayment:     Asset Pocket → Credit liability
+Deposit funding:      Bank Pocket → Deposit
+Deposit maturity:     Deposit → Bank Pocket
+```
+
+Future UI must not count transfers as income/expense or credit-card repayment as a second expense. Actual, scheduled, and predicted events must remain visibly distinct.
+
+The internal model may become sophisticated, but beginners should see only useful complexity. For example, internal Pocket → Subpocket → Allocation → Transaction structures need not all appear in the first-use UI.
+
+##### 10. Future Mobile Product Direction
+
+Leave clean feature boundaries for:
+
+- Transaction entry, detail, search, filters, receipts, and tags.
+- Recurring expected events versus executed transactions.
+- Credit cards and repayment.
+- Deposits and maturity.
+- Budgets and goals.
+- Shared Pockets, members, invitations, roles, permissions, approvals, and ownership shares.
+- Net worth, cash flow, analytics, comparisons, and financial health.
+- Forecasts separating known scheduled events from predictions.
+- Anomaly explanations and user feedback.
+- Notifications and preferences.
+- Education.
+- Aquascape gamification.
+- Global search.
+- Import/export and future integrations.
+
+These are context for extensibility, not current implementation tasks.
+
+##### 11. Future Intelligence Presentation
+
+Peggy's future intelligence loop is:
+
+```text
+Transaction
+→ Pattern Detection
+→ Rule Evaluation
+→ Context
+→ Decision
+→ Message
+→ Health Score
+→ Logs and Feedback
+```
+
+Mobile will eventually display explainable insights with:
+
+- Title.
+- Explanation.
+- Supporting data.
+- Confidence where appropriate.
+- Recommended action.
+- Dismiss/ignore or feedback action.
+- Tone selected from gentle, neutral, or strict when supported.
+
+The system may ask whether unusual spending was normal, temporary, or unexpected. Do not implement or simulate this in the foundation unless the backend contract genuinely exists.
+
+Peggy is a behavior-aware financial assistant, not a full financial adviser, investment predictor, or life-planning engine.
+
+##### 12. Future Notifications
+
+Future notification groups include financial events, recurring events, shared-pocket activity, insights, reminders, support/system events, and optional social/gamification updates. The mobile architecture should allow notification routing and preferences later, but push delivery is not a foundation requirement.
+
+When implemented, notifications must support priority, batching, user control, and smart overrides without overwhelming the user.
+
+##### 13. Future Aquascape
+
+Aquascape is optional engagement layered on top of reliable financial records. Future content may include tiered sea creatures, flora, permanent majestic items, special entities, unlocks, learning milestones, and non-collectible events. It must never distort balances, transactions, scores, or accounting records.
+
+Do not implement Aquascape in this foundation.
+
+##### 14. Offline and Data Integrity Direction
+
+Full offline-first synchronization is not required now. The initial app should:
+
+- Handle no-network and timeout states clearly.
+- Avoid presenting stale data as freshly confirmed.
+- Prevent accidental duplicate mutation submission where practical.
+- Avoid silently losing user-entered form data after a recoverable error.
+
+Any future offline mutation queue must define idempotency, conflict handling, ordering, retry, and consistency with the backend ledger before implementation.
+
+##### 15. UX and Accessibility
+
+- Use a consistent theme and reusable components.
+- Keep beginner flows simple.
+- Show meaningful validation near relevant fields.
+- Use confirmations for archive/destructive actions.
+- Support accessible labels, logical focus, sufficient contrast, dynamic text where practical, and adequate touch targets.
+- Keep real, unavailable, planned, and predicted information visually distinct.
+- Concept images are references, not designs that must be reproduced.
+
+##### 16. Testing
+
+Add meaningful tests for:
+
+- Authentication-aware routing.
+- Session restoration and expiry handling.
+- Pocket list loading, empty, error, and populated states.
+- Create/edit validation.
+- Successful Pocket mutation and refresh.
+- Archive confirmation.
+- Cross-feature API error normalization.
+- Sign-out.
+
+Use mocks/fakes only at appropriate test boundaries. Do not place fake authentication or fake financial records in production paths.
+
+##### 17. Environment Documentation
+
+Provide placeholder-only values such as:
+
+```dotenv
+API_BASE_URL=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+```
+
+Use the actual configuration mechanism chosen for Flutter and document development and production setup. Never embed service-role or database credentials.
+
+##### 18. Working Method
+
+1. Inspect existing files and conventions.
+2. Identify required external configuration.
+3. Propose a short implementation plan.
+4. Scaffold app, routing, theme, API client, and Riverpod providers.
+5. Implement authentication and protected navigation.
+6. Implement profile and Pocket workflows against real APIs.
+7. Add placeholders only where explicitly labeled.
+8. Add tests and setup documentation.
+9. Run formatting, analysis, tests, and platform builds where available.
+10. Fix failures where practical and report exact verified results.
+
+Do not overwrite existing work without understanding it.
+
+##### 19. Definition of Done
+
+The mobile foundation is complete only when:
+
+- The Flutter project has valid Android and iOS structure.
+- The project analyzes and builds in the available environment.
+- Real authentication reaches protected backend endpoints, subject to documented external configuration.
+- Invalid or expired sessions are handled.
+- Profile and Pocket workflows function end to end.
+- No fake financial data is shown as real.
+- Loading, empty, validation, success, error, and session states exist.
+- Relevant tests pass and commands/results are documented.
+- Unimplemented functionality is clearly labeled.
+
+##### 20. Agent Completion Report
+
+At completion, report:
+
+1. Implemented functionality.
+2. Project structure.
+3. Key decisions.
+4. Files created or modified.
+5. Environment variables.
+6. Commands used to format, analyze, build, run, and test.
+7. Tests actually executed and exact results.
+8. Known limitations.
+9. Recommended next tasks.
+
+The goal is a mobile foundation its owner can understand and extend, not an imitation of the finished Peggy product.
+
+### 9.4 Project Master Report: Architecture, Migration & Implementation (former PROJECT_MASTER_REPORT.md / IMPLEMENTATION_SUMMARY.md)
+
+---
+
+#### 1. Project Overview & Mission
+
+**Peggy** is an intelligent personal finance platform engineered to evolve from traditional transaction tracking into financial comprehension, predictive cashflow modeling, and actionable, explainable advice.
+
+The project loop is built on a strict, auditable foundation:
+```text
+Track Money +' Understand Financial Behavior +' Predict Likely Outcomes +' Recommend Explainable Actions
+```
+
+##### Core Architecture Principles
+1. **The Financial Engine is the Source of Truth**: Analytics, AI, gamification (Aquascape), and education consume structured data; they never distort or mutate the core accounting model without transactional integrity.
+2. **Strict User Isolation**: Every database interaction is scoped to authenticated identities verified through cryptographically validated tokens.
+3. **Cross-Platform Delivery**:
+   - **Backend**: High-performance Java 21 / Spring Boot microservices ecosystem.
+   - **Admin Console**: React 18 / TypeScript / Vite operational dashboard.
+   - **Mobile Client**: Flutter application for iOS and Android with offline-first capabilities.
+
+---
+
+#### 2. Legacy Migration: From Go Monolith to Java Microservices
+
+##### 2.1 Context & Motivation
+The previous version of Peggy was housed in `peggy go`, a legacy Go monolithic backend (Gin + GORM) alongside an early admin architecture. The Go code had architectural limitations:
+- Unwired, incomplete RBAC implementations (`auth_capabilities`, `auth_role_templates`).
+- Monolithic coupling between master data, user identity, and business transactions.
+- Lack of centralized gateway security and header injection protections.
+
+##### 2.2 Migration Execution
+- **Clean Deprecation**: Migrated necessary assets and cleaned up `peggy go`.
+- **Schema Alignment**: Adopted the authoritative PostgreSQL production schema (`database-schema.sql`).
+- **Entity Consistency**: Standardized Java entities on MyBatis-Plus `BaseEntity` with uniform audit timestamps (`createTime`, `updateTime`) and soft deletes (`deleted`).
+- **Distributed Architecture**: Decomposed into 6 Maven modules:
+  1. `shared-contracts`: Global contracts, DTOs, and RPC interfaces.
+  2. `base-service` (Port 8081): Identity, Authentication, RBAC, and Master Data.
+  3. `business-service` (Port 8082): Pockets, Transactions, Envelopes, Budgets, Goals, QRIS, Aquascape.
+  4. `api-gateway` (Port 8080): Spring Cloud Gateway, JWT verification, and claim injection.
+  5. `event-service`: Asynchronous event bus and notifications.
+  6. Parent `peggy` POM coordinating dependency management and builds.
+
+---
+
+#### 3. Backend Architecture (`/backend`)
+
+##### 3.1 Security & Gateway Infrastructure
+- **Gateway Edge (`api-gateway`)**:
+  - Reactive `AuthFilter` intercepts every incoming request.
+  - Whitelists public authentication endpoints (`/api/auth/login`, `/api/auth/admin/login`, etc.).
+  - Validates `Authorization: Bearer <token>` using `JwtUtil` (jjwt 0.12.6).
+  - **Header Spoofing Prevention**: Strips any client-provided `X-User-Id` and `X-User-Role` headers and injects trusted headers extracted directly from the verified JWT before forwarding downstream.
+- **Microservice Security**:
+  - Stateless Spring Security configurations on `base-service` and `business-service`.
+  - Passwords hashed using `BCryptPasswordEncoder`.
+
+##### 3.2 Base Service (`base-service`)
+- **Dual-Actor Authentication**:
+  - User Login (`Auth` entity, `auth_account` table) for mobile clients.
+  - Admin Login (`Admin` entity, `admins` table) for administrative console users.
+- **Enterprise RBAC**:
+  - `AuthCapability`: Fine-grained permission definitions.
+  - `AuthRoleTemplate`: Predefined role sets.
+  - `AuthRoleTemplateCapability`: Associative join mappings.
+- **Master Reference Data**:
+  - Full CRUD, converters, services, and REST controllers for 11 master tables:
+    - Currencies (`currencies`)
+    - Countries (`countries`)
+    - Pocket Types (`pocket_types`)
+    - Institutions & Institution Types (`institutions`, `institution_types`)
+    - Categories & Subcategories (`categories`, `subcategories`)
+    - Merchants & Merchant Tags (`merchants`, `merchant_tags`, `merchant_tag_relations`)
+    - Multi-language Translations (`translations`)
+- **Admin Management API**:
+  - `AdminUserController` (`/api/v1/admin/users`): Account listing, role inspection, and status management (`active`, `suspended`).
+  - `AdminDashboardController` (`/api/v1/admin/dashboard`): Operational metrics.
+  - `AuditLogController` (`/api/v1/admin/audit-logs`): Centralized audit log tracking.
+
+##### 3.3 Business Service (`business-service`)
+- **Pockets & Master Accounts**:
+  - Full CRUD (`/api/pockets`) scoped to authenticated `X-User-Id`.
+  - Pocket types: Cash, Bank, E-Wallet.
+  - Multi-currency balance tracking.
+- **Transactions & Counterparties**:
+  - Idempotency protection via `executionKey` unique constraint.
+  - Support for Income, Expense, and Pocket Transfers.
+  - Transaction counterparties (`entities`), tags, and category associations.
+
+---
+
+#### 4. The 7 Core Roadmap Features
+
+##### 4.1 Feature 1: Recurring Execution
+- **Backend**:
+  - `RecurringExecutionScheduler` executes automated cron schedules for recurring rules.
+  - Endpoints: `POST /api/recurring-rules/{id}/execute` (single run) and `POST /api/recurring-rules/execute-due` (batch due processing).
+  - Auto-creates transactions and records timestamped `ExecutionLog` entries.
+- **Mobile**:
+  - `SchedulerService` with recurrence frequencies: Daily, Weekly, Monthly.
+  - `RecurringScreen` providing manual trigger and schedule management.
+
+##### 4.2 Feature 2: Subpockets & Allocations
+- **Backend**:
+  - Envelopes modeled via `Allocation` entity (`allocations` table).
+  - Transactional fund allocation endpoints in `SubpocketController`:
+    - `POST /api/subpockets/{id}/allocate`: Safely debits parent Pocket and credits Subpocket envelope.
+    - `POST /api/subpockets/{id}/deallocate`: Returns allocated funds from Subpocket to master Pocket.
+- **Mobile**:
+  - `SubpocketDetailScreen` featuring visual envelope cards, balance gauges, and instant fund allocation dialogs.
+
+##### 4.3 Feature 3: Budgets & Goals
+- **Backend**:
+  - `GET /api/budgets/progress`: Category spending vs monthly budget limit calculation, returning spent percentage and `isOverBudget` boolean.
+  - `GET /api/goals/progress`: Savings goal tracking toward target milestones.
+  - `POST /api/goals/{id}/deposit`: Direct transactional deposits into savings goals.
+- **Mobile**:
+  - `BudgetGoalScreen`:
+    - **Budgets Tab**: Color-coded progress indicators (Green / Red) with over-budget alerts.
+    - **Goals Tab**: Milestone progress bars with target dates and quick deposit sheet.
+
+##### 4.4 Feature 4: Aquascape (Gamification) & Education (Duolingo Learning Path)
+*Note: Aquascape and Education are strictly decoupled into independent domains.*
+
+###### 4.4.1 Aquascape (Gamification Domain)
+- **Backend (`com.peggy.business.aquascape`)**:
+  - `AquascapeTank` and `AquascapeCreature` models, feeding mechanics, and `AquascapeController` (`/api/aquascape/tank`, `/creatures`, `/feed`).
+- **Mobile (`AquascapeScreen.dart`)**:
+  - Dedicated virtual aquarium screen with animated background, swimming creatures (Neon Tetra, Golden Guppy, Angelfish, Amano Shrimp).
+  - Water cleanliness & creature happiness meters.
+  - Feeding loop using food pellets earned by achieving budget & savings targets.
+
+###### 4.4.2 Education (Duolingo-like Learning System)
+- **Backend (`com.peggy.business.education`)**:
+  - Curriculum hierarchy: `LearningPath` -> `LearningUnit` -> `LearningLesson` -> `QuizQuestion`.
+  - User progress tracking with `UserLearningProgress` (awarded XP, completion timestamps).
+  - Admin Controller (`AdminEducationController` at `/api/v1/admin/education` and `/api/education/admin`):
+    - CRUD for Learning Paths, Units, Lessons, and Quizzes with publish/draft toggles.
+  - Mobile Endpoints in `EducationController`:
+    - `GET /api/education/paths`: Published roadmap with units and lesson nodes.
+    - `GET /api/education/lessons/{id}`: Lesson content and quiz questions.
+    - `POST /api/education/lessons/{id}/complete`: Lesson completion and XP reward payout.
+- **Admin Panel (`EducationManagement.tsx`)**:
+  - Dedicated **Education & Learning Paths** menu (`#/education`) in the admin sidebar.
+  - Interactive curriculum builder: Create learning paths, manage units, add lessons/quizzes, and toggle live publication.
+- **Mobile (`EducationPathScreen.dart`)**:
+  - Duolingo-style learning roadmap: Zig-zag path nodes with stars, lock/unlock states, streak counter, and earned XP display.
+  - Interactive lesson/quiz player with instant correct/incorrect feedback, explanations, and XP reward celebrations.
+
+##### 4.5 Feature 5: Shared Pockets Collaboration
+- **Backend**:
+  - Collaboration architecture in `com.peggy.business.pocketcollab`:
+    - Approval workflows: `PocketApproval`, `PocketApprovalConfig`, `PocketApprovalDecision`.
+    - Capability restrictions: `PocketUserDeniedCapability`.
+    - Invitation lifecycle: `PocketInvitationController` and `PocketUserController`.
+- **Mobile**:
+  - Collaborators tab in `SubpocketDetailScreen`.
+  - Member invitation workflow by email with role assignment (`Admin`, `Member`, `Viewer`) and active/pending status tracking.
+
+##### 4.6 Feature 6: Offline Sync
+- **Mobile**:
+  - `OfflineSyncService` (`/mobile/lib/core/services/offline_sync_service.dart`):
+    - Persistent mutation queue in `shared_preferences`.
+    - Local caching of transaction and pocket snapshots for seamless offline operation.
+    - Real-time reactive pending count notifier (`pendingCount`).
+    - Sync status indicator and manual trigger button in the main `AppBar`.
+    - `syncPendingOperations()` replay engine to synchronize offline mutations upon reconnection.
+
+##### 4.7 Feature 7: QRIS Integrations
+- **Backend**:
+  - `QrisController`:
+    - `POST /api/qris/decode`: Parses EMVCo Indonesian QRIS strings into merchant name, city, amount, and currency.
+    - `POST /api/qris/pay`: Validates pocket balance, deducts funds, records an expense transaction, and returns updated balances.
+- **Mobile**:
+  - `MobileScanner` integration in `QrisScannerScreen` with camera stream parsing.
+  - 1-tap QRIS scan button in `HomeScreen` AppBar and quick action shortcuts.
+  - Interactive payment sheet displaying merchant info, amount, and pocket selector.
+
+---
+
+#### 5. Admin Frontend Console (`/frontend`)
+
+##### 5.1 Technology & Structure
+- Built on React 18, TypeScript, and Vite.
+- Styled with modern Tailwind CSS and custom tokens.
+- Fully localized with `react-i18next` supporting English and Indonesian.
+
+##### 5.2 Key Views & Features
+1. **Dashboard (`Dashboard.tsx`)**: Financial charts with Recharts, key metric summaries, and API health status.
+2. **Master Data Management**:
+   - Categories & Subcategories
+   - Institutions & Pocket Types
+   - Currencies & Countries
+   - Merchants & Merchant Tags
+3. **Enumeration & Schema Management**:
+   - Transaction Types & Statuses
+   - Recurrence Types & Statuses
+   - Notification Types & Statuses
+4. **User Management (`Users.tsx`)**:
+   - Real-time account table connected to `/api/v1/admin/users`.
+   - Search by email, name, and role.
+   - One-click account status toggle (`Suspend` <-> `Activate`).
+5. **Education & Learning Path Management (`EducationManagement.tsx`)**:
+   - Dedicated curriculum manager under **Education & Paths** (`#/education`).
+   - Create, edit, and publish learning paths, chapters/units, interactive lessons, and quiz questions.
+6. **Audit Logs (`Logs.tsx`)**:
+   - Comprehensive system audit trail connected to `/api/v1/admin/audit-logs`.
+   - Action badges, resource IDs, details, actor emails, and client IP addresses.
+
+---
+
+#### 6. Mobile Application (`/mobile`)
+
+##### 6.1 Core Framework & Libraries
+- Flutter 3.x / Dart 3.x.
+- `provider` for state management and theme propagation.
+- `supabase_flutter` for authentication session management.
+- `flutter_secure_storage` and `shared_preferences` for encrypted local credentials and offline caches.
+- `mobile_scanner` for barcode and QR code detection.
+
+##### 6.2 Application Navigation & Screens
+- **Splash & Auth**: Session restoration, login, signup, PIN entry (`pin_entry_screen.dart`).
+- **Dashboard (`HomeScreen`)**:
+  - Total balance card with income/expense monthly summaries.
+  - Horizontal pocket balances bar.
+  - Feature action row: QRIS Pay, Budgets, Aquascape, Recurring.
+  - Transaction history feed with filter chips (All, Income, Expense).
+- **Pocket Management (`PocketScreen`)**:
+  - Pocket overview, total net worth, add/edit/delete dialogs.
+  - Tap-through to `SubpocketDetailScreen` for envelopes and collaboration.
+- **Calendar (`CalendarScreen`)**: Day-by-day cashflow visualization.
+- **Insights (`InsightsScreen`)**: Financial health scores, signal builders, and scoring rule engine.
+- **Settings (`SettingsScreen`)**: Currency symbol selection, Dark/Light theme toggle, and sign out.
+
+---
+
+#### 7. Verification & Build Validation
+
+All three tiers have been compiled and verified with zero errors:
+
+| Tier | Command | Verification Outcome |
+| :--- | :--- | :--- |
+| **Backend** | `mvnw.cmd compile -DskipTests` | **`BUILD SUCCESS`** across all 6 Maven modules |
+| **Frontend** | `npm run build` | **`✓ built in 19.09s`** with zero TypeScript errors |
+| **Mobile** | `flutter test` | **`All tests passed!`** (100% green test suite) |
+
+---
+
+#### 8. Repository Layout & File Manifest
+
+```text
+c:\D\Project\Peggy
+??? backend/
+?   ??? api-gateway/            # Routing, JWT validation, header injection
+?   ??? base-service/           # Auth, RBAC, master data, admin APIs
+?   ??? business-service/       # Pockets, transactions, QRIS, allocations, budgets
+?   ??? event-service/          # Event streaming & notifications
+?   ??? shared-contracts/       # Cross-service DTOs & RPC contracts
+?   ??? pom.xml                 # Root Maven parent descriptor
+??? frontend/
+?   ??? src/
+?   ?   ??? pages/              # Admin pages (Users, Logs, Dashboard, Master Data)
+?   ?   ??? components/         # DataTable, Sidebar, Modal, ConfirmDialog, Cards
+?   ?   ??? stores/             # Zustand stores (Auth, Theme, Master Data)
+?   ?   ??? lib/                # API client, i18n
+?   ??? package.json
+?   ??? vite.config.ts
+??? mobile/
+?   ??? lib/
+?   ?   ??? core/               # Theme, network, offline sync service
+?   ?   ??? data/               # Models (Pocket, Transaction, Category)
+?   ?   ??? domain/             # Services (Transaction, Pocket, QRIS, Scheduler)
+?   ?   ??? presentation/       # Screens (Home, Pocket, Budgets, Aquascape, QRIS)
+?   ??? test/                   # Automated Flutter test suite
+?   ??? pubspec.yaml
+```
 
 ---
 
