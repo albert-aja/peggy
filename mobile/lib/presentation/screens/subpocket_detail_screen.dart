@@ -1,5 +1,6 @@
 import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/category.dart';
@@ -720,10 +721,12 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_currentPocket.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(_currentPocket.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
             Text(
               '${_currentPocket.type.name.toUpperCase()} • ${_currentPocket.formattedBalance}',
               style: const TextStyle(fontSize: 12, color: Colors.white70),
@@ -732,7 +735,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.show_chart),
+            icon: const Icon(Icons.show_chart, color: Colors.white),
             tooltip: 'Balance History & Chart',
             onPressed: () async {
               await Navigator.push(
@@ -748,7 +751,7 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
             },
           ),
           IconButton(
-            icon: const Icon(Icons.fact_check_outlined),
+            icon: const Icon(Icons.fact_check_outlined, color: Colors.white),
             tooltip: 'Reconcile Balance',
             onPressed: () async {
               await Navigator.push(
@@ -765,6 +768,9 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white60,
+          indicatorColor: Colors.white,
           tabs: const [
             Tab(key: ValueKey('pocket_tab_history'), icon: Icon(Icons.receipt_long), text: 'History'),
             Tab(key: ValueKey('pocket_tab_subpockets'), icon: Icon(Icons.pie_chart_outline), text: 'Allocations'),
@@ -788,17 +794,24 @@ class _SubpocketDetailScreenState extends State<SubpocketDetailScreen> with Sing
               children: [
                 // Pocket Cash Flow & Allocation Summary
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
+                    gradient: const LinearGradient(
                       colors: [
-                        Theme.of(context).primaryColor,
-                        Theme.of(context).primaryColor.withValues(alpha: 0.85),
+                        AppColors.primaryNavy,
+                        AppColors.primaryCobalt,
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryNavy.withValues(alpha: 0.25),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: [

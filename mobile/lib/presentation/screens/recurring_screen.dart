@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
 import 'package:peggy/data/models/recurring_transaction.dart';
@@ -537,12 +538,14 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.recurringTitle),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: Text(l10n.recurringTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
         elevation: 0,
         actions: [
           IconButton(
             tooltip: 'Review local recurring patterns',
-            icon: const Icon(Icons.memory),
+            icon: const Icon(Icons.memory, color: Colors.white),
             onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => const LocalPersonalizationScreen())),
           ),
@@ -556,20 +559,23 @@ class _RecurringScreenState extends State<RecurringScreen> {
           ),
           IconButton(
             tooltip: 'Process Due Now',
-            icon: const Icon(Icons.play_circle_outline),
+            icon: const Icon(Icons.play_circle_outline, color: Colors.white),
             onPressed: _processDueNow,
           ),
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _load,
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddDialog,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add),
-        label: Text(l10n.addRecurring),
+        label: Text(l10n.addRecurring, style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

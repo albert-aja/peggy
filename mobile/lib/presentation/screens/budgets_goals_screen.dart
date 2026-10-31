@@ -1,5 +1,6 @@
 import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -954,13 +955,15 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Budgets & Goals'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: const Text('Budgets & Goals', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
         actions: [
           IconButton(
             tooltip: _personalizedOrder
                 ? 'Restore original ordering'
                 : 'Order by repeated saved choices',
-            icon: Icon(_personalizedOrder ? Icons.sort : Icons.sort_by_alpha),
+            icon: Icon(_personalizedOrder ? Icons.sort : Icons.sort_by_alpha, color: Colors.white),
             onPressed: () async {
               await _loadChoiceOrder();
               if (mounted) setState(() => _personalizedOrder = !_personalizedOrder);
@@ -968,7 +971,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
           ),
           IconButton(
             tooltip: 'Local patterns and memory',
-            icon: const Icon(Icons.memory),
+            icon: const Icon(Icons.memory, color: Colors.white),
             onPressed: () async {
               await Navigator.push(context, MaterialPageRoute<void>(
                   builder: (_) => const LocalPersonalizationScreen()));
@@ -977,7 +980,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
           ),
           IconButton(
             tooltip: 'Zero-Base Envelope Wizard',
-            icon: const Icon(Icons.auto_awesome_mosaic_rounded),
+            icon: const Icon(Icons.auto_awesome_mosaic_rounded, color: Colors.white),
             onPressed: () async {
               final monthKey = DateFormat('yyyy-MM').format(_selectedMonth);
               await Navigator.push(
@@ -991,18 +994,21 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
           ),
           if (isBudgetsTab)
             IconButton(
-              icon: const Icon(Icons.file_download_outlined),
+              icon: const Icon(Icons.file_download_outlined, color: Colors.white),
               tooltip: 'Export Report (CSV)',
               onPressed: _showReportDialog,
             ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
             tooltip: isBudgetsTab ? 'Set Budget' : 'Add to Wishlist',
             onPressed: () => isBudgetsTab ? _showSetBudgetDialog() : _showAddGoalDialog(),
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white60,
+          indicatorColor: Colors.white,
           tabs: const [
             Tab(icon: Icon(Icons.pie_chart), text: 'Category Budgets'),
             Tab(icon: Icon(Icons.bookmark_added_outlined), text: 'Savings Goals'),
@@ -1162,81 +1168,78 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
     final purchased = _goalService.purchasedCount;
     final formatter = NumberFormat('#,###');
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [
-              Colors.deepPurple.withValues(alpha: 0.10),
-              Colors.blue.withValues(alpha: 0.05),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Row(
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.stars, color: AppColors.primaryNavy, size: 20),
+                  SizedBox(width: 8),
+                  Text('Wishlist & Goals Portfolio', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.primaryNavy)),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.incomeGreen.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$purchased Bought',
+                  style: const TextStyle(color: AppColors.incomeGreen, fontWeight: FontWeight.bold, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.stars, color: Colors.deepPurple, size: 20),
-                    SizedBox(width: 8),
-                    Text('Wishlist & Goals Portfolio', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    const Text('Total Wishlist Target', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$symbol ${formatter.format(totalWishlist)}',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.teal.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$purchased Bought',
-                    style: const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold, fontSize: 11),
-                  ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Virtually Allocated', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$symbol ${formatter.format(totalAllocated)}',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryBlue),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Total Wishlist Target', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$symbol ${formatter.format(totalWishlist)}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Virtually Allocated', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$symbol ${formatter.format(totalAllocated)}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.blueAccent),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1573,16 +1576,24 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
     final isCurrent = _selectedMonth.year == DateTime.now().year && _selectedMonth.month == DateTime.now().month;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(Icons.chevron_left, color: AppColors.primaryNavy),
             onPressed: _prevMonth,
           ),
           InkWell(
@@ -1594,17 +1605,17 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
                 children: [
                   Text(
                     format.format(_selectedMonth),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.primaryNavy),
                   ),
                   if (isCurrent) ...[
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.15),
+                        color: AppColors.primaryBlue.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text('Current', style: TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)),
+                      child: const Text('Current', style: TextStyle(color: AppColors.primaryBlue, fontSize: 10, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ],
@@ -1612,7 +1623,7 @@ class _BudgetGoalScreenState extends State<BudgetGoalScreen> with SingleTickerPr
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(Icons.chevron_right, color: AppColors.primaryNavy),
             onPressed: _nextMonth,
           ),
         ],

@@ -4,6 +4,7 @@ enum ExportFormat {
   csv,
   pdf,
   excel,
+  json,
 }
 
 extension ExportFormatExt on ExportFormat {
@@ -15,6 +16,8 @@ extension ExportFormatExt on ExportFormat {
         return 'PDF Bank Statement';
       case ExportFormat.excel:
         return 'Excel Workbook (.xlsx)';
+      case ExportFormat.json:
+        return 'JSON Data';
     }
   }
 
@@ -26,6 +29,8 @@ extension ExportFormatExt on ExportFormat {
         return 'pdf';
       case ExportFormat.excel:
         return 'xlsx';
+      case ExportFormat.json:
+        return 'json';
     }
   }
 
@@ -37,6 +42,8 @@ extension ExportFormatExt on ExportFormat {
         return 'application/pdf';
       case ExportFormat.excel:
         return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      case ExportFormat.json:
+        return 'application/json';
     }
   }
 }

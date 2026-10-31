@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
@@ -133,23 +134,28 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.financialHealth),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: Text(
+          l10n.financialHealth,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+        ),
         elevation: 0,
         actions: [
           IconButton(
             tooltip: 'Spending by #Tag',
-            icon: const Icon(Icons.tag),
+            icon: const Icon(Icons.tag, color: Colors.white),
             onPressed: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => TagReportScreen(txService: _service),
             )),
           ),
           IconButton(
             tooltip: 'Device-local patterns and memory',
-            icon: const Icon(Icons.memory),
+            icon: const Icon(Icons.memory, color: Colors.white),
             onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => const LocalPersonalizationScreen())),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _load),
         ],
       ),
       body: _isLoading
@@ -303,36 +309,63 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  Card(
+                  Container(
                     margin: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.cardBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
                     child: ListTile(
-                      leading: const Icon(Icons.event_available_outlined, color: Colors.teal),
-                      title: const Text('Future Balance & Purchase Planner'),
-                      subtitle: const Text('Project dated balances and compare purchase timing.'),
-                      trailing: const Icon(Icons.chevron_right),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryNavy.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.event_available_outlined, color: AppColors.primaryNavy),
+                      ),
+                      title: const Text(
+                        'Future Balance & Purchase Planner',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        'Project dated balances and compare purchase timing.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const FuturePlannerScreen()),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   // What-If Simulation Action Card
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.teal.shade800, Colors.teal.shade600],
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primaryNavy, AppColors.primaryCobalt],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.teal.withOpacity(0.2),
-                            blurRadius: 10,
+                            color: AppColors.primaryNavy.withValues(alpha: 0.25),
+                            blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
                         ],
@@ -342,12 +375,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.auto_graph_rounded, color: Colors.white, size: 22),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,7 +389,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                   'What-If Simulator',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 14,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -364,7 +397,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                 Text(
                                   'Simulate budget trims, inflation, and cash shocks.',
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(0.85),
+                                    color: Colors.white.withValues(alpha: 0.8),
                                     fontSize: 11,
                                   ),
                                 ),
@@ -375,10 +408,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.white,
-                              foregroundColor: Colors.teal.shade800,
+                              foregroundColor: AppColors.primaryNavy,
+                              elevation: 0,
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
                             onPressed: () {
@@ -443,21 +477,39 @@ class _MonthSelector extends StatelessWidget {
     final isCurrentMonth = month.year == DateTime.now().year &&
         month.month == DateTime.now().month;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          IconButton(icon: const Icon(Icons.chevron_left), onPressed: onPrev),
-          Text(
-            DateFormat('MMMM yyyy').format(month),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right),
-            onPressed: isCurrentMonth ? null : onNext,
-            color: isCurrentMonth ? Colors.grey[300] : null,
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.cardBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left, color: AppColors.primaryNavy),
+              onPressed: onPrev,
+            ),
+            Text(
+              DateFormat('MMMM yyyy').format(month),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaryNavy),
+            ),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: isCurrentMonth ? null : onNext,
+              color: isCurrentMonth ? Colors.grey[300] : AppColors.primaryNavy,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -474,10 +526,10 @@ class _ScoreCard extends StatelessWidget {
 
   Color get _levelColor {
     switch (level) {
-      case 1: return Colors.green;
+      case 1: return AppColors.incomeGreen;
       case 2: return Colors.lightGreen;
       case 3: return Colors.orange;
-      default: return Colors.red;
+      default: return AppColors.expenseRed;
     }
   }
 
@@ -492,46 +544,59 @@ class _ScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Text(
-              l10n.financialHealth,
-              style: Theme.of(context).textTheme.titleMedium,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            l10n.financialHealth,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryNavy,
             ),
-            const SizedBox(height: 16),
-            RepaintBoundary(
-              child: CustomPaint(
-                size: const Size(160, 90),
-                painter: _GaugePainter(score: score, color: _levelColor),
+          ),
+          const SizedBox(height: 16),
+          RepaintBoundary(
+            child: CustomPaint(
+              size: const Size(160, 90),
+              painter: _GaugePainter(score: score, color: _levelColor),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: _levelColor.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              _levelLabel,
+              style: TextStyle(
+                color: _levelColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
               ),
             ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: BoxDecoration(
-                color: _levelColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                _levelLabel,
-                style: TextStyle(
-                  color: _levelColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Score: ${(score * 100).toStringAsFixed(0)} / 100',
-              style: TextStyle(color: Colors.grey[500], fontSize: 12),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Score: ${(score * 100).toStringAsFixed(0)} / 100',
+            style: TextStyle(color: Colors.grey[500], fontSize: 12),
+          ),
+        ],
       ),
     );
   }
@@ -655,16 +720,30 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(height: 6),
           Text(label, style: TextStyle(color: Colors.grey[600], fontSize: 11)),
           const SizedBox(height: 2),
           Text(
@@ -1252,4 +1331,3 @@ class _SpendingTrendChartState extends State<_SpendingTrendChart> {
     );
   }
 }
-

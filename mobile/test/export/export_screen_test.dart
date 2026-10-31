@@ -37,6 +37,7 @@ void main() {
           type: TransactionType.expense,
           category: 'Utilities',
           date: DateTime.now(),
+          attachmentUrl: 'receipt.jpg',
         ),
       );
 
@@ -74,6 +75,7 @@ void main() {
       expect(find.text('PDF Statement'), findsNWidgets(2)); // tab + card
       expect(find.text('Excel (.xlsx)'), findsOneWidget);
       expect(find.text('CSV Data'), findsOneWidget);
+      expect(find.text('JSON Data'), findsOneWidget);
 
       // Check period chips
       expect(find.text('This Month'), findsOneWidget);
@@ -86,6 +88,12 @@ void main() {
       expect(find.text('Total Outflow'), findsOneWidget);
       expect(find.text('Net Cashflow'), findsOneWidget);
       expect(find.text('Savings Rate'), findsOneWidget);
+
+      expect(find.text('EXPORT COVERAGE'), findsOneWidget);
+      expect(find.text('Transactions'), findsOneWidget);
+      expect(find.text('1 receipt of 2 transactions'), findsOneWidget);
+      expect(find.text('Covered pockets (1)'), findsOneWidget);
+      expect(find.text('Main Wallet'), findsOneWidget);
 
       // Check export buttons
       expect(find.text('Copy CSV Data to Clipboard'), findsOneWidget);
@@ -103,6 +111,28 @@ void main() {
       expect(find.text('e-Statement'), findsOneWidget);
       expect(find.text('Cryptographically Certified'), findsOneWidget);
       expect(find.text('Itemized Ledger (2 Records)'), findsOneWidget);
+    });
+
+    testWidgets('JSON export can be selected after reviewing coverage', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('JSON Data'));
+      await tester.pumpAndSettle();
+      expect(find.text('EXPORT COVERAGE'), findsOneWidget);
+      expect(find.text('Generate & Export JSON Data'), findsOneWidget);
+
+      await tester.tap(find.text('Generate & Export JSON Data'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(find.text('JSON Data Ready'), findsOneWidget);
+      expect(find.text('Records: 2 transactions'), findsOneWidget);
     });
 
     testWidgets('Switching tabs to CSV Raw Data displays text view', (tester) async {

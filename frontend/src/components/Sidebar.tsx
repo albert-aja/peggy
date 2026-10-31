@@ -13,10 +13,8 @@ import {
   FileSearch,
   FolderKanban,
   Radio,
-  Moon,
-  Sun,
   ChevronDown,
-  CircleSmall,
+  Circle,
   Server,
   Activity,
   Clock,
@@ -28,9 +26,12 @@ import {
   Timer,
   Sliders,
   Package,
+  LayoutDashboard,
+  Search,
+  Wallet,
   LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/utils";
 import type { Admin } from "../stores/authStore";
@@ -47,6 +48,18 @@ interface NavItem {
 
 const groupedNav: { titleKey: string; items: NavItem[] }[] = [
   {
+    titleKey: "sidebar.groups.overview",
+    items: [
+      {
+        id: "dashboard",
+        label: "Dashboard",
+        labelKey: "dashboard.title",
+        href: "#/",
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
     titleKey: "sidebar.groups.configuration",
     items: [
       {
@@ -58,66 +71,66 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
             id: "categories",
             labelKey: "menu.categories",
             href: "#/masterdata/categories",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "subcategories",
             labelKey: "menu.subcategories",
             href: "#/masterdata/subcategories",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "institutions",
             labelKey: "menu.institutions",
             href: "#/masterdata/institutions",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "masterdata-requests",
             labelKey: "menu.masterDataRequests",
             href: "#/masterdata/requests",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "masterdata-version-history",
             label: "Version History",
             href: "#/masterdata/version-history",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "currencies",
             labelKey: "menu.currencies",
             href: "#/masterdata/currencies",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "countries",
             labelKey: "menu.countries",
             href: "#/masterdata/countries",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "pocket-types",
             labelKey: "menu.pocketTypes",
             href: "#/masterdata/pocket-types",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "merchant-data",
             labelKey: "menu.merchants",
-            icon: CircleSmall,
+            icon: Circle,
             items: [
               {
                 id: "merchants",
                 labelKey: "menu.merchants",
                 href: "#/masterdata/merchants",
-                icon: CircleSmall,
+                icon: Circle,
               },
               {
                 id: "merchant-tags",
                 labelKey: "menu.merchantTags",
                 href: "#/masterdata/merchant-tags",
-                icon: CircleSmall,
+                icon: Circle,
               },
             ],
           },
@@ -131,19 +144,19 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
           {
             id: "transaction-enums",
             labelKey: "menu.transaction",
-            icon: CircleSmall,
+            icon: Circle,
             items: [
               {
                 id: "transaction-types",
                 labelKey: "menu.transactionTypes",
                 href: "#/enums/transaction-types",
-                icon: CircleSmall,
+                icon: Circle,
               },
               {
                 id: "transaction-statuses",
                 labelKey: "menu.transactionStatuses",
                 href: "#/enums/transaction-statuses",
-                icon: CircleSmall,
+                icon: Circle,
               },
             ],
           },
@@ -151,43 +164,43 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
             id: "recurrence-types",
             labelKey: "menu.recurrenceTypes",
             href: "#/enums/recurrence-types",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "institution-types",
             labelKey: "menu.institutionTypes",
             href: "#/enums/institution-types",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "notification-types",
             labelKey: "menu.notificationTypes",
             href: "#/enums/notification-types",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "category-types",
             labelKey: "menu.categoryTypes",
             href: "#/enums/category-types",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "recurring-statuses",
             labelKey: "menu.recurringStatuses",
             href: "#/enums/recurring-statuses",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "notification-statuses",
             labelKey: "menu.notificationStatuses",
             href: "#/enums/notification-statuses",
-            icon: CircleSmall,
+            icon: Circle,
           },
           {
             id: "enum-group",
             labelKey: "menu.enumGroup",
             href: "#/enums/enum-group",
-            icon: CircleSmall,
+            icon: Circle,
           },
         ],
       },
@@ -369,42 +382,50 @@ function NavItemComponent({
   const { t } = useTranslation();
   const Icon = item.icon;
   const hasChildren = !!item.items?.length;
-  const iconSize = depth === 0 ? 20 : 18;
+  const itemLabel = item.label ?? (item.labelKey ? t(item.labelKey) : "");
 
   if (hasChildren) {
     const isItemOpen = !!openItems[item.id!];
     return (
-      <div>
+      <div className="space-y-0.5">
         <button
+          type="button"
           onClick={() => toggleItem(item.id!)}
-          className="flex items-center gap-3 w-full px-4 py-2 rounded-md text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-colors justify-between"
+          className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors justify-between cursor-pointer"
         >
-          <span className="flex items-center gap-3">
-            {Icon && <Icon size={iconSize} />}
-            <span>{item.label ?? (item.labelKey ? t(item.labelKey) : "")}</span>
+          <span className="flex items-center gap-2.5 min-w-0">
+            {Icon && (
+              <Icon
+                size={depth === 0 ? 15 : 6}
+                className={depth === 0 ? "shrink-0 text-muted-foreground/80" : "shrink-0 opacity-40"}
+              />
+            )}
+            <span className="truncate">{itemLabel}</span>
           </span>
           <ChevronDown
-            size={14}
+            size={13}
             className={cn(
-              "transition-transform",
+              "text-muted-foreground/60 transition-transform shrink-0",
               isItemOpen ? "rotate-180" : "",
             )}
           />
         </button>
-        <div className={cn(isItemOpen ? "space-y-1 pl-4" : "hidden")}>
-          {item.items!.map((sub) => (
-            <NavItemComponent
-              key={sub.id ?? sub.href}
-              item={sub}
-              active={active}
-              setActive={setActive}
-              setOpen={setOpen}
-              openItems={openItems}
-              toggleItem={toggleItem}
-              depth={depth + 1}
-            />
-          ))}
-        </div>
+        {isItemOpen && (
+          <div className="space-y-0.5 pl-3 border-l border-border/40 ml-4 my-0.5">
+            {item.items!.map((sub) => (
+              <NavItemComponent
+                key={sub.id ?? sub.href}
+                item={sub}
+                active={active}
+                setActive={setActive}
+                setOpen={setOpen}
+                openItems={openItems}
+                toggleItem={toggleItem}
+                depth={depth + 1}
+              />
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -418,14 +439,29 @@ function NavItemComponent({
         setOpen(false);
       }}
       className={cn(
-        "flex items-center gap-3 px-4 py-2 rounded-md text-sm transition-colors",
+        "flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer",
         isActive
-          ? "bg-primary text-primary-foreground"
-          : "text-foreground hover:bg-accent hover:text-accent-foreground",
+          ? "bg-primary/10 text-primary font-semibold shadow-2xs dark:bg-primary/15"
+          : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
       )}
     >
-      {Icon && <Icon size={iconSize} />}
-      <span>{item.label ?? (item.labelKey ? t(item.labelKey) : "")}</span>
+      {Icon && (
+        <Icon
+          size={depth === 0 ? 15 : 6}
+          className={cn(
+            "shrink-0",
+            isActive
+              ? "text-primary"
+              : depth === 0
+              ? "text-muted-foreground/80"
+              : "opacity-40",
+          )}
+        />
+      )}
+      <span className="truncate">{itemLabel}</span>
+      {isActive && (
+        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+      )}
     </a>
   );
 }
@@ -438,8 +474,11 @@ interface SidebarProps {
 export function Sidebar({ onSignOut, admin }: SidebarProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(true);
-  const [active, setActive] = useState("#/");
-  const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
+  const [active, setActive] = useState(window.location.hash || "#/");
+  const [openItems, setOpenItems] = useState<Record<string, boolean>>({
+    "master-data": true,
+  });
+  const [filterText, setFilterText] = useState("");
 
   const toggleLanguage = () => {
     const next = i18n.language === "en" ? "id" : "en";
@@ -451,84 +490,205 @@ export function Sidebar({ onSignOut, admin }: SidebarProps) {
     setOpenItems((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  // Flattened search for filter
+  const allLeafItems = useMemo(() => {
+    const leaves: { group: string; item: NavItem }[] = [];
+    const extract = (groupTitle: string, items: NavItem[]) => {
+      for (const item of items) {
+        if (item.items && item.items.length) {
+          extract(groupTitle, item.items);
+        } else if (item.href) {
+          leaves.push({ group: groupTitle, item });
+        }
+      }
+    };
+    for (const g of groupedNav) {
+      extract(t(g.titleKey), g.items);
+    }
+    return leaves;
+  }, [t]);
+
+  const filteredLeaves = useMemo(() => {
+    if (!filterText.trim()) return null;
+    const lower = filterText.toLowerCase().trim();
+    return allLeafItems.filter((entry) => {
+      const label = entry.item.label ?? (entry.item.labelKey ? t(entry.item.labelKey) : "");
+      return label.toLowerCase().includes(lower) || entry.group.toLowerCase().includes(lower);
+    });
+  }, [allLeafItems, filterText, t]);
+
   return (
     <>
-      {/* Mobile Toggle */}
+      {/* Mobile Toggle Button */}
       <button
         onClick={() => setOpen(!open)}
-        className="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-md bg-background border border-border"
+        className="fixed top-3 left-3 z-50 lg:hidden p-2 rounded-lg bg-card border border-border/70 shadow-xs cursor-pointer text-foreground"
+        aria-label="Toggle navigation menu"
       >
-        {open ? <X size={20} /> : <Menu size={20} />}
+        {open ? <X size={18} /> : <Menu size={18} />}
       </button>
 
-      {/* Sidebar */}
+      {/* Sidebar Container */}
       <aside
         className={cn(
-          "fixed left-0 top-0 h-full w-64 bg-card border-r border-border transition-transform duration-300 lg:translate-x-0 flex flex-col",
+          "fixed left-0 top-0 h-full w-64 bg-card/95 backdrop-blur-md border-r border-border/60 transition-transform duration-200 lg:translate-x-0 flex flex-col z-40 select-none shadow-xs",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="p-6 border-b border-border">
-          <h1 className="text-2xl font-bold">Peggy</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("sidebar.adminPanel")}
-          </p>
+        {/* Brand Header */}
+        <div className="px-5 py-4 border-b border-border/50 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 text-white shadow-xs">
+              <Wallet size={16} />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 leading-none">
+                <span className="font-bold tracking-tight text-base text-foreground font-baloo">
+                  Peggy
+                </span>
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-primary/10 text-primary border border-primary/20 leading-none">
+                  ADMIN
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+                Money Management Hub
+              </p>
+            </div>
+          </div>
         </div>
 
-        <nav className="space-y-4 px-4 py-4 flex-1 overflow-y-auto sidebar-scrollbar">
-          {groupedNav.map((group) => (
-            <div key={group.titleKey} className="space-y-2">
-              <div className="px-4 text-xs font-semibold text-muted-foreground">
-                {t(group.titleKey)}
+        {/* Quick Menu Filter */}
+        <div className="px-3 pt-3 pb-1">
+          <div className="relative flex items-center">
+            <Search size={13} className="absolute left-2.5 text-muted-foreground/60 pointer-events-none" />
+            <input
+              type="text"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="Quick filter menu..."
+              className="w-full bg-muted/40 hover:bg-muted/60 focus:bg-background border border-border/60 rounded-lg pl-8 pr-7 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors"
+            />
+            {filterText && (
+              <button
+                type="button"
+                onClick={() => setFilterText("")}
+                className="absolute right-2 text-muted-foreground/60 hover:text-foreground p-0.5 rounded"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Navigation List */}
+        <nav className="space-y-4 px-3 py-2 flex-1 overflow-y-auto sidebar-scrollbar">
+          {filteredLeaves ? (
+            <div className="space-y-1">
+              <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                Matches ({filteredLeaves.length})
               </div>
-              <div className="space-y-1">
-                {group.items.map((item) => (
-                  <NavItemComponent
-                    key={item.id ?? item.href}
-                    item={item}
-                    active={active}
-                    setActive={setActive}
-                    setOpen={setOpen}
-                    openItems={openItems}
-                    toggleItem={toggleItem}
-                  />
-                ))}
-              </div>
+              {filteredLeaves.map(({ group, item }) => {
+                const isActive = active === item.href;
+                const Icon = item.icon || Circle;
+                const label = item.label ?? (item.labelKey ? t(item.labelKey) : "");
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      setActive(item.href || "#/");
+                      setOpen(false);
+                      setFilterText("");
+                    }}
+                    className={cn(
+                      "flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                      isActive
+                        ? "bg-primary/10 text-primary font-semibold shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50",
+                    )}
+                  >
+                    <Icon size={14} className={isActive ? "text-primary" : "text-muted-foreground/80"} />
+                    <div className="flex flex-col min-w-0">
+                      <span className="truncate">{label}</span>
+                      <span className="text-[9px] text-muted-foreground/60 truncate uppercase font-mono">
+                        {group}
+                      </span>
+                    </div>
+                  </a>
+                );
+              })}
             </div>
-          ))}
+          ) : (
+            groupedNav.map((group) => (
+              <div key={group.titleKey} className="space-y-1">
+                <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                  {t(group.titleKey)}
+                </div>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <NavItemComponent
+                      key={item.id ?? item.href}
+                      item={item}
+                      active={active}
+                      setActive={setActive}
+                      setOpen={setOpen}
+                      openItems={openItems}
+                      toggleItem={toggleItem}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
         </nav>
 
-        <div className="p-4 border-t border-border space-y-2">
-          {/* Language Toggle */}
+        {/* Footer Settings & Account */}
+        <div className="p-3 border-t border-border/50 space-y-2 bg-card/60">
+          {/* Language Toggle Pill */}
           <button
+            type="button"
             onClick={toggleLanguage}
-            className="flex items-center gap-3 w-full px-4 py-2 rounded-md text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            className="flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
           >
-            <Globe size={16} />
-            <span>
+            <Globe size={14} className="shrink-0" />
+            <span className="truncate">
               {i18n.language === "en" ? "English" : "Bahasa Indonesia"}
             </span>
-            <span className="ml-auto text-xs text-muted-foreground font-mono">
+            <span className="ml-auto text-[10px] text-muted-foreground font-mono font-bold uppercase">
               {i18n.language === "en" ? "EN" : "ID"}
             </span>
           </button>
 
-          {/* Sleek Theme Toggle */}
+          {/* Theme Toggle Component */}
           <ThemeToggle variant="sidebar" />
 
+          {/* User Profile Card */}
           {admin && (
-            <p className="text-xs text-muted-foreground truncate px-1">
-              {admin.username}
-            </p>
-          )}
-          {onSignOut && (
-            <button
-              onClick={onSignOut}
-              className="flex items-center gap-3 w-full px-4 py-2 rounded-md text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              <LogOut size={16} />
-              {t("sidebar.signOut")}
-            </button>
+            <div className="pt-2 border-t border-border/40 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary text-[11px] font-bold shrink-0">
+                  {admin.username ? admin.username.charAt(0).toUpperCase() : "A"}
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="text-xs font-medium text-foreground truncate max-w-[110px]">
+                    {admin.username}
+                  </span>
+                  <span className="text-[9px] text-muted-foreground font-mono uppercase">
+                    Admin
+                  </span>
+                </div>
+              </div>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                  title={t("sidebar.signOut")}
+                >
+                  <LogOut size={14} />
+                </button>
+              )}
+            </div>
           )}
         </div>
       </aside>
@@ -536,7 +696,7 @@ export function Sidebar({ onSignOut, admin }: SidebarProps) {
       {/* Mobile Overlay */}
       {open && (
         <div
-          className="fixed inset-0 bg-black/50 lg:hidden"
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}

@@ -308,12 +308,12 @@ export function VirtualDataTable<T extends { id?: string | number }>({
       {/* Virtual Scroll Table Viewport */}
       <div
         ref={parentRef}
-        className="border border-border rounded-lg overflow-auto relative bg-card shadow-xs"
+        className="border border-border/60 rounded-xl overflow-auto relative bg-card shadow-2xs"
         style={{ height: typeof height === "number" ? `${height}px` : height }}
       >
         <table className="w-full text-sm border-collapse min-w-[720px]">
           {/* Sticky Header */}
-          <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs border-b border-border shadow-xs">
+          <thead className="sticky top-0 z-20 bg-muted/90 backdrop-blur-md border-b border-border/60 shadow-2xs">
             <tr>
               {columns.map((column) => {
                 const headerAlign =

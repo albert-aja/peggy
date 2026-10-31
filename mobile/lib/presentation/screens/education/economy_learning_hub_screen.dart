@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/domain/education/models/course_model.dart';
 import 'package:peggy/domain/education/models/economy_concept_model.dart';
@@ -55,9 +56,10 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
         final progress = LearningProgressService();
 
         return Scaffold(
-          backgroundColor: const Color(0xFF0C131F),
+          backgroundColor: AppColors.surfaceSoft,
           appBar: AppBar(
-            backgroundColor: const Color(0xFF101926),
+            backgroundColor: AppColors.primaryNavy,
+            foregroundColor: Colors.white,
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
@@ -110,7 +112,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                 },
               ),
               IconButton(
-                icon: const Icon(Icons.newspaper_rounded, color: Colors.tealAccent, size: 20),
+                icon: const Icon(Icons.newspaper_rounded, color: Colors.white, size: 20),
                 tooltip: 'Live Economy News',
                 onPressed: () {
                   Navigator.push(
@@ -131,17 +133,17 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
               ),
               // DLC settings button
               IconButton(
-                icon: const Icon(Icons.tune, color: Colors.white70, size: 20),
+                icon: const Icon(Icons.tune, color: Colors.white, size: 20),
                 tooltip: 'DLC Manager',
                 onPressed: widget.onOpenDlcManager,
               ),
             ],
             bottom: TabBar(
               controller: _tabController,
-              indicatorColor: Colors.tealAccent,
+              indicatorColor: Colors.white,
               indicatorWeight: 3,
-              labelColor: Colors.tealAccent,
-              unselectedLabelColor: Colors.white54,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white60,
               labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
               tabs: const [
                 Tab(icon: Icon(Icons.school, size: 20), text: 'Courses'),
@@ -234,7 +236,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                   final isPreviousCompleted = lIdx == 0 || progress.isLessonCompleted(unit.lessons[lIdx - 1].id);
                   final isLocked = !isPreviousCompleted && !isCompleted;
 
-                  Color nodeColor = const Color(0xFF263238);
+                  Color nodeColor = const Color(0xFFCBD5E1);
                   if (isCompleted) {
                     nodeColor = Colors.amber;
                   } else if (!isLocked) {
@@ -272,7 +274,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: nodeColor.withValues(alpha: 0.45),
+                                    color: nodeColor.withValues(alpha: 0.35),
                                     blurRadius: 10,
                                     offset: const Offset(0, 4),
                                   ),
@@ -287,13 +289,13 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                               style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isLocked ? Colors.white38 : Colors.white,
+                                color: isLocked ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '+${lesson.xpReward} XP',
-                              style: GoogleFonts.inter(fontSize: 10, color: Colors.amberAccent),
+                              style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFD97706), fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -304,7 +306,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                           height: 32,
                           margin: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
-                            color: isCompleted ? Colors.amber : Colors.white12,
+                            color: isCompleted ? Colors.amber : const Color(0xFFE2E8F0),
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
@@ -336,17 +338,21 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: TextField(
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+            style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14),
             decoration: InputDecoration(
               hintText: 'Search concepts, terms & definitions...',
-              hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
-              prefixIcon: const Icon(Icons.search, color: Colors.tealAccent, size: 20),
+              hintStyle: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: AppColors.primaryNavy, size: 20),
               filled: true,
-              fillColor: const Color(0xFF131D2B),
+              fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
+                borderSide: const BorderSide(color: AppColors.cardBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.cardBorder),
               ),
             ),
             onChanged: (val) => setState(() => _encyclopediaSearch = val),
@@ -365,10 +371,13 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                 child: ChoiceChip(
                   label: Text(cat),
                   selected: isSelected,
-                  selectedColor: Colors.tealAccent,
-                  backgroundColor: const Color(0xFF14202F),
+                  selectedColor: AppColors.primaryNavy,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: isSelected ? AppColors.primaryNavy : AppColors.cardBorder,
+                  ),
                   labelStyle: GoogleFonts.inter(
-                    color: isSelected ? Colors.black87 : Colors.white70,
+                    color: isSelected ? Colors.white : const Color(0xFF475569),
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     fontSize: 12,
                   ),
@@ -386,11 +395,18 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
             final count = _notesService.notes.length;
             return Container(
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF142236),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.25)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.cardBorder),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: InkWell(
                 onTap: () {
@@ -403,21 +419,21 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                 },
                 child: Row(
                   children: [
-                    const Icon(Icons.bookmark_added_rounded, color: Colors.amberAccent, size: 18),
-                    const SizedBox(width: 8),
+                    const Icon(Icons.bookmark_added_rounded, color: Color(0xFFD97706), size: 20),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         count > 0
                             ? '$count Concepts Bookmarked to Financial Notes'
                             : 'Personal Financial Notes (0 Bookmarks)',
                         style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 12.5,
+                          color: const Color(0xFF0F172A),
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 12),
+                    const Icon(Icons.arrow_forward_ios, color: Color(0xFF94A3B8), size: 12),
                   ],
                 ),
               ),
@@ -436,11 +452,18 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
               final c = filteredConcepts[idx];
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF121B28),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white10),
+                  border: Border.all(color: AppColors.cardBorder),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x06000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(14),
@@ -450,7 +473,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                         child: Text(
                           c.title,
                           style: GoogleFonts.inter(
-                            color: Colors.white,
+                            color: const Color(0xFF0F172A),
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -459,14 +482,14 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.blueAccent.withValues(alpha: 0.15),
+                          color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           c.category,
                           style: GoogleFonts.inter(
-                            color: Colors.lightBlueAccent,
-                            fontSize: 10,
+                            color: AppColors.primaryBlue,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -479,7 +502,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                       c.shortDescription,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 12.5, height: 1.35),
+                      style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12.5, height: 1.35),
                     ),
                   ),
                   trailing: Row(
@@ -493,7 +516,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                           return IconButton(
                             icon: Icon(
                               isSpeaking ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
-                              color: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
+                              color: isSpeaking ? const Color(0xFFD97706) : AppColors.primaryBlue,
                               size: 20,
                             ),
                             tooltip: 'Pronounce Term',
@@ -516,7 +539,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                           return IconButton(
                             icon: Icon(
                               isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                              color: isBookmarked ? Colors.amberAccent : Colors.white38,
+                              color: isBookmarked ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
                               size: 20,
                             ),
                             tooltip: 'Bookmark Concept',
@@ -530,7 +553,7 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                           );
                         },
                       ),
-                      const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+                      const Icon(Icons.arrow_forward_ios, color: Color(0xFF94A3B8), size: 12),
                     ],
                   ),
                   onTap: () {
@@ -560,17 +583,21 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: TextField(
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+            style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14),
             decoration: InputDecoration(
               hintText: 'Search historical crises, bubbles, and shocks...',
-              hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
-              prefixIcon: const Icon(Icons.search, color: Colors.purpleAccent, size: 20),
+              hintStyle: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
+              prefixIcon: const Icon(Icons.search, color: AppColors.primaryNavy, size: 20),
               filled: true,
-              fillColor: const Color(0xFF131D2B),
+              fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
+                borderSide: const BorderSide(color: AppColors.cardBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppColors.cardBorder),
               ),
             ),
             onChanged: (val) => setState(() => _eventSearch = val),
@@ -587,23 +614,30 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF121B28),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white10),
+                  border: Border.all(color: AppColors.cardBorder),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x06000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(14),
                   leading: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.amberAccent.withValues(alpha: 0.15),
+                      color: const Color(0xFFFEF3C7),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
                     ),
                     child: Text(
                       e.timeSpanText,
                       style: GoogleFonts.inter(
-                        color: Colors.amberAccent,
+                        color: const Color(0xFFD97706),
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -611,16 +645,16 @@ class _EconomyLearningHubScreenState extends State<EconomyLearningHubScreen>
                   ),
                   title: Text(
                     e.title,
-                    style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                    style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       '${e.category} • ${e.geographicScope}',
-                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                      style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                     ),
                   ),
-                  trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14),
+                  trailing: const Icon(Icons.arrow_forward_ios, color: Color(0xFF94A3B8), size: 14),
                   onTap: () {
                     Navigator.push(
                       context,

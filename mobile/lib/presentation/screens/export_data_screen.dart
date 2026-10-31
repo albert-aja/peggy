@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/export_models.dart';
 import 'package:peggy/domain/services/export_service.dart';
+import 'package:peggy/domain/services/pocket_service.dart';
 import 'package:peggy/domain/services/transaction_service.dart';
 import 'package:peggy/domain/services/subscription_service.dart';
 import 'package:peggy/presentation/widgets/pro_feature_gate_sheet.dart';
@@ -91,7 +92,9 @@ class _ExportDataScreenState extends State<ExportDataScreen> with SingleTickerPr
   }
 
   void _generateExportResult() {
-    if (_selectedFormat == ExportFormat.csv) {
+    if (_selectedFormat == ExportFormat.json) {
+      _lastExportResult = _exportService.generateJsonExport(filter: _currentFilter);
+    } else if (_selectedFormat == ExportFormat.csv) {
       _lastExportResult = _exportService.generateCsvExport(filter: _currentFilter);
     } else if (_selectedFormat == ExportFormat.pdf) {
       _lastExportResult = _exportService.generatePdfStatement(filter: _currentFilter);
@@ -273,39 +276,47 @@ class _ExportDataScreenState extends State<ExportDataScreen> with SingleTickerPr
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.grey),
         ),
         const SizedBox(height: 8),
-        Row(
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.65,
           children: [
-            Expanded(
-              child: _buildFormatCard(
+            _buildFormatCard(
+                format: ExportFormat.json,
+                title: 'JSON Data',
+                subtitle: 'Portable Transaction Data',
+                icon: Icons.data_object,
+                color: Colors.indigo,
+              ),
+            _buildFormatCard(
                 format: ExportFormat.pdf,
                 title: 'PDF Statement',
                 subtitle: 'Official Bank e-Statement',
                 icon: Icons.picture_as_pdf,
                 color: Colors.redAccent,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildFormatCard(
+            _buildFormatCard(
                 format: ExportFormat.excel,
                 title: 'Excel (.xlsx)',
                 subtitle: 'Multi-Sheet Workbook',
                 icon: Icons.grid_on,
                 color: Colors.green,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildFormatCard(
+            _buildFormatCard(
                 format: ExportFormat.csv,
                 title: 'CSV Data',
                 subtitle: 'Raw Spreadsheet Data',
                 icon: Icons.description,
                 color: Colors.blueAccent,
               ),
-            ),
           ],
         ),
+        const SizedBox(height: 16),
+
+        _buildCoverageSummary(),
         const SizedBox(height: 16),
 
         // Live Financial Metrics Summary Card
@@ -413,6 +424,77 @@ class _ExportDataScreenState extends State<ExportDataScreen> with SingleTickerPr
           label: const Text('Copy CSV Data to Clipboard'),
         ),
       ],
+    );
+  }
+
+  Widget _buildCoverageSummary() {
+    final transactions = _exportService.getFilteredTransactions(filter: _currentFilter);
+    final orderedTransactions = [...transactions]
+      ..sort((a, b) => a.date.compareTo(b.date));
+    final pockets = PocketService().getAll();
+    final pocketNames = transactions
+        .map((transaction) {
+          if (transaction.pocketId == null) return 'Main Wallet';
+          for (final pocket in pockets) {
+            if (int.tryParse(pocket.id) == transaction.pocketId) return pocket.name;
+          }
+          return 'Pocket #${transaction.pocketId}';
+        })
+        .toSet()
+        .toList()
+      ..sort();
+    final dateRange = orderedTransactions.isEmpty
+        ? 'No transactions in selected period'
+        : '${_dateFormat.format(orderedTransactions.first.date)} - ${_dateFormat.format(orderedTransactions.last.date)}';
+    final receiptCount = transactions.where((transaction) => transaction.hasReceipt).length;
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('EXPORT COVERAGE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            const SizedBox(height: 10),
+            _buildCoverageRow('Transactions', '${transactions.length}'),
+            _buildCoverageRow('Date boundaries', dateRange),
+            _buildCoverageRow(
+              'Attachments',
+              '$receiptCount ${receiptCount == 1 ? 'receipt' : 'receipts'} of ${transactions.length} transactions',
+            ),
+            const SizedBox(height: 6),
+            Text('Covered pockets (${pocketNames.length})', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 5),
+            if (pocketNames.isEmpty)
+              const Text('None', style: TextStyle(fontSize: 13))
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: pocketNames.map((name) => Chip(
+                  label: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                )).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCoverageRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 112, child: Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey))),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
     );
   }
 

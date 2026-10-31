@@ -1,3 +1,4 @@
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/domain/services/peep_shield_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -175,14 +176,14 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
                 Text(
                   '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###.##'), activePoint.price)} / ${widget.item.unit}',
                   style: GoogleFonts.inter(
-                    color: Colors.white,
+                    color: const Color(0xFF0F172A),
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
                   DateFormat('EEE, dd MMM yyyy').format(activePoint.date),
-                  style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+                  style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                 ),
               ],
             ),
@@ -200,16 +201,16 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: isSelected ? lineColor.withValues(alpha: 0.2) : Colors.white10,
+                        color: isSelected ? AppColors.primaryNavy : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isSelected ? lineColor : Colors.transparent,
+                          color: isSelected ? AppColors.primaryNavy : AppColors.cardBorder,
                         ),
                       ),
                       child: Text(
                         '${d}D',
                         style: GoogleFonts.inter(
-                          color: isSelected ? lineColor : Colors.white70,
+                          color: isSelected ? Colors.white : const Color(0xFF64748B),
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -232,9 +233,9 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
             height: 140,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: const Color(0xFF0C131F),
+              color: AppColors.surfaceSoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: AppColors.cardBorder),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
@@ -257,9 +258,9 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildStatPill('LOW', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), minPrice)}', Colors.greenAccent),
-            _buildStatPill('AVG', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), avgPrice)}', Colors.amberAccent),
-            _buildStatPill('HIGH', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), maxPrice)}', Colors.redAccent),
+            _buildStatPill('LOW', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), minPrice)}', Colors.green),
+            _buildStatPill('AVG', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), avgPrice)}', Colors.amber.shade800),
+            _buildStatPill('HIGH', '${widget.item.currencySymbol} ${PeepMask.fmt(NumberFormat('#,###'), maxPrice)}', Colors.red),
           ],
         ),
       ],
@@ -278,7 +279,7 @@ class _CommodityTrendLineChartState extends State<CommodityTrendLineChart> {
         children: [
           Text(label, style: GoogleFonts.inter(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
-          Text(value, style: GoogleFonts.inter(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(value, style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -327,7 +328,7 @@ class _InteractiveTrendChartPainter extends CustomPainter {
 
     // Subtle horizontal gridlines
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
+      ..color = const Color(0xFFE2E8F0)
       ..strokeWidth = 1.0;
     for (int i = 1; i <= 3; i++) {
       final y = padV + (chartHeight * (i / 4.0));
@@ -386,7 +387,7 @@ class _InteractiveTrendChartPainter extends CustomPainter {
 
       // Vertical guide line
       final cursorPaint = Paint()
-        ..color = Colors.white38
+        ..color = const Color(0xFF94A3B8)
         ..strokeWidth = 1.0;
       canvas.drawLine(Offset(activeX, padV), Offset(activeX, padV + chartHeight), cursorPaint);
 

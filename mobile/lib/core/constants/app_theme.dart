@@ -1,25 +1,39 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Primary colors
-  static const Color darkBg = Color(0xFF0E323B); // Dark teal background
-  static const Color accent = Color(0xFFE6C07B); // Gold accent
+  // Primary brand palette (modern deep cobalt/navy hierarchy from design reference)
+  static const Color darkBg = Color(0xFF0F2C59); // Deep cobalt navy background
+  static const Color primaryNavy = Color(0xFF0F2C59);
+  static const Color primaryBlue = Color(0xFF2563EB); // Vibrant royal accent
+  static const Color primaryCobalt = Color(0xFF1D4ED8);
+  static const Color accent = Color(0xFFF59E0B); // Amber / gold accent
 
-  // Semantic colors
-  static const Color incomeGreen = Color(0xFF4CAF50);
-  static const Color expenseRed = Color(0xFFEF5350);
-  static const Color transferBlue = Color(0xFF2196F3);
+  // Semantic financial colors
+  static const Color incomeGreen = Color(0xFF10B981); // Modern emerald green
+  static const Color incomeGreenBg = Color(0xFFECFDF5);
+  static const Color expenseRed = Color(0xFFEF4444); // Modern rose/coral red
+  static const Color expenseRedBg = Color(0xFFFEF2F2);
+  static const Color transferBlue = Color(0xFF3B82F6); // Modern sky transfer blue
+  static const Color transferBlueBg = Color(0xFFEFF6FF);
 
-  // Neutral colors
+  // Modern slate neutrals
   static const Color white = Color(0xFFFFFFFF);
-  static const Color black = Color(0xFF000000);
-  static const Color grey50 = Color(0xFFFAFAFA);
-  static const Color grey100 = Color(0xFFF5F5F5);
-  static const Color grey200 = Color(0xFFEEEEEE);
-  static const Color grey300 = Color(0xFFE0E0E0);
-  static const Color grey500 = Color(0xFF9E9E9E);
-  static const Color grey600 = Color(0xFF757575);
-  static const Color grey700 = Color(0xFF616161);
+  static const Color black = Color(0xFF0F172A);
+  static const Color surfaceSoft = Color(0xFFF8FAFC); // Slate-50 app canvas
+  static const Color surfaceMuted = Color(0xFFF1F5F9); // Slate-100 tile fill
+  static const Color cardBorder = Color(0xFFE2E8F0); // Slate-200 subtle border
+  static const Color textPrimary = Color(0xFF0F172A); // Slate-900 primary text
+  static const Color textSecondary = Color(0xFF64748B); // Slate-500 secondary text
+  static const Color textMuted = Color(0xFF94A3B8); // Slate-400 placeholder
+
+  // Backward compatible neutral shades
+  static const Color grey50 = Color(0xFFF8FAFC);
+  static const Color grey100 = Color(0xFFF1F5F9);
+  static const Color grey200 = Color(0xFFE2E8F0);
+  static const Color grey300 = Color(0xFFCBD5E1);
+  static const Color grey500 = Color(0xFF94A3B8);
+  static const Color grey600 = Color(0xFF64748B);
+  static const Color grey700 = Color(0xFF334155);
 }
 
 /// App Theme Configuration
@@ -29,61 +43,76 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.darkBg,
+        seedColor: AppColors.primaryNavy,
+        primary: AppColors.primaryNavy,
+        secondary: AppColors.primaryBlue,
+        surface: AppColors.white,
         brightness: Brightness.light,
       ),
-      scaffoldBackgroundColor: AppColors.white,
-      appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.darkBg,
+      scaffoldBackgroundColor: AppColors.surfaceSoft,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.primaryNavy,
         foregroundColor: AppColors.white,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: const TextStyle(
+        titleTextStyle: TextStyle(
           color: AppColors.white,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
         ),
       ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.darkBg,
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: AppColors.white,
+        elevation: 4,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.darkBg,
+          backgroundColor: AppColors.primaryNavy,
           foregroundColor: AppColors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.darkBg,
-          side: const BorderSide(color: AppColors.darkBg),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          foregroundColor: AppColors.primaryNavy,
+          side: const BorderSide(color: AppColors.cardBorder, width: 1.2),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.grey50,
+        fillColor: AppColors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.grey300),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.grey300),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.darkBg, width: 2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.8),
         ),
-        prefixIconColor: AppColors.grey500,
+        prefixIconColor: AppColors.textSecondary,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -91,34 +120,44 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: AppColors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.grey200),
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.cardBorder, width: 1),
         ),
       ),
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontSize: 32,
-          fontWeight: FontWeight.bold,
-          color: AppColors.darkBg,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+          letterSpacing: -0.6,
         ),
         displayMedium: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.bold,
-          color: AppColors.darkBg,
+          fontSize: 26,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+          letterSpacing: -0.4,
         ),
         headlineSmall: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: AppColors.darkBg,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+          letterSpacing: -0.2,
         ),
         titleMedium: TextStyle(
-          fontSize: 16,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
-          color: AppColors.darkBg,
+          color: AppColors.textPrimary,
         ),
-        bodyMedium: TextStyle(fontSize: 14, color: AppColors.black),
-        bodySmall: TextStyle(fontSize: 12, color: AppColors.grey600),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          color: AppColors.textPrimary,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
   }

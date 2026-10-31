@@ -51,12 +51,14 @@ import { useThemeStore } from "./stores/themeStore";
 import { useMaintenanceStore } from "./stores/maintenanceStore";
 import { ToastProvider } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
+import { CommandPalette } from "./components/CommandPalette";
 import { AlertTriangle, Power } from "lucide-react";
 import { useUnsavedChangesStore } from "./stores/unsavedChangesStore";
 import "./App.css";
 
 function App() {
   const [route, setRoute] = useState<string>(window.location.hash || "#/");
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const { token, admin, loading, init, signOut } = useAuthStore();
   const { init: initTheme } = useThemeStore();
   const {
@@ -74,6 +76,17 @@ function App() {
     init();
     fetchMaintenanceStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, []);
 
   useEffect(() => {
@@ -236,12 +249,17 @@ function App() {
       <div className="flex h-screen bg-background">
         <Sidebar onSignOut={signOut} admin={admin} />
 
-        <main className="flex-1 overflow-auto lg:ml-64 flex flex-col">
-          <TopBar admin={admin} onSignOut={signOut} route={route} />
+        <main className="flex-1 overflow-auto lg:ml-64 flex flex-col bg-background">
+          <TopBar
+            admin={admin}
+            onSignOut={signOut}
+            route={route}
+            onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          />
           {maintenanceState.enabled && (
-            <div className="bg-red-600 text-white px-6 py-2 flex items-center justify-between text-xs font-semibold shadow-md shrink-0">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 animate-bounce" />
+            <div className="bg-destructive/15 text-destructive border-b border-destructive/30 px-6 py-2.5 backdrop-blur-xs flex items-center justify-between text-xs font-medium shadow-xs shrink-0">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 animate-bounce" />
                 <span>
                   <strong>Global Maintenance Mode Active:</strong> Mobile gateway is returning HTTP 503 to consumer traffic ({maintenanceState.title}).
                 </span>
@@ -249,15 +267,24 @@ function App() {
               <button
                 type="button"
                 onClick={() => toggleMaintenance(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white text-red-700 hover:bg-red-50 text-xs font-bold transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs font-semibold transition-all shadow-xs cursor-pointer"
               >
                 <Power className="h-3.5 w-3.5" />
                 Disable Maintenance (1-Tap)
               </button>
             </div>
           )}
-          <div className="p-8 flex-1">{renderPage()}</div>
+          <div className="p-6 lg:p-8 max-w-7xl mx-auto w-full flex-1">
+            {renderPage()}
+          </div>
         </main>
+        <CommandPalette
+          isOpen={isCommandPaletteOpen}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          onNavigate={(target) => {
+            window.location.hash = target;
+          }}
+        />
       </div>
     </ToastProvider>
   );

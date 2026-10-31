@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/domain/education/models/economy_event_model.dart';
 import 'package:peggy/domain/education/services/economy_encyclopedia_service.dart';
@@ -14,9 +15,10 @@ class EventDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0C131F),
+      backgroundColor: AppColors.surfaceSoft,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
@@ -24,7 +26,7 @@ class EventDetailScreen extends StatelessWidget {
         ),
         title: Text(
           'Historical Economic Event',
-          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white70),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
         ),
         centerTitle: true,
       ),
@@ -54,12 +56,12 @@ class EventDetailScreen extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                const Icon(Icons.calendar_today, color: Colors.amberAccent, size: 14),
+                const Icon(Icons.calendar_today, color: Color(0xFFD97706), size: 14),
                 const SizedBox(width: 5),
                 Text(
                   event.timeSpanText,
                   style: GoogleFonts.inter(
-                    color: Colors.amberAccent,
+                    color: const Color(0xFFD97706),
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                   ),
@@ -74,7 +76,7 @@ class EventDetailScreen extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 6),
@@ -82,11 +84,11 @@ class EventDetailScreen extends StatelessWidget {
             // Scope
             Row(
               children: [
-                const Icon(Icons.public, color: Colors.white38, size: 15),
+                const Icon(Icons.public, color: Color(0xFF94A3B8), size: 15),
                 const SizedBox(width: 6),
                 Text(
                   event.geographicScope,
-                  style: GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+                  style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 13),
                 ),
               ],
             ),
@@ -97,9 +99,16 @@ class EventDetailScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF161F2E),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white12),
+                border: Border.all(color: AppColors.cardBorder),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,7 +116,7 @@ class EventDetailScreen extends StatelessWidget {
                   Text(
                     'Historical Overview',
                     style: GoogleFonts.inter(
-                      color: Colors.white,
+                      color: const Color(0xFF0F172A),
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
@@ -115,7 +124,7 @@ class EventDetailScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     event.summary,
-                    style: GoogleFonts.inter(fontSize: 13.5, color: Colors.white70, height: 1.5),
+                    style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF334155), height: 1.5),
                   ),
                 ],
               ),
@@ -127,21 +136,28 @@ class EventDetailScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1722),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.redAccent.withValues(alpha: 0.25)),
+                border: Border.all(color: const Color(0xFFFECACA)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 20),
+                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'Causes & Contributing Factors',
                         style: GoogleFonts.inter(
-                          color: Colors.redAccent.shade100,
+                          color: const Color(0xFF991B1B),
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
@@ -151,7 +167,7 @@ class EventDetailScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     event.causes,
-                    style: GoogleFonts.inter(fontSize: 13.5, color: Colors.white70, height: 1.5),
+                    style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF334155), height: 1.5),
                   ),
                 ],
               ),
@@ -165,7 +181,7 @@ class EventDetailScreen extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 12),
@@ -173,9 +189,16 @@ class EventDetailScreen extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111C2B),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white10),
+                    border: Border.all(color: AppColors.cardBorder),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x06000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,14 +206,14 @@ class EventDetailScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.amberAccent.withValues(alpha: 0.15),
+                          color: const Color(0xFFFEF3C7),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
                         ),
                         child: Text(
                           m.dateLabel,
                           style: GoogleFonts.inter(
-                            color: Colors.amberAccent,
+                            color: const Color(0xFFD97706),
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
@@ -204,7 +227,7 @@ class EventDetailScreen extends StatelessWidget {
                             Text(
                               m.title,
                               style: GoogleFonts.inter(
-                                color: Colors.white,
+                                color: const Color(0xFF0F172A),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13.5,
                               ),
@@ -213,7 +236,7 @@ class EventDetailScreen extends StatelessWidget {
                             Text(
                               m.description,
                               style: GoogleFonts.inter(
-                                color: Colors.white70,
+                                color: const Color(0xFF475569),
                                 fontSize: 12.5,
                                 height: 1.4,
                               ),
@@ -231,21 +254,28 @@ class EventDetailScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF122325),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.3)),
+                border: Border.all(color: AppColors.cardBorder),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.insights, color: Colors.tealAccent, size: 20),
+                      const Icon(Icons.insights, color: AppColors.primaryNavy, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'Economic & Financial Consequences',
                         style: GoogleFonts.inter(
-                          color: Colors.tealAccent,
+                          color: AppColors.primaryNavy,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
@@ -255,7 +285,7 @@ class EventDetailScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     event.consequences,
-                    style: GoogleFonts.inter(fontSize: 13.5, color: Colors.white70, height: 1.5),
+                    style: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF334155), height: 1.5),
                   ),
                 ],
               ),
@@ -267,7 +297,7 @@ class EventDetailScreen extends StatelessWidget {
             if (event.relatedConceptIds.isNotEmpty) ...[
               Text(
                 'Related Economic Concepts',
-                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -277,11 +307,11 @@ class EventDetailScreen extends StatelessWidget {
                   final concept = EconomyEncyclopediaService.findById(cId);
                   if (concept == null) return const SizedBox.shrink();
                   return ActionChip(
-                    backgroundColor: const Color(0xFF152538),
-                    side: const BorderSide(color: Colors.white24),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.cardBorder),
                     label: Text(
                       concept.title,
-                      style: GoogleFonts.inter(color: Colors.lightBlueAccent, fontSize: 12.5),
+                      style: GoogleFonts.inter(color: AppColors.primaryNavy, fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                     onPressed: () {
                       Navigator.push(
@@ -309,13 +339,13 @@ class EventDetailScreen extends StatelessWidget {
                     );
                   }
                 },
-                icon: const Icon(Icons.school, color: Colors.black87),
+                icon: const Icon(Icons.school, color: Colors.white),
                 label: Text(
                   'Study Crisis in Guided Lesson',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.lightBlueAccent,
+                  backgroundColor: AppColors.primaryNavy,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),

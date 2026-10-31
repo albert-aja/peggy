@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/core/services/tts_service.dart';
 import 'package:peggy/domain/education/models/educational_financial_note_model.dart';
@@ -60,7 +61,7 @@ class _PersonalFinancialNotesScreenState
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               decoration: const BoxDecoration(
-                color: Color(0xFF101926),
+                color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
@@ -72,7 +73,7 @@ class _PersonalFinancialNotesScreenState
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: const Color(0xFFCBD5E1),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -84,7 +85,7 @@ class _PersonalFinancialNotesScreenState
                         child: Text(
                           note.conceptTitle,
                           style: GoogleFonts.inter(
-                            color: Colors.white,
+                            color: const Color(0xFF0F172A),
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -93,7 +94,7 @@ class _PersonalFinancialNotesScreenState
                       IconButton(
                         icon: Icon(
                           isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                          color: isPinned ? Colors.amberAccent : Colors.white54,
+                          color: isPinned ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
                         ),
                         tooltip: isId ? 'Sematkan Catatan' : 'Pin Note',
                         onPressed: () {
@@ -107,7 +108,7 @@ class _PersonalFinancialNotesScreenState
                   Text(
                     note.category,
                     style: GoogleFonts.inter(
-                      color: Colors.lightBlueAccent,
+                      color: AppColors.primaryBlue,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -118,7 +119,7 @@ class _PersonalFinancialNotesScreenState
                         ? 'Catatan Pribadi & Rencana Aksi Finansial:'
                         : 'Personal Takeaway & Financial Action Plan:',
                     style: GoogleFonts.inter(
-                      color: Colors.white70,
+                      color: const Color(0xFF475569),
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -127,21 +128,21 @@ class _PersonalFinancialNotesScreenState
                   TextField(
                     controller: noteController,
                     maxLines: 4,
-                    style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                    style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14),
                     decoration: InputDecoration(
                       hintText: isId
                           ? 'Tuliskan refleksi atau strategi portofolio Anda untuk konsep ini...'
                           : 'Write down your personal reflections or investment strategy...',
-                      hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
+                      hintStyle: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
                       filled: true,
-                      fillColor: const Color(0xFF142236),
+                      fillColor: AppColors.surfaceSoft,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Colors.white12),
+                        borderSide: const BorderSide(color: AppColors.cardBorder),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Colors.lightBlueAccent),
+                        borderSide: const BorderSide(color: AppColors.primaryNavy),
                       ),
                     ),
                   ),
@@ -152,14 +153,14 @@ class _PersonalFinancialNotesScreenState
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(modalCtx),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.white24),
+                            side: const BorderSide(color: AppColors.cardBorder),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           child: Text(
                             isId ? 'Batal' : 'Cancel',
-                            style: GoogleFonts.inter(color: Colors.white70),
+                            style: GoogleFonts.inter(color: const Color(0xFF64748B)),
                           ),
                         ),
                       ),
@@ -190,8 +191,8 @@ class _PersonalFinancialNotesScreenState
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.lightBlueAccent,
-                            foregroundColor: Colors.black,
+                            backgroundColor: AppColors.primaryNavy,
+                            foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -219,21 +220,21 @@ class _PersonalFinancialNotesScreenState
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF101926),
+        backgroundColor: Colors.white,
         title: Text(
           isId ? 'Hapus Bookmark & Catatan?' : 'Remove Bookmark & Note?',
-          style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontWeight: FontWeight.bold),
         ),
         content: Text(
           isId
               ? 'Konsep "${note.conceptTitle}" akan dihapus dari catatan pribadi Anda.'
               : 'Concept "${note.conceptTitle}" will be removed from your personal notes.',
-          style: GoogleFonts.inter(color: Colors.white70, fontSize: 13.5),
+          style: GoogleFonts.inter(color: const Color(0xFF475569), fontSize: 13.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(isId ? 'Batal' : 'Cancel', style: const TextStyle(color: Colors.white54)),
+            child: Text(isId ? 'Batal' : 'Cancel', style: const TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -251,7 +252,7 @@ class _PersonalFinancialNotesScreenState
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: AppColors.expenseRed,
               foregroundColor: Colors.white,
             ),
             child: Text(isId ? 'Hapus' : 'Delete'),
@@ -266,9 +267,10 @@ class _PersonalFinancialNotesScreenState
     final isId = ThemeProvider().locale == 'id';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C131F),
+      backgroundColor: AppColors.surfaceSoft,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101926),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
@@ -308,30 +310,38 @@ class _PersonalFinancialNotesScreenState
               // Search & Filter Header
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                color: const Color(0xFF101926),
+                color: Colors.white,
                 child: Column(
                   children: [
                     TextField(
                       controller: _searchController,
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                      style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14),
                       decoration: InputDecoration(
                         hintText: isId
                             ? 'Cari istilah, catatan, atau kategori...'
                             : 'Search terms, notes, or tags...',
-                        hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
-                        prefixIcon: const Icon(Icons.search, color: Colors.lightBlueAccent, size: 20),
+                        hintStyle: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
+                        prefixIcon: const Icon(Icons.search, color: AppColors.primaryNavy, size: 20),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                                icon: const Icon(Icons.clear, color: Color(0xFF94A3B8), size: 18),
                                 onPressed: () => _searchController.clear(),
                               )
                             : null,
                         filled: true,
-                        fillColor: const Color(0xFF142236),
+                        fillColor: AppColors.surfaceSoft,
                         contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                          borderSide: const BorderSide(color: AppColors.cardBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.cardBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.primaryNavy),
                         ),
                       ),
                     ),
@@ -350,15 +360,15 @@ class _PersonalFinancialNotesScreenState
                                 onSelected: (sel) {
                                   if (sel) setState(() => _selectedCategory = cat);
                                 },
-                                selectedColor: Colors.lightBlueAccent.withValues(alpha: 0.25),
-                                backgroundColor: const Color(0xFF142236),
+                                selectedColor: AppColors.primaryNavy,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: isSel ? AppColors.primaryNavy : AppColors.cardBorder,
+                                ),
                                 labelStyle: GoogleFonts.inter(
-                                  color: isSel ? Colors.lightBlueAccent : Colors.white60,
+                                  color: isSel ? Colors.white : const Color(0xFF475569),
                                   fontSize: 12,
                                   fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                ),
-                                side: BorderSide(
-                                  color: isSel ? Colors.lightBlueAccent : Colors.white10,
                                 ),
                               ),
                             );
@@ -382,7 +392,7 @@ class _PersonalFinancialNotesScreenState
                               Icon(
                                 Icons.bookmark_border_rounded,
                                 size: 56,
-                                color: Colors.white24,
+                                color: const Color(0xFF94A3B8),
                               ),
                               const SizedBox(height: 14),
                               Text(
@@ -390,7 +400,7 @@ class _PersonalFinancialNotesScreenState
                                     ? 'Belum Ada Istilah yang Ditandai'
                                     : 'No Bookmarked Terms Yet',
                                 style: GoogleFonts.inter(
-                                  color: Colors.white,
+                                  color: const Color(0xFF0F172A),
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -402,7 +412,7 @@ class _PersonalFinancialNotesScreenState
                                     : 'Explore the encyclopedia or economic news to bookmark macroeconomic terms and store personal takeaways.',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.inter(
-                                  color: Colors.white54,
+                                  color: const Color(0xFF64748B),
                                   fontSize: 13,
                                   height: 1.4,
                                 ),
@@ -421,13 +431,20 @@ class _PersonalFinancialNotesScreenState
                           return Container(
                             margin: const EdgeInsets.only(bottom: 14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF111B29),
+                              color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: note.isPinned
-                                    ? Colors.amberAccent.withValues(alpha: 0.4)
-                                    : Colors.white10,
+                                    ? const Color(0xFFFDE68A)
+                                    : AppColors.cardBorder,
                               ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x06000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -444,7 +461,7 @@ class _PersonalFinancialNotesScreenState
                                           child: Icon(
                                             Icons.push_pin,
                                             size: 15,
-                                            color: Colors.amberAccent,
+                                            color: Color(0xFFD97706),
                                           ),
                                         ),
                                       Expanded(
@@ -454,7 +471,7 @@ class _PersonalFinancialNotesScreenState
                                             Text(
                                               note.conceptTitle,
                                               style: GoogleFonts.inter(
-                                                color: Colors.white,
+                                                color: const Color(0xFF0F172A),
                                                 fontSize: 16,
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -463,7 +480,7 @@ class _PersonalFinancialNotesScreenState
                                             Text(
                                               note.category,
                                               style: GoogleFonts.inter(
-                                                color: Colors.lightBlueAccent,
+                                                color: AppColors.primaryBlue,
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                               ),
@@ -484,8 +501,8 @@ class _PersonalFinancialNotesScreenState
                                                   ? Icons.stop_circle_rounded
                                                   : Icons.volume_up_rounded,
                                               color: isSpeakingThis
-                                                  ? Colors.amberAccent
-                                                  : Colors.lightBlueAccent,
+                                                  ? const Color(0xFFD97706)
+                                                  : AppColors.primaryBlue,
                                               size: 22,
                                             ),
                                             tooltip: isId
@@ -510,7 +527,7 @@ class _PersonalFinancialNotesScreenState
                                       IconButton(
                                         icon: const Icon(
                                           Icons.edit_outlined,
-                                          color: Colors.white60,
+                                          color: Color(0xFF64748B),
                                           size: 19,
                                         ),
                                         onPressed: () => _showEditNoteModal(note),
@@ -532,9 +549,9 @@ class _PersonalFinancialNotesScreenState
                                       width: double.infinity,
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF152234),
+                                        color: AppColors.surfaceSoft,
                                         borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: Colors.white10),
+                                        border: Border.all(color: AppColors.cardBorder),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,7 +559,7 @@ class _PersonalFinancialNotesScreenState
                                           Text(
                                             isId ? 'Catatan Pribadi:' : 'Personal Note:',
                                             style: GoogleFonts.inter(
-                                              color: Colors.white54,
+                                              color: const Color(0xFF64748B),
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -551,7 +568,7 @@ class _PersonalFinancialNotesScreenState
                                           Text(
                                             note.note,
                                             style: GoogleFonts.inter(
-                                              color: Colors.white.withValues(alpha: 0.9),
+                                              color: const Color(0xFF0F172A),
                                               fontSize: 13,
                                               height: 1.4,
                                             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/data/models/commodity_price_item.dart';
 import 'package:peggy/data/models/feature_flag_config.dart';
 import 'package:peggy/domain/services/commodity_price_service.dart';
@@ -57,14 +58,14 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF141E30),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-        boxShadow: [
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withOpacity(0.12),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: Color(0x08000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -90,12 +91,12 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: Colors.orangeAccent.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.local_gas_station_rounded, color: Colors.orangeAccent, size: 16),
+                      child: const Icon(Icons.local_gas_station_rounded, color: AppColors.primaryBlue, size: 18),
                     ),
                     const SizedBox(width: 8),
                     Column(
@@ -106,8 +107,8 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                             Text(
                               'Daily Price Ticker',
                               style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 13,
+                                color: AppColors.primaryNavy,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -116,8 +117,8 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                           ],
                         ),
                         Text(
-                          '$_regionName • BBM & Staples',
-                          style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
+                          '$_regionName • BBM & Sembako',
+                          style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 10.5),
                         ),
                       ],
                     ),
@@ -128,18 +129,18 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                     Text(
                       'View All',
                       style: GoogleFonts.inter(
-                        color: Colors.tealAccent,
-                        fontSize: 11,
+                        color: AppColors.primaryBlue,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.tealAccent, size: 16),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.primaryBlue, size: 16),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           // Ticker Items
           Row(
@@ -147,11 +148,11 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
               return Expanded(
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0C131F),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withOpacity(0.06)),
+                    color: AppColors.surfaceSoft,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.cardBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,18 +161,18 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                         item.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(color: const Color(0xFF475569), fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         item.formattedPrice,
                         style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 12,
+                          color: const Color(0xFF0F172A),
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Row(
                         children: [
                           Icon(item.trendIcon, color: item.trendColor, size: 12),
@@ -180,7 +181,7 @@ class _DailyPriceTickerCardState extends State<DailyPriceTickerCard> {
                             item.changeFormatted,
                             style: GoogleFonts.inter(
                               color: item.trendColor,
-                              fontSize: 9,
+                              fontSize: 9.5,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

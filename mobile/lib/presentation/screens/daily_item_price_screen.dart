@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/data/models/commodity_price_item.dart';
 import 'package:peggy/domain/services/commodity_price_service.dart';
@@ -116,7 +117,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141E30),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -157,7 +158,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141E30),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -172,7 +173,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141E30),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -183,9 +184,10 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0C131F),
+      backgroundColor: AppColors.surfaceSoft,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0C131F),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         elevation: 0,
         title: _isSearching
             ? TextField(
@@ -194,7 +196,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 style: GoogleFonts.inter(color: Colors.white, fontSize: 16),
                 decoration: InputDecoration(
                   hintText: 'Search fuel, gas, or staples...',
-                  hintStyle: GoogleFonts.inter(color: Colors.white38),
+                  hintStyle: GoogleFonts.inter(color: Colors.white60),
                   border: InputBorder.none,
                 ),
               )
@@ -213,7 +215,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     'BBM • Bright Gas • Sembako • Global Commodities',
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: Colors.tealAccent,
+                      color: Colors.white70,
                     ),
                   ),
                 ],
@@ -222,7 +224,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
           IconButton(
             icon: Icon(
               _isSearching ? Icons.close : Icons.search,
-              color: Colors.white70,
+              color: Colors.white,
             ),
             onPressed: () {
               setState(() {
@@ -266,7 +268,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             onPressed: _openPriceSpikeSettingsModal,
           ),
           IconButton(
-            icon: const Icon(Icons.compare_arrows_rounded, color: Colors.tealAccent),
+            icon: const Icon(Icons.compare_arrows_rounded, color: Colors.white),
             tooltip: 'Compare Regions',
             onPressed: _openComparisonSheet,
           ),
@@ -275,11 +277,11 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(_selectedCountry.flag, style: const TextStyle(fontSize: 18)),
-                const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 18),
+                const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
               ],
             ),
             tooltip: 'Switch Country',
-            color: const Color(0xFF141E30),
+            color: Colors.white,
             onSelected: _onCountryChanged,
             itemBuilder: (context) {
               return CommodityCountry.supportedCountries.map((c) {
@@ -294,14 +296,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                         child: Text(
                           c.name,
                           style: GoogleFonts.inter(
-                            color: isSelected ? Colors.tealAccent : Colors.white,
+                            color: isSelected ? AppColors.primaryNavy : const Color(0xFF0F172A),
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
                       ),
                       Text(
                         c.currencyCode,
-                        style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                        style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                       ),
                     ],
                   ),
@@ -313,8 +315,8 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
-        color: Colors.tealAccent,
-        backgroundColor: const Color(0xFF141E30),
+        color: AppColors.primaryNavy,
+        backgroundColor: Colors.white,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 40),
@@ -344,7 +346,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                           Text(
                             'Top Price Movers (24h)',
                             style: GoogleFonts.inter(
-                              color: Colors.white,
+                              color: const Color(0xFF0F172A),
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                             ),
@@ -353,7 +355,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                       ),
                       Text(
                         '${_selectedCountry.flag} ${_selectedCountry.code}',
-                        style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                        style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                       ),
                     ],
                   ),
@@ -378,14 +380,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     Text(
                       _selectedCategory?.displayName ?? 'All Commodities',
                       style: GoogleFonts.inter(
-                        color: Colors.white,
+                        color: const Color(0xFF0F172A),
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       '${_items.length} items',
-                      style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+                      style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                     ),
                   ],
                 ),
@@ -396,7 +398,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(
-                    child: CircularProgressIndicator(color: Colors.tealAccent),
+                    child: CircularProgressIndicator(color: AppColors.primaryNavy),
                   ),
                 )
               else if (_items.isEmpty)
@@ -419,15 +421,22 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
   Widget _buildRegionBar() {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF141E30),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          const Icon(Icons.location_on, color: Colors.tealAccent, size: 20),
+          const Icon(Icons.location_on, color: AppColors.primaryNavy, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: DropdownButtonHideUnderline(
@@ -435,9 +444,9 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 value: _selectedCountry.regions.contains(_selectedRegion)
                     ? _selectedRegion
                     : _selectedCountry.regions.first,
-                dropdownColor: const Color(0xFF141E30),
-                icon: const Icon(Icons.keyboard_arrow_down, color: Colors.white54),
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                dropdownColor: Colors.white,
+                icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF64748B)),
+                style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w600),
                 isExpanded: true,
                 onChanged: (val) {
                   if (val != null) _onRegionChanged(val);
@@ -455,12 +464,12 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
+              color: const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '${_selectedCountry.currencyCode} (${_selectedCountry.currencySymbol})',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+              style: GoogleFonts.inter(color: AppColors.primaryBlue, fontSize: 11, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -479,15 +488,15 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             label: const Text('🌐 All'),
             labelStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: (_selectedCategory == null && !_onlyWatchlist) ? Colors.black : Colors.white70,
+              color: (_selectedCategory == null && !_onlyWatchlist) ? Colors.white : const Color(0xFF475569),
               fontWeight: FontWeight.bold,
             ),
-            backgroundColor: const Color(0xFF141E30),
-            selectedColor: Colors.tealAccent,
-            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            selectedColor: AppColors.primaryNavy,
+            checkmarkColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             side: BorderSide(
-              color: (_selectedCategory == null && !_onlyWatchlist) ? Colors.tealAccent : Colors.white12,
+              color: (_selectedCategory == null && !_onlyWatchlist) ? AppColors.primaryNavy : AppColors.cardBorder,
             ),
             onSelected: (_) {
               setState(() {
@@ -503,15 +512,15 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             label: const Text('⛽ Fuel (BBM)'),
             labelStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: _selectedCategory == CommodityCategory.fuel ? Colors.black : Colors.white70,
+              color: _selectedCategory == CommodityCategory.fuel ? Colors.white : const Color(0xFF475569),
               fontWeight: FontWeight.bold,
             ),
-            backgroundColor: const Color(0xFF141E30),
-            selectedColor: Colors.orangeAccent,
-            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            selectedColor: AppColors.primaryNavy,
+            checkmarkColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             side: BorderSide(
-              color: _selectedCategory == CommodityCategory.fuel ? Colors.orangeAccent : Colors.white12,
+              color: _selectedCategory == CommodityCategory.fuel ? AppColors.primaryNavy : AppColors.cardBorder,
             ),
             onSelected: (_) {
               setState(() {
@@ -527,15 +536,15 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             label: const Text('🔥 Gas (LPG)'),
             labelStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: _selectedCategory == CommodityCategory.lpgGas ? Colors.black : Colors.white70,
+              color: _selectedCategory == CommodityCategory.lpgGas ? Colors.white : const Color(0xFF475569),
               fontWeight: FontWeight.bold,
             ),
-            backgroundColor: const Color(0xFF141E30),
-            selectedColor: Colors.purpleAccent,
-            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            selectedColor: AppColors.primaryNavy,
+            checkmarkColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             side: BorderSide(
-              color: _selectedCategory == CommodityCategory.lpgGas ? Colors.purpleAccent : Colors.white12,
+              color: _selectedCategory == CommodityCategory.lpgGas ? AppColors.primaryNavy : AppColors.cardBorder,
             ),
             onSelected: (_) {
               setState(() {
@@ -551,15 +560,15 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             label: const Text('🌾 Sembako / Staples'),
             labelStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: _selectedCategory == CommodityCategory.stapleFood ? Colors.black : Colors.white70,
+              color: _selectedCategory == CommodityCategory.stapleFood ? Colors.white : const Color(0xFF475569),
               fontWeight: FontWeight.bold,
             ),
-            backgroundColor: const Color(0xFF141E30),
-            selectedColor: Colors.tealAccent,
-            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            selectedColor: AppColors.primaryNavy,
+            checkmarkColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             side: BorderSide(
-              color: _selectedCategory == CommodityCategory.stapleFood ? Colors.tealAccent : Colors.white12,
+              color: _selectedCategory == CommodityCategory.stapleFood ? AppColors.primaryNavy : AppColors.cardBorder,
             ),
             onSelected: (_) {
               setState(() {
@@ -575,15 +584,15 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
             label: const Text('⭐ Watchlist'),
             labelStyle: GoogleFonts.inter(
               fontSize: 12,
-              color: _onlyWatchlist ? Colors.black : Colors.white70,
+              color: _onlyWatchlist ? Colors.white : const Color(0xFF475569),
               fontWeight: FontWeight.bold,
             ),
-            backgroundColor: const Color(0xFF141E30),
-            selectedColor: Colors.amberAccent,
-            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            selectedColor: AppColors.primaryNavy,
+            checkmarkColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             side: BorderSide(
-              color: _onlyWatchlist ? Colors.amberAccent : Colors.white12,
+              color: _onlyWatchlist ? AppColors.primaryNavy : AppColors.cardBorder,
             ),
             onSelected: (val) {
               setState(() {
@@ -602,9 +611,9 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.redAccent.withValues(alpha: 0.12),
+        color: const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+        border: Border.all(color: const Color(0xFFFECACA)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,10 +623,10 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.2),
+                  color: const Color(0xFFFEE2E2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
+                child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -627,14 +636,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     Text(
                       '🚨 Price Spike Alert Active',
                       style: GoogleFonts.inter(
-                        color: Colors.white,
+                        color: const Color(0xFF991B1B),
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       '${_spikingItems.length} items spiked over +${_spikeThreshold.toStringAsFixed(1)}% threshold',
-                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
+                      style: GoogleFonts.inter(color: const Color(0xFFB91C1C), fontSize: 11),
                     ),
                   ],
                 ),
@@ -645,16 +654,17 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.white10,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFECACA)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.tune, color: Colors.white70, size: 14),
+                      const Icon(Icons.tune, color: Color(0xFFB91C1C), size: 14),
                       const SizedBox(width: 4),
                       Text(
                         'Tune',
-                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: const Color(0xFFB91C1C), fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -673,21 +683,21 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.black26,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         item.name,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: GoogleFonts.inter(color: const Color(0xFF7F1D1D), fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         item.changeFormatted,
-                        style: GoogleFonts.inter(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: const Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -706,20 +716,27 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     return Container(
       width: 180,
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF141E30),
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: item.isIncrease
-              ? Colors.redAccent.withValues(alpha: 0.3)
+              ? const Color(0xFFFECACA)
               : item.isDecrease
-                  ? Colors.greenAccent.withValues(alpha: 0.3)
-                  : Colors.white12,
+                  ? const Color(0xFFA7F3D0)
+                  : AppColors.cardBorder,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => _openItemDetail(item),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -734,7 +751,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      color: Colors.white,
+                      color: const Color(0xFF0F172A),
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -753,7 +770,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      color: Colors.tealAccent,
+                      color: AppColors.primaryNavy,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -778,14 +795,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     item.regionName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
+                    style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 10),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
-                    color: item.trendColor.withValues(alpha: 0.15),
+                    color: item.trendColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -811,15 +828,22 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF141E30),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: item.priceChangePercent >= _spikeThreshold
-              ? Colors.redAccent.withValues(alpha: 0.5)
+              ? const Color(0xFFFECACA)
               : item.isFallback
-                  ? Colors.amber.withValues(alpha: 0.3)
-                  : Colors.white10,
+                  ? const Color(0xFFFDE68A)
+                  : AppColors.cardBorder,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -836,7 +860,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: item.category.color.withValues(alpha: 0.15),
+                      color: item.category.color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(item.category.icon, color: item.category.color, size: 22),
@@ -852,7 +876,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                               child: Text(
                                 item.name,
                                 style: GoogleFonts.inter(
-                                  color: Colors.white,
+                                  color: const Color(0xFF0F172A),
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -862,14 +886,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.redAccent.withValues(alpha: 0.2),
+                                  color: const Color(0xFFFEE2E2),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                                  border: Border.all(color: const Color(0xFFFCA5A5)),
                                 ),
                                 child: Text(
                                   'SPIKE',
                                   style: GoogleFonts.inter(
-                                    color: Colors.redAccent,
+                                    color: const Color(0xFFDC2626),
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -881,14 +905,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.blueAccent.withValues(alpha: 0.2),
+                                  color: const Color(0xFFEFF6FF),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.4)),
+                                  border: Border.all(color: const Color(0xFFBFDBFE)),
                                 ),
                                 child: Text(
                                   'Subsidi',
                                   style: GoogleFonts.inter(
-                                    color: Colors.blueAccent,
+                                    color: AppColors.primaryBlue,
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -899,7 +923,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                             IconButton(
                               icon: Icon(
                                 item.isBookmarked ? Icons.star_rounded : Icons.star_border_rounded,
-                                color: item.isBookmarked ? Colors.amberAccent : Colors.white30,
+                                color: item.isBookmarked ? const Color(0xFFF59E0B) : const Color(0xFF94A3B8),
                                 size: 22,
                               ),
                               padding: EdgeInsets.zero,
@@ -914,14 +938,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                         const SizedBox(height: 3),
                         Text(
                           '${item.regionName} • ${item.category.displayName}',
-                          style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+                          style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const Divider(color: Colors.white10, height: 18),
+              const Divider(color: AppColors.cardBorder, height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -935,14 +959,14 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                           Text(
                             item.formattedPrice,
                             style: GoogleFonts.inter(
-                              color: Colors.white,
+                              color: const Color(0xFF0F172A),
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             ' / ${item.unit}',
-                            style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                            style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                           ),
                         ],
                       ),
@@ -950,7 +974,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '≈ \$${item.normalizedPricePerLiter!.toStringAsFixed(2)} / L',
-                          style: GoogleFonts.inter(color: Colors.tealAccent, fontSize: 11),
+                          style: GoogleFonts.inter(color: AppColors.primaryBlue, fontSize: 11),
                         ),
                       ],
                     ],
@@ -968,7 +992,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: item.trendColor.withValues(alpha: 0.15),
+                          color: item.trendColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -991,7 +1015,7 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
                       Text(
                         item.isFallback ? '⚠️ ${item.sourceProvider}' : item.sourceProvider,
                         style: GoogleFonts.inter(
-                          color: item.isFallback ? Colors.amberAccent : Colors.white38,
+                          color: item.isFallback ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
                           fontSize: 10,
                         ),
                       ),
@@ -1012,11 +1036,11 @@ class _DailyItemPriceScreenState extends State<DailyItemPriceScreen> {
       child: Center(
         child: Column(
           children: [
-            const Icon(Icons.search_off_rounded, color: Colors.white24, size: 48),
+            const Icon(Icons.search_off_rounded, color: Color(0xFF94A3B8), size: 48),
             const SizedBox(height: 12),
             Text(
               'No items found',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.bold),
+              style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             Text(
@@ -1087,7 +1111,7 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: const Color(0xFFCBD5E1),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1095,17 +1119,17 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
           const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(Icons.compare_arrows_rounded, color: Colors.tealAccent, size: 24),
+              const Icon(Icons.compare_arrows_rounded, color: AppColors.primaryNavy, size: 24),
               const SizedBox(width: 8),
               Text(
                 'Regional Price Comparison',
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ],
           ),
           Text(
             'Compare commodity & fuel prices between two regions in ${widget.country.name}',
-            style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+            style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
           ),
           const SizedBox(height: 16),
 
@@ -1120,7 +1144,7 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('vs', style: TextStyle(color: Colors.white38, fontWeight: FontWeight.bold)),
+                child: Text('vs', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
               ),
               Expanded(
                 child: _buildRegionDropdown('Region B', _regionB, availableRegions, (v) {
@@ -1130,17 +1154,17 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
               ),
             ],
           ),
-          const Divider(color: Colors.white12, height: 24),
+          const Divider(color: AppColors.cardBorder, height: 24),
 
           // Comparison List
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Colors.tealAccent))
+                ? const Center(child: CircularProgressIndicator(color: AppColors.primaryNavy))
                 : _comparisons.isEmpty
                     ? Center(
                         child: Text(
                           'No identical items found between $_regionA and $_regionB',
-                          style: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
+                          style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 13),
                         ),
                       )
                     : ListView.builder(
@@ -1151,9 +1175,16 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0C131F),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.white10),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.cardBorder),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x06000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1165,7 +1196,7 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
                                       child: Text(
                                         c.itemName,
                                         style: GoogleFonts.inter(
-                                          color: Colors.white,
+                                          color: const Color(0xFF0F172A),
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -1173,7 +1204,7 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
                                     ),
                                     Text(
                                       c.categoryName,
-                                      style: GoogleFonts.inter(color: Colors.tealAccent, fontSize: 11),
+                                      style: GoogleFonts.inter(color: AppColors.primaryBlue, fontSize: 11, fontWeight: FontWeight.bold),
                                     ),
                                   ],
                                 ),
@@ -1184,10 +1215,10 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(c.regionA, style: GoogleFonts.inter(color: Colors.white38, fontSize: 11)),
+                                        Text(c.regionA, style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11)),
                                         Text(
                                           '${c.currencySymbol} ${c.priceA.toStringAsFixed(0)}',
-                                          style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold),
+                                          style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
@@ -1200,27 +1231,27 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
                                               : '${c.percentDiff > 0 ? '+' : ''}${c.percentDiff.toStringAsFixed(1)}%',
                                           style: GoogleFonts.inter(
                                             color: c.isIdentical
-                                                ? Colors.white54
+                                                ? const Color(0xFF64748B)
                                                 : c.percentDiff > 0
-                                                    ? Colors.redAccent
-                                                    : Colors.greenAccent,
+                                                    ? Colors.red
+                                                    : Colors.green,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12,
                                           ),
                                         ),
                                         Text(
                                           c.isIdentical ? '0 diff' : 'diff: ${c.priceDiff.toStringAsFixed(0)}',
-                                          style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
+                                          style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 10),
                                         ),
                                       ],
                                     ),
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.end,
                                       children: [
-                                        Text(c.regionB, style: GoogleFonts.inter(color: Colors.white38, fontSize: 11)),
+                                        Text(c.regionB, style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11)),
                                         Text(
                                           '${c.currencySymbol} ${c.priceB.toStringAsFixed(0)}',
-                                          style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold),
+                                          style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
@@ -1246,21 +1277,21 @@ class _RegionalComparisonSheetState extends State<_RegionalComparisonSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF0C131F),
+        color: AppColors.surfaceSoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: GoogleFonts.inter(color: Colors.white38, fontSize: 10)),
+          Text(label, style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 10)),
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
               isExpanded: true,
-              dropdownColor: const Color(0xFF141E30),
-              icon: const Icon(Icons.arrow_drop_down, color: Colors.white54),
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              dropdownColor: Colors.white,
+              icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF64748B)),
+              style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.bold),
               onChanged: onChanged,
               items: options.map((opt) {
                 return DropdownMenuItem<String>(
@@ -1327,7 +1358,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: const Color(0xFFCBD5E1),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1340,7 +1371,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: item.category.color.withValues(alpha: 0.15),
+                    color: item.category.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(item.category.icon, color: item.category.color, size: 26),
@@ -1352,11 +1383,11 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                     children: [
                       Text(
                         item.name,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         '${item.regionName} • ${item.category.displayName}',
-                        style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                        style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                       ),
                     ],
                   ),
@@ -1364,7 +1395,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: item.trendColor.withValues(alpha: 0.15),
+                    color: item.trendColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -1391,9 +1422,16 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C131F),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: AppColors.cardBorder),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1403,12 +1441,12 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.show_chart_rounded, color: Colors.tealAccent, size: 18),
+                          const Icon(Icons.show_chart_rounded, color: AppColors.primaryBlue, size: 18),
                           const SizedBox(width: 6),
                           Text(
                             'Price Movement Trend',
                             style: GoogleFonts.inter(
-                              color: Colors.white,
+                              color: const Color(0xFF0F172A),
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1417,7 +1455,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                       ),
                       Text(
                         'Interactive Chart',
-                        style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                        style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                       ),
                     ],
                   ),
@@ -1426,7 +1464,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                     Container(
                       height: 140,
                       alignment: Alignment.center,
-                      child: const CircularProgressIndicator(color: Colors.tealAccent),
+                      child: const CircularProgressIndicator(color: AppColors.primaryNavy),
                     )
                   else
                     CommodityTrendLineChart(
@@ -1448,9 +1486,9 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C131F),
+                color: AppColors.surfaceSoft,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: AppColors.cardBorder),
               ),
               child: Column(
                 children: [
@@ -1461,7 +1499,7 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                   _buildRow('Subsidy Status', item.isSubsidized ? 'Government Subsidized' : 'Non-Subsidized Market Rate'),
                   _buildRow('Data Source', item.sourceProvider),
                   if (item.isFallback)
-                    _buildRow('Source Status', 'Fallback CMS Backup', color: Colors.amberAccent),
+                    _buildRow('Source Status', 'Fallback CMS Backup', color: const Color(0xFFD97706)),
                   if (item.normalizedPricePerLiter != null)
                     _buildRow('Metric Normalization', '\$${item.normalizedPricePerLiter!.toStringAsFixed(2)} / Liter'),
                 ],
@@ -1474,10 +1512,10 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
                 icon: const Icon(Icons.check, size: 18),
                 label: const Text('Close'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.tealAccent,
-                  foregroundColor: Colors.black,
+                  backgroundColor: AppColors.primaryNavy,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -1494,11 +1532,11 @@ class _ItemDetailSheetState extends State<_ItemDetailSheet> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(color: Colors.white54, fontSize: 12)),
+          Text(label, style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12)),
           Text(
             value,
             style: GoogleFonts.inter(
-              color: color ?? (isHighlight ? Colors.tealAccent : Colors.white),
+              color: color ?? (isHighlight ? AppColors.primaryBlue : const Color(0xFF0F172A)),
               fontSize: isHighlight ? 15 : 12,
               fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
             ),
@@ -1583,15 +1621,26 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.amberAccent.withValues(alpha: 0.15),
+                  color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.notifications_active_rounded, color: Colors.amberAccent, size: 24),
+                child: const Icon(Icons.notifications_active_rounded, color: Color(0xFFD97706), size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1600,11 +1649,11 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
                   children: [
                     Text(
                       'Price Spike Alert Intelligence',
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       'Get notified when fuel, gas, or staples surge',
-                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                      style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                     ),
                   ],
                 ),
@@ -1617,9 +1666,9 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0C131F),
+              color: AppColors.surfaceSoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: AppColors.cardBorder),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1629,17 +1678,17 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
                   children: [
                     Text(
                       'Enable Spike Alerts',
-                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       'In-app banner & push alerts on major price increases',
-                      style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                      style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 11),
                     ),
                   ],
                 ),
                 Switch(
                   value: _enabled,
-                  activeThumbColor: Colors.tealAccent,
+                  activeColor: AppColors.primaryNavy,
                   onChanged: _updateEnabled,
                 ),
               ],
@@ -1650,7 +1699,7 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
           // Sensitivity Preset Chips
           Text(
             'Alert Sensitivity Threshold',
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+            style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1664,16 +1713,16 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected ? Colors.tealAccent.withValues(alpha: 0.2) : const Color(0xFF0C131F),
+                    color: isSelected ? AppColors.primaryNavy : Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: isSelected ? Colors.tealAccent : Colors.white12,
+                      color: isSelected ? AppColors.primaryNavy : AppColors.cardBorder,
                     ),
                   ),
                   child: Text(
                     '+${preset.toStringAsFixed(0)}% Surge',
                     style: GoogleFonts.inter(
-                      color: isSelected ? Colors.tealAccent : Colors.white70,
+                      color: isSelected ? Colors.white : const Color(0xFF475569),
                       fontSize: 12,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                     ),
@@ -1691,11 +1740,11 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: _isSendingTest
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.tealAccent))
-                      : const Icon(Icons.send_rounded, size: 16, color: Colors.tealAccent),
-                  label: Text('Send Test Alert', style: GoogleFonts.inter(color: Colors.tealAccent, fontSize: 12)),
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryNavy))
+                      : const Icon(Icons.send_rounded, size: 16, color: AppColors.primaryNavy),
+                  label: Text('Send Test Alert', style: GoogleFonts.inter(color: AppColors.primaryNavy, fontSize: 12, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.tealAccent),
+                    side: const BorderSide(color: AppColors.primaryNavy),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -1706,8 +1755,8 @@ class _PriceSpikeSettingsSheetState extends State<_PriceSpikeSettingsSheet> {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.tealAccent,
-                    foregroundColor: Colors.black,
+                    backgroundColor: AppColors.primaryNavy,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),

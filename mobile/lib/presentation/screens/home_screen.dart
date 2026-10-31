@@ -939,14 +939,54 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good Morning,';
+    if (hour < 17) return 'Good Afternoon,';
+    return 'Good Evening,';
+  }
+
   @override
   Widget build(BuildContext context) {
     return RealtimeToastOverlay(
       child: Scaffold(
       appBar: AppBar(
-        title: Text(AppLocalizations.of(context)?.appTitle ?? 'Peggy'),
-        centerTitle: true,
+        backgroundColor: AppColors.primaryNavy,
         elevation: 0,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 17,
+              backgroundColor: Colors.white.withOpacity(0.15),
+              child: const Icon(Icons.person, color: Colors.white, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _getGreeting(),
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.7),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  AppLocalizations.of(context)?.appTitle ?? 'Peggy',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.auto_awesome, color: Colors.purpleAccent),
@@ -1165,10 +1205,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _navigateToAddTransaction(),
-        backgroundColor: AppColors.darkBg,
-        elevation: 6,
-        shape: CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white),
+        backgroundColor: AppColors.primaryNavy,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, color: Colors.white, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       body: Column(
@@ -1404,22 +1444,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           colors: [
-            Theme.of(context).primaryColor,
-            Theme.of(context).primaryColor.withOpacity(0.85),
+            AppColors.primaryNavy,
+            Color(0xFF1D4ED8),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF1D4ED8).withOpacity(0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1431,7 +1471,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.account_balance_wallet, color: Colors.white70, size: 18),
+                  const Icon(Icons.account_balance_wallet_outlined, color: Colors.white70, size: 18),
                   const SizedBox(width: 6),
                   Text(
                     l10n?.totalBalance ?? 'Total Balance',
@@ -1439,18 +1479,51 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              if (pockets.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: PeepShieldService().isHiddenNotifier,
+                    builder: (context, isHidden, _) {
+                      return InkWell(
+                        onTap: () {
+                          if (!PeepShieldService().isEnabled) {
+                            PeepShieldService().setEnabled(true);
+                          }
+                          if (isHidden) {
+                            PeepShieldService().reveal();
+                          } else {
+                            PeepShieldService().hide();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            isHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Text(
-                    '${pockets.length} Pockets',
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
+                  if (pockets.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${pockets.length} Pockets',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -1459,8 +1532,8 @@ class _HomeScreenState extends State<HomeScreen> {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 32,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
             ),
           ),
           if (pockets.isNotEmpty) ...[
@@ -1609,15 +1682,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.cardBorder, width: 0.9),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.02),
-              blurRadius: 8,
+              blurRadius: 10,
               offset: const Offset(0, 2),
             ),
           ],
@@ -1632,11 +1705,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const Text(
                     'Quick Actions',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                   Text(
                     '1-tap entry',
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -1646,27 +1724,27 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildActionButton(
-                  icon: Icons.remove_circle_outline,
-                  label: l10n?.expense ?? 'Expense',
-                  color: Colors.red.shade400,
-                  onTap: () => _navigateToAddTransaction(type: TransactionType.expense),
-                ),
-                _buildActionButton(
-                  icon: Icons.add_circle_outline,
-                  label: l10n?.income ?? 'Income',
-                  color: Colors.green.shade600,
-                  onTap: () => _navigateToAddTransaction(type: TransactionType.income),
-                ),
-                _buildActionButton(
-                  icon: Icons.swap_horiz,
+                  icon: Icons.swap_horiz_rounded,
                   label: 'Transfer',
-                  color: Colors.blue.shade600,
+                  color: AppColors.primaryCobalt,
                   onTap: _showTransferSheet,
                 ),
                 _buildActionButton(
-                  icon: Icons.qr_code_scanner,
+                  icon: Icons.remove_circle_outline_rounded,
+                  label: l10n?.expense ?? 'Expense',
+                  color: AppColors.expenseRed,
+                  onTap: () => _navigateToAddTransaction(type: TransactionType.expense),
+                ),
+                _buildActionButton(
+                  icon: Icons.add_circle_outline_rounded,
+                  label: l10n?.income ?? 'Income',
+                  color: AppColors.incomeGreen,
+                  onTap: () => _navigateToAddTransaction(type: TransactionType.income),
+                ),
+                _buildActionButton(
+                  icon: Icons.qr_code_scanner_rounded,
                   label: 'QRIS',
-                  color: Colors.teal.shade600,
+                  color: const Color(0xFF0F766E),
                   onTap: _scanQris,
                 ),
               ],
@@ -1913,6 +1991,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _FilterChip(
                   key: const ValueKey('filter_chip_income'),
                   label: l10n?.income ?? 'Income',
+                  dotColor: AppColors.incomeGreen,
                   selected: _filterType == TransactionType.income,
                   onTap: () => setState(() {
                     _filterType = TransactionType.income;
@@ -1923,6 +2002,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _FilterChip(
                   key: const ValueKey('filter_chip_expense'),
                   label: l10n?.expense ?? 'Expense',
+                  dotColor: AppColors.expenseRed,
                   selected: _filterType == TransactionType.expense,
                   onTap: () => setState(() {
                     _filterType = TransactionType.expense;
@@ -2123,38 +2203,46 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemCount: displayedTx.length,
                     itemBuilder: (context, index) {
                       final tx = displayedTx[index];
-                      return TransactionCard(
-                        transaction: tx,
-                        pocketType: tx.pocketId != null ? pocketTypes[tx.pocketId] : null,
-                        onTagTap: (tag) => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AdvancedSearchScreen(
-                              initialFilter: TransactionSearchFilter(tags: {tag}),
-                            ),
+                      final showDateHeader = index == 0 ||
+                          !_isSameDay(tx.date, displayedTx[index - 1].date);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (showDateHeader) _buildDateSectionHeader(tx.date),
+                          TransactionCard(
+                            transaction: tx,
+                            pocketType: tx.pocketId != null ? pocketTypes[tx.pocketId] : null,
+                            onTagTap: (tag) => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => AdvancedSearchScreen(
+                                  initialFilter: TransactionSearchFilter(tags: {tag}),
+                                ),
+                              ),
+                            ).then((_) => _loadData()),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => TransactionDetailScreen(transaction: tx),
+                                ),
+                              ).then((_) => _refreshTransactions());
+                            },
+                            onDuplicate: () async {
+                              await _service.addTransaction(
+                                tx.copyWith(
+                                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                                  date: DateTime.now(),
+                                ),
+                              );
+                              _refreshTransactions();
+                            },
+                            onDelete: () async {
+                              await _service.deleteTransaction(tx.id);
+                              _refreshTransactions();
+                            },
                           ),
-                        ).then((_) => _loadData()),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => TransactionDetailScreen(transaction: tx),
-                            ),
-                          ).then((_) => _refreshTransactions());
-                        },
-                        onDuplicate: () async {
-                          await _service.addTransaction(
-                            tx.copyWith(
-                              id: DateTime.now().millisecondsSinceEpoch.toString(),
-                              date: DateTime.now(),
-                            ),
-                          );
-                          _refreshTransactions();
-                        },
-                        onDelete: () async {
-                          await _service.deleteTransaction(tx.id);
-                          _refreshTransactions();
-                        },
+                        ],
                       );
                     },
                   ),
@@ -2256,6 +2344,34 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  Widget _buildDateSectionHeader(DateTime date) {
+    final now = DateTime.now();
+    final isToday = date.year == now.year && date.month == now.month && date.day == now.day;
+    final yesterday = now.subtract(const Duration(days: 1));
+    final isYesterday = date.year == yesterday.year && date.month == yesterday.month && date.day == yesterday.day;
+
+    final text = isToday
+        ? 'TODAY'
+        : (isYesterday ? 'YESTERDAY' : DateFormat('MMM dd, yyyy').format(date).toUpperCase());
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
   String _getPocketName(int pocketId, List<Pocket> pockets) {
     final match = pockets.where((p) => int.tryParse(p.id) == pocketId);
     return match.isNotEmpty ? match.first.name : 'Pocket #$pocketId';
@@ -2288,20 +2404,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: color.withOpacity(0.12),
-              child: Icon(icon, color: color, size: 22),
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: color.withOpacity(0.18), width: 0.9),
+              ),
+              child: Center(
+                child: Icon(icon, color: color, size: 24),
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.1,
+              ),
             ),
           ],
         ),
@@ -2871,12 +3000,14 @@ class _FilterChip extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Color? dotColor;
 
   const _FilterChip({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.dotColor,
   });
 
   @override
@@ -2885,25 +3016,47 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? Theme.of(context).primaryColor
-              : Colors.grey.shade100,
+          color: selected ? AppColors.primaryNavy : AppColors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected
-                ? Theme.of(context).primaryColor
-                : Colors.grey.shade300,
+            color: selected ? AppColors.primaryNavy : AppColors.cardBorder,
+            width: 1,
           ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryNavy.withOpacity(0.18),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : Colors.grey[700],
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-            fontSize: 13,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : AppColors.textSecondary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
         ),
       ),
     );

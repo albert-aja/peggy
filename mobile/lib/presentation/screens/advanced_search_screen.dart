@@ -436,18 +436,20 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Advanced Search'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: const Text('Advanced Search', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
         elevation: 0,
         actions: [
           IconButton(
             key: const ValueKey('tag_report_button'),
-            icon: const Icon(Icons.sell_outlined),
+            icon: const Icon(Icons.sell_outlined, color: Colors.white),
             tooltip: 'Spending by #Tag',
             onPressed: _openTagReport,
           ),
           IconButton(
             key: const ValueKey('saved_searches_button'),
-            icon: const Icon(Icons.bookmarks_outlined),
+            icon: const Icon(Icons.bookmarks_outlined, color: Colors.white),
             tooltip: 'Saved Searches & Presets',
             onPressed: _openSavedSearches,
           ),
@@ -456,7 +458,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
             children: [
               IconButton(
                 key: const ValueKey('open_filter_button'),
-                icon: const Icon(Icons.tune),
+                icon: const Icon(Icons.tune, color: Colors.white),
                 tooltip: 'Filter Criteria',
                 onPressed: _openFilterSheet,
               ),
@@ -466,8 +468,8 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                   right: 8,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: theme.primaryColor,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryBlue,
                       shape: BoxShape.circle,
                     ),
                     constraints: const BoxConstraints(
@@ -503,7 +505,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                     onSubmitted: _submitQuery,
                     decoration: InputDecoration(
                       hintText: 'Search merchant, notes, category...',
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search, color: AppColors.primaryNavy),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 20),
@@ -517,21 +519,28 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                               onPressed: _openFilterSheet,
                             ),
                       filled: true,
-                      fillColor: theme.cardColor,
+                      fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(
-                          color: Colors.grey.withOpacity(0.2),
+                        borderSide: const BorderSide(
+                          color: AppColors.cardBorder,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(
-                          color: Colors.grey.withOpacity(0.2),
+                        borderSide: const BorderSide(
+                          color: AppColors.cardBorder,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryNavy,
+                          width: 1.5,
                         ),
                       ),
                     ),

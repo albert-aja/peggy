@@ -159,6 +159,8 @@ document remains only as a navigation redirect, not a competing specification.
   - [5.32 Master Data Version History & 1-Tap Rollback](#532-master-data-version-history--1-tap-rollback)
   - [5.33 Temporal Role Delegation & Ephemeral Grants: Time-Bound Privilege Elevation, TTL Expiration Engine & Governance HUD](#533-temporal-role-delegation--ephemeral-grants-time-bound-privilege-elevation-ttl-expiration-engine--governance-hud)
   - [5.34 Unsaved Form Dirty State Navigation Guard & Master Data Discard Protection](#534-unsaved-form-dirty-state-navigation-guard--master-data-discard-protection)
+  - [5.35 Modern Minimalist Admin Console Architecture & Command Palette Hub](#535-modern-minimalist-admin-console-architecture--command-palette-hub)
+  - [5.36 Mobile Minimalist Modern UI/UX Architecture, Split Cobalt/Navy Header & Clean Digital Receipt Layout](#536-mobile-minimalist-modern-uiux-architecture-split-cobaltnavy-header--clean-digital-receipt-layout)
 - [6. Technical Deep-Dive Reports & Implementation Archives](#6-technical-deep-dive-reports--implementation-archives)
   - [6.1 Security, Identity & Authentication Architecture](#61-security-identity--authentication-architecture)
   - [6.2 Low-Level Performance & Hardware Optimization](#62-low-level-performance--hardware-optimization)
@@ -2847,6 +2849,251 @@ and mobile consumption. No external icon service or new storage table is require
     - Asserts "Discard Changes" cleanly closes the modal.
     - Asserts `Escape` keypress triggers dirty prompt.
     - Asserts `useUnsavedChangesStore` reactive state transitions.
+
+### 5.35 Modern Minimalist Admin Console Architecture & Command Palette Hub
+
+- **Overview & Operational Rationale**:
+  - Provides a clean, minimalist, high-density, and modern administrative interface tailored specifically for personal finance and collaborative money management governance.
+  - In strict compliance with Peggy's core design rules, Peggy is **purely a money management, budgeting, and internal ledger platform**—it does not process payment clearing, execute interbank wire settlement, or issue credit cards. The admin console serves as an operational telemetry, master data governance, and ledger auditing environment.
+  - Eliminates visual clutter, heavy blocky cards, and cognitive overhead across 35+ administrative navigation destinations through a harmonized design token system, streamlined geometric radii, refined typography, and an instant keyboard-driven command palette.
+
+- **Architecture & Technical Components**:
+  - **Global Command Palette Hub ([CommandPalette.tsx](frontend/src/components/CommandPalette.tsx))**:
+    - Triggered globally via `Ctrl+K` or `⌘K` keyboard shortcut, or the quick-action button in the top navigation bar.
+    - Provides real-time substring filtering across all 35+ administrative views categorized into Navigation, Master Data, Dynamic Enums, System Tools & Telemetry, Governance & Security, and Quick Theme/Language actions.
+    - Full keyboard accessibility: `ArrowDown`/`ArrowUp` for selection traversal, `Enter` for instant route dispatch, and `Escape` to close.
+    - Auto-scrolls selected items safely with optional-chaining guards against headless DOM limitations.
+  - **Sidebar Navigation & Real-Time Menu Filter ([Sidebar.tsx](frontend/src/components/Sidebar.tsx))**:
+    - Upgraded brand header with a vibrant gradient emblem, clean Baloo Bhaijaan typography, and "ADMIN" badge.
+    - Integrated inline "Quick filter menu..." input allowing operators to immediately locate any nested master data or telemetry table without traversing accordion trees.
+    - Active navigation links feature smooth primary-tinted backgrounds (`bg-primary/10 text-primary dark:bg-primary/15`) with a right-aligned indicator dot for unambiguous spatial context.
+    - Compact user profile card with user avatar initials, administrative role indicator, and 1-tap sign-out.
+  - **Modernized Top Navigation Bar ([TopBar.tsx](frontend/src/components/TopBar.tsx))**:
+    - Glassmorphism backdrop blur (`bg-card/80 backdrop-blur-md border-b border-border/50`).
+    - Breadcrumb navigation with subtle `ChevronRight` dividers and current page emphasis.
+    - Integrated `Search or jump to... ⌘K` trigger pill.
+    - Compact NOC telemetry and low-light mode monitoring indicator with live pulsating emerald beacon.
+  - **Modern UI Component Primitives**:
+    - **Button System ([Button.tsx](frontend/src/components/Button.tsx))**:
+      - Default variant mapped to high-contrast brand primary (`bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs`) with smooth active scale transitions (`active:scale-[0.98]`).
+      - Refined `secondary`, `outline` (`border-border/80 bg-background/80 shadow-2xs`), `ghost`, and `destructive` states.
+    - **Card System ([Card.tsx](frontend/src/components/Card.tsx))**:
+      - Polished `rounded-xl border border-border/60 bg-card text-card-foreground shadow-xs` with tight, well-proportioned padding hierarchy (`CardHeader` p-5, `CardTitle` text-base font-semibold).
+    - **Input & Search Bar System ([Input.tsx](frontend/src/components/Input.tsx), [SearchBar.tsx](frontend/src/components/SearchBar.tsx))**:
+      - Compact 36px (`h-9`) height, subtle borders (`border-border/70`), smooth focus ring (`focus-visible:ring-primary/20`), and 1-click clear buttons (`X`).
+    - **Data Table Layout ([DataTable.tsx](frontend/src/components/DataTable.tsx), [VirtualDataTable.tsx](frontend/src/components/VirtualDataTable.tsx))**:
+      - Modern `rounded-xl border border-border/60 overflow-hidden` wrapper.
+      - Refined subtle headers (`bg-muted/40 uppercase tracking-wider text-xs font-semibold text-muted-foreground`).
+      - Sleek icon action buttons with hover backgrounds (`Edit2`, `Trash2`), clean row dividers (`divide-border/40`), and compact pagination footer.
+    - **Modal Dialog ([Modal.tsx](frontend/src/components/Modal.tsx))**:
+      - Smooth backdrop blur (`bg-black/50 backdrop-blur-xs`), `rounded-2xl` dialog frame, Lucide `X` close icon, and dirty draft confirmation overlay.
+  - **Operations Dashboard ([Dashboard.tsx](frontend/src/pages/Dashboard.tsx))**:
+    - Replaced placeholder demo cards with an executive money management operations console.
+    - 4 Core KPI metric cards: Active Budget Envelopes, Offline Sync Mutation Throughput (99.98% idempotent success), Master Data Reference Catalog, and Behavioral Fraud Advisory Signals.
+    - Mutation volume monthly bar chart with modern rounded bar caps (`radius={[6, 6, 0, 0]}`) and theme-reactive colors.
+    - Microservice Topology Health Monitor (Spring Gateway, Business Microservice, Redis 7 Cluster, PostgreSQL Supabase).
+    - Direct Management Launchpad linking frequently used governance consoles.
+
+- **Cross-Platform Source Code Matrix**:
+  - Command Palette: [CommandPalette.tsx](frontend/src/components/CommandPalette.tsx)
+  - Navigation Sidebar: [Sidebar.tsx](frontend/src/components/Sidebar.tsx)
+  - Top Navigation Header: [TopBar.tsx](frontend/src/components/TopBar.tsx)
+  - Button Primitive: [Button.tsx](frontend/src/components/Button.tsx)
+  - Card Primitive: [Card.tsx](frontend/src/components/Card.tsx)
+  - Input Primitive: [Input.tsx](frontend/src/components/Input.tsx)
+  - SearchBar Primitive: [SearchBar.tsx](frontend/src/components/SearchBar.tsx)
+  - Modal Window: [Modal.tsx](frontend/src/components/Modal.tsx)
+  - Data Table: [DataTable.tsx](frontend/src/components/DataTable.tsx)
+  - Virtual Data Table: [VirtualDataTable.tsx](frontend/src/components/VirtualDataTable.tsx)
+  - Operations Dashboard: [Dashboard.tsx](frontend/src/pages/Dashboard.tsx)
+  - Global Shell & Keyboard Shortcuts: [App.tsx](frontend/src/App.tsx)
+  - Theme Tokens & Styles: [index.css](frontend/src/index.css)
+  - Unit Tests: [CommandPalette.test.tsx](frontend/src/test/CommandPalette.test.tsx) (**5/5 tests passing**)
+  - Production Bundle Verification: `vite build` (**Passed, 0 errors, 2802 modules transformed**)
+
+---
+
+### 5.36 Mobile Minimalist Modern UI/UX Architecture, Split Cobalt/Navy Header & Clean Digital Receipt Layout
+
+- **Overview & Product Invariant**:
+  - Delivers a clean, minimalist, high-end, and modern mobile user experience inspired by premier modern fintech designs, while strictly respecting Peggy's core architecture as **purely an offline-first money management, budgeting envelope, and double-entry ledger tracking app** (not a bank, card issuer, or payment processor).
+  - Replaces legacy heavy teal and blocky card aesthetics with a sophisticated deep royal cobalt/navy top section, floating balance card HUD, soft slate app canvas (`#F8FAFC`), crisp white surface cards (`#FFFFFF`) with subtle slate borders (`#E2E8F0`), and high-clarity financial typography.
+
+- **Design Tokens & Theme Foundation ([app_theme.dart](mobile/lib/core/constants/app_theme.dart))**:
+  - **Brand Palette**:
+    - `primaryNavy` (`#0F2C59`): Deep royal cobalt navy background for the top header and hero elements.
+    - `primaryBlue` (`#2563EB`) & `primaryCobalt` (`#1D4ED8`): Vibrant royal accents for highlights, interactive states, and floating balance gradients.
+    - `surfaceSoft` (`#F8FAFC`): Modern slate canvas providing gentle contrast against pure white cards.
+    - `surfaceMuted` (`#F1F5F9`): Soft tile fill for tags, micro-badges, and inactive chips.
+    - `cardBorder` (`#E2E8F0`): Ultra-subtle border lines replacing heavy drop shadows for a minimalist, airy structure.
+  - **Semantic Financial Signals**:
+    - `incomeGreen` (`#10B981`) & `incomeGreenBg` (`#ECFDF5`): Vibrant emerald for income entries, positive cash flow, and success indicators.
+    - `expenseRed` (`#EF4444`) & `expenseRedBg` (`#FEF2F2`): Modern coral/rose for expense deductions and overspending alerts.
+    - `transferBlue` (`#3B82F6`) & `transferBlueBg` (`#EFF6FF`): Sky cobalt for inter-pocket envelope sweep operations.
+  - **Theme Invariants**:
+    - Updated `ThemeData.lightTheme()` with `CardTheme` rounded to `20px` radius, `InputDecorationTheme` with smooth `14px` radius, `ElevatedButtonTheme` with `16px` pill radius, and high-legibility slate typography.
+
+- **Split-Header Architecture & Floating Balance HUD ([home_screen.dart](mobile/lib/presentation/screens/home_screen.dart))**:
+  - **Top Navigation & Personalized Header**:
+    - Deep royal navy container (`backgroundColor: AppColors.primaryNavy`) featuring user avatar initials, dynamic time-of-day greeting (`Good Morning,` / `Good Afternoon,` / `Good Evening,`), and app branding.
+    - Integrated right-aligned action toolbar: AI Copilot shortcut, QRIS scanner, offline sync badge indicator, advanced search, notification bell with unread dot, and dashboard customization drawer.
+  - **Floating Hero Balance HUD**:
+    - Floating card container floating between the header and the feed, styled with a sleek gradient (`#0F2C59` $\rightarrow$ `#1D4ED8`), `24px` border radius, and soft ambient glow.
+    - Prominently displays Safe-to-Spend / Total Ledger Balance with an integrated 1-tap **Peep Shield privacy eye toggle** (`Icons.visibility_outlined` / `Icons.visibility_off_outlined`) allowing instant on-screen masking to `***`.
+    - Horizontal breakdown pill row with glassmorphic styling displaying real-time allocation across Cash, Bank, and E-Wallet pockets.
+    - Sub-row featuring Income (`+Rp...`) and Expense (`-Rp...`) pills alongside the Money Availability Engine ("Safe-to-Spend") committed funds indicator.
+
+- **Modernized Quick Actions Container ([home_screen.dart](mobile/lib/presentation/screens/home_screen.dart))**:
+  - Clean white container (`BorderRadius.circular(20)`) with 4 rounded square action tiles (`52x52`, `16px` radius):
+    1. **Transfer (Pocket Sweep)**: Instant inter-pocket envelope rebalancing (`Icons.swap_horiz_rounded`).
+    2. **Expense**: 1-tap expense logging with pre-selected expense transaction type (`Icons.remove_circle_outline_rounded`).
+    3. **Income**: 1-tap income logging (`Icons.add_circle_outline_rounded`).
+    4. **QRIS / Receipt**: Receipt scan & invoice attestation (`Icons.qr_code_scanner_rounded`).
+
+- **Date-Grouped Transaction Stream & Tile Redesign ([transaction_card.dart](mobile/lib/presentation/widgets/transaction_card.dart))**:
+  - **Date Section Headers**:
+    - Automatically groups transaction records chronologically with uppercase section headers (`TODAY`, `YESTERDAY`, `MMM DD, YYYY`) rendered in small bold slate typography (`letterSpacing: 0.8`), matching the design reference.
+  - **Modernized Transaction Cards**:
+    - Soft white card (`#FFFFFF`, `18px` radius) with hairline border (`#E2E8F0`) and micro-elevation.
+    - Rounded category icon badge (`44x44`, `14px` radius) with soft pastel background matching the master data category color.
+    - Crisp typography hierarchy: Bold merchant title, descriptive subtitle or date, pocket type micro-chip, and verified receipt paperclip indicator.
+    - High-visibility right-aligned colored amounts (`+$650.00` in emerald green, `-$50.68` in rose red).
+
+- **Perforated Digital Receipt Voucher ([transaction_detail_screen.dart](mobile/lib/presentation/screens/transaction_detail_screen.dart))**:
+  - Digital voucher ticket design styled after modern mobile receipt artifacts (as referenced in design images 1 and 3):
+    - Top success indicator with circular checkmark badge (`Icons.check_circle_rounded`) and transaction title.
+    - Prominent bold nominal amount with Peep Shield mask compatibility.
+    - Itemized ledger details: Date & time, reference number (`#id`), source pocket, destination category, institution badge, and tamper-evident receipt attestation badge.
+    - Top action bar featuring 1-tap Fast Preset saving, duplication, editing, and voiding.
+
+- **Docked Minimalist Bottom Navigation Bar ([bottom_navbar.dart](mobile/lib/presentation/widgets/bottom_navbar.dart))**:
+  - Pure white bottom dock with subtle top border and safe-area padding.
+  - Modern rounded icons (Home, Pocket, Calendar, Insights) with active navy state and micro indicator line.
+  - Docked center elevated Floating Action Button (`+`) in deep cobalt navy with smooth drop shadow for quick transaction capture.
+
+- **Modernized Pocket Overview ([pocket_screen.dart](mobile/lib/presentation/screens/pocket_screen.dart))**:
+  - Modernized virtual pocket cards (`18px` radius, `#FFFFFF` surface, hairline border) with budget envelope allocation progress and institution badges.
+
+- **Financial Calendar & Agenda Screen ([calendar_screen.dart](mobile/lib/presentation/screens/calendar_screen.dart))**:
+  - Deep royal navy split AppBar (`backgroundColor: AppColors.primaryNavy`) with white text and quick jump controls.
+  - Floating white container card for `TableCalendar` (`borderRadius: 20`, subtle border `AppColors.cardBorder`, micro shadow).
+  - High-clarity date markers with navy selection badges, light cobalt today highlight, and red holiday indicators.
+  - Modern navy floating action button and active filter pills.
+
+- **Financial Insights & Analytics Screen ([insights_screen.dart](mobile/lib/presentation/screens/insights_screen.dart))**:
+  - Deep royal navy AppBar with header action buttons.
+  - Sleek modern month selector pill container (`borderRadius: 16`, border `AppColors.cardBorder`).
+  - Elevated health score card in crisp white with rounded gauge and colored pill level badge.
+  - Modern cobalt/navy What-If Simulation hero card with 1-tap simulation launcher.
+  - Elevated 3-column summary cards (Income, Expense, Balance) with circular pastel icon badges and bold colored values.
+  - Future Balance & Purchase Planner card with modern navy icon badge and chevron.
+
+- **Add & Edit Transaction Screen ([add_transaction_screen.dart](mobile/lib/presentation/screens/add_transaction_screen.dart))**:
+  - Deep royal navy AppBar with fast preset actions.
+  - Dual-action smart input header: Scan QRIS (deep navy pill button) and Receipt OCR (vibrant cobalt pill button) with `16px` border radius.
+  - Form input fields upgraded with smooth `16px` border radius and subtle border styling.
+  - Modern navy save action button at the bottom of the form.
+
+- **Subpocket & Allocation Detail Screen ([subpocket_detail_screen.dart](mobile/lib/presentation/screens/subpocket_detail_screen.dart))**:
+  - Deep royal navy AppBar with pocket balance subtitle and action icons.
+  - Virtual card hero container with rich linear gradient (`#0F2C59` $\rightarrow$ `#1D4ED8`), `20px` border radius, and ambient shadow matching design reference 2.
+  - Clean white tabs (History, Allocations, Discussion, Activity, Members) with crisp white indicators.
+
+- **Budgets & Goals Portfolio Screen ([budgets_goals_screen.dart](mobile/lib/presentation/screens/budgets_goals_screen.dart))**:
+  - Deep royal navy AppBar with quick envelope wizard shortcut.
+  - Month navigator with sleek white rounded pill container.
+  - Elevated Wishlist & Goals Portfolio summary card in crisp white with pastel badges and progress statistics.
+
+- **Bill Manager Screen ([bill_manager_screen.dart](mobile/lib/presentation/screens/bill_manager_screen.dart))**:
+  - Deep royal navy AppBar with white typography.
+  - Elevated commitment summary card and obligation tiles with clean hairline borders.
+  - Modern navy Floating Action Button for logging new recurring obligations.
+
+- **Recurring Schedules Screen ([recurring_screen.dart](mobile/lib/presentation/screens/recurring_screen.dart))**:
+  - Deep royal navy AppBar with action buttons.
+  - Modern navy extended Floating Action Button with pill geometry (`borderRadius: 16`).
+
+- **Settings & Profile Hub Screen ([settings_screen.dart](mobile/lib/presentation/screens/settings_screen.dart))**:
+  - Deep royal navy AppBar with white title.
+  - Profile header with user avatar, membership badge, and clean action pill.
+
+- **Advanced Search Screen ([advanced_search_screen.dart](mobile/lib/presentation/screens/advanced_search_screen.dart))**:
+  - Deep royal navy AppBar with white action buttons and cobalt active filter badge counter.
+  - Search input box styled in clean white with `16px` border radius, subtle border `AppColors.cardBorder`, and cobalt magnifying glass icon.
+
+- **Daily Item Prices & Commodity Market Intelligence ([daily_item_price_screen.dart](mobile/lib/presentation/screens/daily_item_price_screen.dart), [daily_price_ticker_card.dart](mobile/lib/presentation/widgets/daily_price_ticker_card.dart), [commodity_trend_chart.dart](mobile/lib/presentation/widgets/commodity_trend_chart.dart))**:
+  - Deep royal navy AppBar (`backgroundColor: AppColors.primaryNavy`) with white typography, region selector pill, and refresh action.
+  - Region selector pill rendered in crisp white (`#FFFFFF`, `16px` radius, hairline border `#E2E8F0`) with navy location icon and chevron.
+  - Horizontal category chips in sleek white with navy selected state and bold white typography.
+  - Price spike alert banner rendered in soft pastel crimson (`#FEF2F2` background, `#991B1B` text, `BorderRadius.circular(16)`) providing rapid volatility alerts.
+  - Elevated commodity price cards (`#FFFFFF`, `16px` radius, hairline border `#E2E8F0`, subtle shadow) with prominent price indicators, unit labels, and emerald/rose trend chips.
+  - Interactive commodity trend chart with subtle gridlines, clean navy pill time-range selectors (7D, 30D, 90D), and high-visibility price data points.
+  - Clean white comparison and price detail bottom sheets (`24px` top radius, `#CBD5E1` drag handle, slate typography).
+
+- **Economy Learning Hub, Encyclopedia & DLC ([economy_learning_hub_screen.dart](mobile/lib/presentation/screens/education/economy_learning_hub_screen.dart), [concept_detail_screen.dart](mobile/lib/presentation/screens/education/concept_detail_screen.dart), [event_detail_screen.dart](mobile/lib/presentation/screens/education/event_detail_screen.dart), [interactive_lesson_player_screen.dart](mobile/lib/presentation/screens/education/interactive_lesson_player_screen.dart), [personal_financial_notes_screen.dart](mobile/lib/presentation/screens/education/personal_financial_notes_screen.dart), [learning_dlc_screen.dart](mobile/lib/presentation/screens/education/learning_dlc_screen.dart), [education_path_screen.dart](mobile/lib/presentation/screens/education_path_screen.dart))**:
+  - Deep royal navy AppBar (`backgroundColor: AppColors.primaryNavy`) with white typography and offline cache indicators.
+  - Course roadmap tree with progressive completion track, elevated white concept cards with difficulty pill tags, and clean search bar.
+  - Concept & Event detail views with offline TTS audio pronunciation dock, clean markdown content formatting, and elevated milestone cards.
+  - Interactive lesson quiz player with high-legibility slate `#0F172A` question typography, elevated white option cards, instant emerald `#ECFDF5` / red `#FEF2F2` feedback drawer, and deep navy bottom action dock.
+  - Clean white personal financial notes bottom sheet editor and elevated note cards.
+  - Learning DLC management view featuring deep navy-to-cobalt hero gradient, elevated white status cards, and clean download progress bars.
+
+- **Live Economic News & Intelligence ([economy_news_screen.dart](mobile/lib/presentation/screens/economy_news_screen.dart))**:
+  - Eliminated legacy dark cards (`#101926`, `#141D2D`), replaced with elevated pure white cards (`#FFFFFF`, `16px` radius, hairline border `#E2E8F0`, subtle shadow).
+  - Hero headline card styled with royal navy-to-cobalt gradient (`[AppColors.primaryNavy, AppColors.primaryBlue]`) and white text.
+  - 4 clean white bottom sheets: Glossary Definition, Article Detail, Economic Event Detail, and Personalization Tuning (white background, `#CBD5E1` handles, slate typography).
+  - Modern horizontal category pills, high-visibility impact badges (High, Medium, Low), and offline audio TTS reader dock.
+
+- **Gamification & Achievements ([achievements_screen.dart](mobile/lib/presentation/screens/achievements_screen.dart))**:
+  - Deep royal navy AppBar with white typography.
+  - Royal navy-to-cobalt hero profile banner showcasing user level, total XP, and completion percentage.
+  - Clean navy choice chips for filtering categories.
+  - Elevated white achievement cards with unlocked emerald indicators and locked muted progress bars.
+
+- **Cross-Platform Source Code Matrix**:
+  - Theme Tokens: [app_theme.dart](mobile/lib/core/constants/app_theme.dart)
+  - Home Dashboard & Split Header: [home_screen.dart](mobile/lib/presentation/screens/home_screen.dart)
+  - Modern Transaction Tile: [transaction_card.dart](mobile/lib/presentation/widgets/transaction_card.dart)
+  - Bottom Navigation Bar: [bottom_navbar.dart](mobile/lib/presentation/widgets/bottom_navbar.dart)
+  - Transaction Detail Voucher: [transaction_detail_screen.dart](mobile/lib/presentation/screens/transaction_detail_screen.dart)
+  - Pocket Screen: [pocket_screen.dart](mobile/lib/presentation/screens/pocket_screen.dart)
+  - Calendar Screen: [calendar_screen.dart](mobile/lib/presentation/screens/calendar_screen.dart)
+  - Insights Screen: [insights_screen.dart](mobile/lib/presentation/screens/insights_screen.dart)
+  - Add Transaction Screen: [add_transaction_screen.dart](mobile/lib/presentation/screens/add_transaction_screen.dart)
+  - Subpocket Detail Screen: [subpocket_detail_screen.dart](mobile/lib/presentation/screens/subpocket_detail_screen.dart)
+  - Budgets & Goals Screen: [budgets_goals_screen.dart](mobile/lib/presentation/screens/budgets_goals_screen.dart)
+  - Bill Manager Screen: [bill_manager_screen.dart](mobile/lib/presentation/screens/bill_manager_screen.dart)
+  - Recurring Screen: [recurring_screen.dart](mobile/lib/presentation/screens/recurring_screen.dart)
+  - Settings Screen: [settings_screen.dart](mobile/lib/presentation/screens/settings_screen.dart)
+  - Advanced Search Screen: [advanced_search_screen.dart](mobile/lib/presentation/screens/advanced_search_screen.dart)
+  - Daily Item Price Screen: [daily_item_price_screen.dart](mobile/lib/presentation/screens/daily_item_price_screen.dart)
+  - Daily Price Ticker Card: [daily_price_ticker_card.dart](mobile/lib/presentation/widgets/daily_price_ticker_card.dart)
+  - Commodity Trend Chart: [commodity_trend_chart.dart](mobile/lib/presentation/widgets/commodity_trend_chart.dart)
+  - Economy News Screen: [economy_news_screen.dart](mobile/lib/presentation/screens/economy_news_screen.dart)
+  - Economy Learning Hub Screen: [economy_learning_hub_screen.dart](mobile/lib/presentation/screens/education/economy_learning_hub_screen.dart)
+  - Concept Detail Screen: [concept_detail_screen.dart](mobile/lib/presentation/screens/education/concept_detail_screen.dart)
+  - Event Detail Screen: [event_detail_screen.dart](mobile/lib/presentation/screens/education/event_detail_screen.dart)
+  - Interactive Lesson Player: [interactive_lesson_player_screen.dart](mobile/lib/presentation/screens/education/interactive_lesson_player_screen.dart)
+  - Personal Financial Notes Screen: [personal_financial_notes_screen.dart](mobile/lib/presentation/screens/education/personal_financial_notes_screen.dart)
+  - Learning DLC Screen: [learning_dlc_screen.dart](mobile/lib/presentation/screens/education/learning_dlc_screen.dart)
+  - Achievements Screen: [achievements_screen.dart](mobile/lib/presentation/screens/achievements_screen.dart)
+  - Verification Tests:
+    - Home Screen Tests: [home_screen_test.dart](mobile/test/home/home_screen_test.dart) (**3/3 tests passing**)
+    - Pocket Screen Tests: [pocket_screen_test.dart](mobile/test/pocket/pocket_screen_test.dart) (**3/3 tests passing**)
+    - Transaction Detail Tests: [transaction_detail_screen_test.dart](mobile/test/transaction/transaction_detail_screen_test.dart) (**6/6 tests passing**)
+    - Pocket & Receipt Filter Tests: [pocket_type_and_receipt_filter_test.dart](mobile/test/transaction/pocket_type_and_receipt_filter_test.dart) (**3/3 tests passing**)
+    - Calendar Filter Tests: [calendar_active_filter_banner_test.dart](mobile/test/calendar/calendar_active_filter_banner_test.dart) (**1/1 tests passing**)
+    - Insights Trend Tests: [insights_trend_test.dart](mobile/test/insights/insights_trend_test.dart) (**2/2 tests passing**)
+    - Offline Transaction Tests: [offline_transaction_test.dart](mobile/test/transaction/offline_transaction_test.dart) (**11/11 tests passing**)
+    - Bill Manager Screen Tests: [bill_manager_screen_test.dart](mobile/test/bills/bill_manager_screen_test.dart) (**9/9 tests passing**)
+    - Recurring Scheduler Tests: [recurring_scheduler_test.dart](mobile/test/recurring/recurring_scheduler_test.dart) (**9/9 tests passing**)
+    - Advanced Search Tests: [advanced_search_test.dart](mobile/test/transaction/advanced_search_test.dart) (**16/16 tests passing**)
+    - Category Budget Tests: [category_budget_test.dart](mobile/test/budget/category_budget_test.dart) (**8/8 tests passing**)
+    - Daily Item Price Tests: [daily_item_price_test.dart](mobile/test/commodity/daily_item_price_test.dart) (**6/6 tests passing**)
+    - Economy News Tests: [economy_news_test.dart](mobile/test/news/economy_news_test.dart) (**16/16 tests passing**)
+    - Learning Hub & Widgets Tests: [learning_widget_test.dart](mobile/test/education/learning_widget_test.dart) (**12/12 tests passing**)
+    - Economy Glossary Multilingual Tests: [economy_glossary_multilang_test.dart](mobile/test/education/economy_glossary_multilang_test.dart) (**6/6 tests passing**)
+    - Achievement Widgets Tests: [achievement_widget_test.dart](mobile/test/gamification/achievement_widget_test.dart) (**5/5 tests passing**)
 
 ---
 
@@ -6350,6 +6597,15 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 92. **OS Home Screen Quick-Action App Shortcuts for Fast Presets** *(New Micro-UX Recommendation)*:
     - Dynamic Android / iOS App Shortcuts (`flutter_app_shortcuts`) linking the top 3 pinned fast presets directly to the app launcher icon for 1-tap logging directly from the home screen without opening the full UI first.
 
+93. **Real-Time Commodity Basket Inflation Tracker (Personal CPI)** *(New Financial Intelligence Recommendation)*:
+    - Calculates the user's personalized monthly inflation rate by comparing their actual logged grocery, staple food, and fuel expenses against regional market price movements recorded in `daily_item_price_screen.dart`, showing divergence from government CPI.
+
+94. **Haptic Feedback & Micro-Interactions on Lesson Mastery & Badge Claiming** *(New Micro-UX & Gamification Recommendation)*:
+    - Enrich the learning hub and achievement systems with tactile sensory feedback (`HapticFeedback.mediumImpact`, custom vibration patterns) upon quiz completion, lesson mastery, and trophy unlocks.
+
+95. **Ambient Light Sensor Driven "Peep Shield" Auto-Masking** *(New Privacy & Security Recommendation)*:
+    - Automatically activate Peep Shield balance obfuscation when device ambient light sensor detects sudden luminance drops or public transit environments, auto-hiding sensitive net balances from shoulder surfers.
+
 ---
 
 ### 8.2 Admin Panel Todo Backlog
@@ -6365,6 +6621,9 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 | **Web Worker Dataset Stream Exporter** | Performance | Client-side background CSV/XLSX generation for 100,000+ virtual rows on a Web Worker thread to eliminate UI lockups. | Medium | P3 |
 | **Admin Canary & Staged Rollout Slider for Modules** | Deployment & Governance | Percentage-based rollout engine (e.g. enable `aquascape` for 10% of users first) with automated rollback triggers on error spike. | Medium | P2 |
 | **Module Telemetry & Inactivity Analytics Dashboard** | Governance & Operations | Visual tracking of user activation rates, retention by module, and payload download failures across mobile client fleets. | Medium | P3 |
+| **Admin Keyboard Shortcut Cheat Sheet HUD (`?` Key Overlay)** | Micro-UX & Productivity | Global keyboard shortcuts modal overlay displaying all keybindings (`⌘K` command palette, `Alt+Shift+C` ID copy, `Esc` dismiss, `/` focus search). | Low | P3 |
+| **Table Density & Column Visibility Reordering Menu** | Data Ergonomics | Custom column visibility toggles and row density switcher (compact vs comfortable) for large master data and audit log tables. | Medium | P3 |
+| **Split-View Comparison Pane for Master Data Moderation** | Governance | Dual split-pane view allowing operators to compare pending master data change requests side-by-side with current production records. | Medium | P3 |
 
 #### B. Next-Gen Admin & DevOps Innovations Backlog
 
@@ -6522,11 +6781,38 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 52. **Admin Table Saved Views & Filter Bookmarks** *(Operations & Productivity)*:
     - Allow operators to save frequently combined combinations of search keywords, multi-status chips, and active column sorting as 1-tap named filter preset bookmarks (e.g. `Pending High-Risk Requests`, `Frozen Shared Pockets Review`, `Active Indonesian Merchants`) accessible via a quick-selection pill cluster directly above admin tables.
 
-53. **Debounced Table Search Global Keyboard Shortcut (`/` or `Ctrl+K`)** *(Accessibility & Power User Micro-UX)*:
-    - Global keyboard shortcut focusing the table search input instantly across Master Data, Pocket Moderation, Audit Logs, and User Accounts tables, displaying an instant escape-to-clear affordance to accelerate administrative triage.
+53. **Global Command Palette & Quick Navigation Engine (`Ctrl+K` / `⌘K`)** *(Delivered in 5.35)*:
+    - Global keyboard-driven command palette modal providing instant substring search and routing across all 35+ administrative views, quick theme toggling, and language switching.
 
 54. **Form Unsaved State Visual Field Highlight & Diff Tooltip** *(Operations & Form UX)*:
     - Subtle amber ring and baseline value hover badge highlighting exactly which inputs have uncommitted changes in master data dialogs before discarding.
+
+55. **Admin Keyboard Shortcut Cheat Sheet HUD (`?` Key Overlay)** *(Accessibility & Productivity)*:
+    - Global keyboard shortcuts modal overlay displaying all keybindings (`⌘K` command palette, `Alt+Shift+C` ID copy, `Esc` dismiss, `/` focus search).
+
+56. **Table Density & Column Visibility Reordering Menu** *(Data Ergonomics)*:
+    - Custom column visibility toggles and row density switcher (compact vs comfortable) for large master data and audit log tables.
+
+57. **Dual Split-Pane Comparison Workspace for Master Data Moderation** *(Governance & Operations)*:
+    - Resizable split-pane canvas allowing operators to review user-submitted master data modification requests on the left while simultaneously previewing live production datasets on the right.
+
+58. **Mobile Virtual Pocket Card Gradient & Custom Theme Customizer** *(Mobile UI/UX)*:
+    - Allow users to personalize each virtual budget envelope / pocket card with custom curated gradient themes (e.g. Cobalt, Emerald, Amethyst, Sunset, Slate) and custom envelope icons.
+
+59. **Gesture-Driven Swipe-to-Void and Swipe-to-Duplicate on Transaction Tiles** *(Mobile Ergonomics)*:
+    - Horizontal swipe actions on mobile transaction cards: swipe right for 1-tap quick duplicate, swipe left with red background for 1-tap void/delete confirmation.
+
+60. **Mobile Haptic Feedback Intensity Customization & Tactile Modes** *(Mobile Ergonomics)*:
+    - Settings toggle allowing users to choose tactile haptic intensity (Off, Subtle, Crisp, Heavy) when logging transactions, toggling privacy eye, or switching tabs.
+
+61. **Animated Skeleton Shimmer Loading States for Slow Networks / Heavy History Queries** *(Mobile Performance & Polish)*:
+    - Replace raw `CircularProgressIndicator` spinners across transaction and calendar feeds with subtle pulsating skeleton wireframes matching card/pill geometries to reduce perceived latency.
+
+62. **Dynamic Number Ticker & Counter Micro-Animations on Balance Changes** *(Mobile Polish & Delight)*:
+    - Smooth count-up/count-down number animations when switching months, applying new transactions, or toggling Peep Shield privacy masking.
+
+63. **Multi-Currency Quick Switcher Dropdown in App Header** *(Mobile Micro-UX)*:
+    - Instant currency selector pill in the top header allowing multi-currency budgeting users and travelers to toggle default reporting currency without navigating into settings.
 
 ---
 

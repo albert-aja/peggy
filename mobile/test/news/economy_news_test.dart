@@ -11,7 +11,11 @@ import 'package:peggy/presentation/widgets/economic_pulse_card.dart';
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'custom_news_currencies_pref_v1': ['IDR', 'USD'],
+      'custom_news_categories_pref_v1': ['Food & Dining', 'Transportation'],
+    });
+    EconomyNewsService().enableLiveNetwork = false;
   });
 
   group('EconomyNewsArticle Model Tests', () {
@@ -314,7 +318,8 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(const MaterialApp(home: EconomyNewsScreen()));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       await tester.tap(find.textContaining('Bank Indonesia Tahan BI-Rate'));
       await tester.pumpAndSettle();
@@ -352,8 +357,8 @@ void main() {
       'EconomyNewsScreen renders 4 tabs, impact chips, and tab transitions',
       (tester) async {
         await tester.pumpWidget(const MaterialApp(home: EconomyNewsScreen()));
-
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
         // Verify title and 4 tabs
         expect(find.text('Economy News'), findsOneWidget);

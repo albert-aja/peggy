@@ -804,4 +804,3 @@ class _HistoricalBalanceScreenState extends State<HistoricalBalanceScreen> {
 }
 
 typedef _HistoricalBalanceChartPainter = HistoricalBalanceChartPainter;
-

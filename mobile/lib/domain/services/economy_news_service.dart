@@ -34,6 +34,8 @@ class EconomyNewsService {
   static const String _customCurrenciesKey = 'custom_news_currencies_pref_v1';
   static const String _customCategoriesKey = 'custom_news_categories_pref_v1';
 
+  bool enableLiveNetwork = true;
+
   final Set<String> _bookmarkedIds = {};
   bool _bookmarksLoaded = false;
 
@@ -87,7 +89,7 @@ class EconomyNewsService {
     List<EconomyNewsArticle> articles = [];
 
     // 1. Try fetching from live RSS feed if online
-    if (forceRefresh || articles.isEmpty) {
+    if (enableLiveNetwork && (forceRefresh || articles.isEmpty)) {
       try {
         articles = await _fetchFromLiveRss(isLocal);
       } catch (_) {

@@ -1,4 +1,4 @@
-import { Globe, LogOut, ShieldCheck, Activity } from "lucide-react";
+import { Globe, LogOut, ChevronRight, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Admin } from "../stores/authStore";
 import { ThemeToggle } from "./ThemeToggle";
@@ -9,6 +9,7 @@ interface TopBarProps {
   admin: Admin | null;
   onSignOut: () => void;
   route: string;
+  onOpenCommandPalette?: () => void;
 }
 
 function getBreadcrumb(route: string, t: (key: string, fallback?: string) => string): { group: string; page: string } {
@@ -81,7 +82,7 @@ function getBreadcrumb(route: string, t: (key: string, fallback?: string) => str
   };
 }
 
-export function TopBar({ admin, onSignOut, route }: TopBarProps) {
+export function TopBar({ admin, onSignOut, route, onOpenCommandPalette }: TopBarProps) {
   const { t, i18n } = useTranslation();
   const { resolvedTheme, lowLightFilter } = useThemeStore();
   const breadcrumb = getBreadcrumb(route, t);
@@ -93,13 +94,13 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border bg-card/80 backdrop-blur-md transition-colors duration-200">
+    <header className="sticky top-0 z-40 w-full border-b border-border/50 bg-card/80 backdrop-blur-md transition-colors duration-200">
       <div className="flex h-14 items-center justify-between px-4 sm:px-6">
         {/* Left: Breadcrumbs & NOC Low-Light Status */}
         <div className="flex items-center gap-3 pl-10 lg:pl-0">
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
             <span className="hover:text-foreground transition-colors">{breadcrumb.group}</span>
-            <span className="text-muted-foreground/40">/</span>
+            <ChevronRight size={12} className="text-muted-foreground/40 shrink-0" />
             <span className="text-foreground font-semibold truncate max-w-[160px] sm:max-w-none">
               {breadcrumb.page}
             </span>
@@ -112,7 +113,7 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
               resolvedTheme === "midnight"
                 ? "border-emerald-500/40 bg-emerald-950/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.15)]"
                 : resolvedTheme === "dark"
-                ? "border-sky-500/20 bg-sky-950/20 text-sky-300"
+                ? "border-cyan-500/20 bg-cyan-950/20 text-cyan-300"
                 : "border-emerald-500/20 bg-emerald-50 text-emerald-700",
             )}
             title="Real-time administrative telemetry & display calibration"
@@ -141,8 +142,23 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
           </div>
         </div>
 
-        {/* Right: Actions, Theme Toggle, Language, Profile */}
+        {/* Center/Right: Command Palette Shortcut */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/70 bg-card/60 hover:bg-muted/60 hover:border-border text-xs text-muted-foreground transition-all shadow-2xs cursor-pointer group"
+              title="Open Command Palette (Ctrl+K or ⌘K)"
+            >
+              <Search size={13} className="text-muted-foreground/70 group-hover:text-foreground transition-colors" />
+              <span className="hidden md:inline text-xs">Jump to page...</span>
+              <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono border border-border/80 bg-muted/60 text-muted-foreground/90 font-medium">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+
           {/* Theme Toggle Component */}
           <ThemeToggle variant="header" />
 
@@ -150,7 +166,7 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
           <button
             type="button"
             onClick={toggleLanguage}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card/60 hover:bg-accent text-xs font-mono text-foreground transition-all shadow-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border/70 bg-card/60 hover:bg-accent text-xs font-mono text-foreground transition-all shadow-2xs cursor-pointer"
             title="Toggle language (EN / ID)"
           >
             <Globe size={13} className="text-muted-foreground" />
@@ -159,8 +175,11 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
 
           {/* Admin Info & Sign Out */}
           {admin && (
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border">
-              <div className="flex flex-col text-right">
+            <div className="hidden md:flex items-center gap-2.5 pl-2 border-l border-border/60">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-xs select-none">
+                {admin.username ? admin.username.charAt(0).toUpperCase() : "A"}
+              </div>
+              <div className="flex flex-col text-left">
                 <span className="text-xs font-semibold leading-tight text-foreground truncate max-w-[120px]">
                   {admin.username}
                 </span>
@@ -171,7 +190,7 @@ export function TopBar({ admin, onSignOut, route }: TopBarProps) {
               <button
                 type="button"
                 onClick={onSignOut}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer ml-1"
                 title={t("sidebar.signOut", "Sign out")}
               >
                 <LogOut size={14} />

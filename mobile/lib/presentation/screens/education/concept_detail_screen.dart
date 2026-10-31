@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/core/services/tts_service.dart';
 import 'package:peggy/domain/education/models/economy_concept_model.dart';
@@ -79,7 +80,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               decoration: const BoxDecoration(
-                color: Color(0xFF101926),
+                color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
@@ -91,7 +92,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: const Color(0xFFCBD5E1),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -103,7 +104,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                         child: Text(
                           widget.concept.getTitle(_currentLocale),
                           style: GoogleFonts.inter(
-                            color: Colors.white,
+                            color: const Color(0xFF0F172A),
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -112,7 +113,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                       IconButton(
                         icon: Icon(
                           isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                          color: isPinned ? Colors.amberAccent : Colors.white54,
+                          color: isPinned ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
                         ),
                         tooltip: isId ? 'Sematkan Catatan' : 'Pin Note',
                         onPressed: () {
@@ -126,7 +127,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                   Text(
                     widget.concept.getCategory(_currentLocale),
                     style: GoogleFonts.inter(
-                      color: Colors.lightBlueAccent,
+                      color: AppColors.primaryBlue,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -137,7 +138,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                         ? 'Catatan Pribadi & Rencana Aksi Finansial:'
                         : 'Personal Takeaway & Financial Action Plan:',
                     style: GoogleFonts.inter(
-                      color: Colors.white70,
+                      color: const Color(0xFF475569),
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -146,21 +147,25 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                   TextField(
                     controller: noteController,
                     maxLines: 4,
-                    style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+                    style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14),
                     decoration: InputDecoration(
                       hintText: isId
                           ? 'Tuliskan strategi atau catatan pribadi Anda terkait konsep ini...'
                           : 'Write down your personal takeaways or investment strategy...',
-                      hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
+                      hintStyle: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
                       filled: true,
-                      fillColor: const Color(0xFF142236),
+                      fillColor: AppColors.surfaceSoft,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Colors.white12),
+                        borderSide: const BorderSide(color: AppColors.cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: AppColors.cardBorder),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Colors.lightBlueAccent),
+                        borderSide: const BorderSide(color: AppColors.primaryNavy),
                       ),
                     ),
                   ),
@@ -171,14 +176,14 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(modalCtx),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.white24),
+                            side: const BorderSide(color: AppColors.cardBorder),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           child: Text(
                             isId ? 'Batal' : 'Cancel',
-                            style: GoogleFonts.inter(color: Colors.white70),
+                            style: GoogleFonts.inter(color: const Color(0xFF64748B)),
                           ),
                         ),
                       ),
@@ -209,8 +214,8 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.lightBlueAccent,
-                            foregroundColor: Colors.black,
+                            backgroundColor: AppColors.primaryNavy,
+                            foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -239,9 +244,10 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
     final ttsId = 'concept_${concept.id}_$_currentLocale';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C131F),
+      backgroundColor: AppColors.surfaceSoft,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
@@ -249,7 +255,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
         ),
         title: Text(
           isIndonesian ? 'Ensiklopedia Ekonomi' : 'Encyclopedia Concept',
-          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white70),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
         ),
         centerTitle: true,
         actions: [
@@ -368,7 +374,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
               style: GoogleFonts.inter(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 10),
@@ -378,7 +384,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
               concept.getShortDescription(_currentLocale),
               style: GoogleFonts.inter(
                 fontSize: 14.5,
-                color: Colors.white70,
+                color: const Color(0xFF475569),
                 height: 1.45,
               ),
             ),
@@ -394,27 +400,32 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: isSpeaking
-                        ? Colors.amberAccent.withValues(alpha: 0.12)
-                        : const Color(0xFF131F31),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isSpeaking
-                          ? Colors.amberAccent.withValues(alpha: 0.5)
-                          : Colors.lightBlueAccent.withValues(alpha: 0.25),
+                          ? const Color(0xFFF59E0B)
+                          : AppColors.cardBorder,
                     ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x06000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
+                          color: isSpeaking ? const Color(0xFFFEF3C7) : const Color(0xFFEFF6FF),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           isSpeaking ? Icons.pause_rounded : Icons.volume_up_rounded,
-                          color: Colors.black,
+                          color: isSpeaking ? const Color(0xFFD97706) : AppColors.primaryBlue,
                           size: 18,
                         ),
                       ),
@@ -432,7 +443,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                                       ? 'Pengucapan Audio Offline (TTS)'
                                       : 'Offline Audio Pronunciation (TTS)'),
                               style: GoogleFonts.inter(
-                                color: Colors.white,
+                                color: const Color(0xFF0F172A),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -442,7 +453,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                                   ? 'Ketuk untuk mendengarkan lafal & ringkasan'
                                   : 'Tap to listen to speech & core summary',
                               style: GoogleFonts.inter(
-                                color: Colors.white54,
+                                color: const Color(0xFF64748B),
                                 fontSize: 11,
                               ),
                             ),
@@ -453,8 +464,8 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                       ElevatedButton(
                         onPressed: _toggleAudio,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isSpeaking ? Colors.amberAccent : Colors.lightBlueAccent,
-                          foregroundColor: Colors.black,
+                          backgroundColor: isSpeaking ? const Color(0xFFF59E0B) : AppColors.primaryNavy,
+                          foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -488,13 +499,20 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF131D2C),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: note != null
-                          ? Colors.amberAccent.withValues(alpha: 0.3)
-                          : Colors.white12,
+                          ? const Color(0xFFFDE68A)
+                          : AppColors.cardBorder,
                     ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x06000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,7 +521,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                         children: [
                           Icon(
                             note != null ? Icons.bookmark : Icons.bookmark_add_outlined,
-                            color: note != null ? Colors.amberAccent : Colors.white60,
+                            color: note != null ? const Color(0xFFD97706) : const Color(0xFF64748B),
                             size: 18,
                           ),
                           const SizedBox(width: 8),
@@ -512,7 +530,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                                 ? 'Catatan Edukasi & Rencana Pribadi'
                                 : 'Personal Financial Note & Takeaway',
                             style: GoogleFonts.inter(
-                              color: Colors.white,
+                              color: const Color(0xFF0F172A),
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                             ),
@@ -520,7 +538,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                           const Spacer(),
                           if (note != null) ...[
                             IconButton(
-                              icon: const Icon(Icons.edit_outlined, color: Colors.white70, size: 16),
+                              icon: const Icon(Icons.edit_outlined, color: Color(0xFF64748B), size: 16),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               onPressed: () => _showNoteModal(note),
@@ -540,7 +558,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                         Text(
                           note.note,
                           style: GoogleFonts.inter(
-                            color: Colors.white.withValues(alpha: 0.9),
+                            color: const Color(0xFF334155),
                             fontSize: 13,
                             height: 1.4,
                           ),
@@ -550,27 +568,27 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                           isIndonesian
                               ? 'Tambahkan catatan strategi atau refleksi pengeluaran/investasi Anda untuk konsep ekonomi ini.'
                               : 'Add your strategic reflections, portfolio decisions, or budgeting actions for this concept.',
-                          style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                          style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12),
                         ),
                         const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () => _showNoteModal(note),
-                            icon: const Icon(Icons.add, size: 16, color: Colors.lightBlueAccent),
+                            icon: const Icon(Icons.add, size: 16, color: AppColors.primaryNavy),
                             label: Text(
                               isIndonesian
                                   ? 'Tulis Catatan Pribadi'
                                   : 'Write Personal Financial Note',
                               style: GoogleFonts.inter(
-                                color: Colors.lightBlueAccent,
+                                color: AppColors.primaryNavy,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                color: Colors.lightBlueAccent.withValues(alpha: 0.4),
+                              side: const BorderSide(
+                                color: AppColors.cardBorder,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -591,21 +609,28 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF142236),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.lightBlueAccent.withValues(alpha: 0.3)),
+                border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.3)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x06000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.menu_book, color: Colors.lightBlueAccent, size: 18),
+                      const Icon(Icons.menu_book, color: AppColors.primaryNavy, size: 18),
                       const SizedBox(width: 8),
                       Text(
                         isIndonesian ? 'Definisi Lengkap' : 'Core Definition',
                         style: GoogleFonts.inter(
-                          color: Colors.lightBlueAccent,
+                          color: AppColors.primaryNavy,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                         ),
@@ -617,7 +642,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                     concept.getDefinition(_currentLocale),
                     style: GoogleFonts.inter(
                       fontSize: 14,
-                      color: Colors.white,
+                      color: const Color(0xFF0F172A),
                       height: 1.5,
                     ),
                   ),
@@ -632,9 +657,16 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111B29),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white10),
+                    border: Border.all(color: AppColors.cardBorder),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x06000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -642,7 +674,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                       Text(
                         section.getHeading(_currentLocale),
                         style: GoogleFonts.inter(
-                          color: Colors.white,
+                          color: const Color(0xFF0F172A),
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
@@ -651,7 +683,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                       Text(
                         section.getContent(_currentLocale),
                         style: GoogleFonts.inter(
-                          color: Colors.white70,
+                          color: const Color(0xFF334155),
                           fontSize: 13.5,
                           height: 1.45,
                         ),
@@ -664,11 +696,11 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('• ', style: TextStyle(color: Colors.lightBlueAccent, fontSize: 14)),
+                                    const Text('• ', style: TextStyle(color: AppColors.primaryNavy, fontSize: 14)),
                                     Expanded(
                                       child: Text(
                                         point,
-                                        style: GoogleFonts.inter(color: Colors.white60, fontSize: 13),
+                                        style: GoogleFonts.inter(color: const Color(0xFF475569), fontSize: 13),
                                       ),
                                     ),
                                   ],
@@ -686,7 +718,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
             if (concept.relatedConceptIds.isNotEmpty) ...[
               Text(
                 isIndonesian ? 'Konsep Terkait' : 'Related Concepts',
-                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -696,11 +728,11 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                   final related = EconomyEncyclopediaService.findById(rId);
                   if (related == null) return const SizedBox.shrink();
                   return ActionChip(
-                    backgroundColor: const Color(0xFF131D2C),
-                    side: const BorderSide(color: Colors.white12),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.cardBorder),
                     label: Text(
                       related.getTitle(_currentLocale),
-                      style: GoogleFonts.inter(color: Colors.lightBlueAccent, fontSize: 12),
+                      style: GoogleFonts.inter(color: AppColors.primaryNavy, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                     onPressed: () {
                       Navigator.of(context).push(
@@ -722,7 +754,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
             if (concept.relatedEventIds.isNotEmpty) ...[
               Text(
                 isIndonesian ? 'Peristiwa Sejarah Terkait' : 'Historical Precedents',
-                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
               ),
               const SizedBox(height: 10),
               ...concept.relatedEventIds.map((eId) {
@@ -730,10 +762,10 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                 if (event == null) return const SizedBox.shrink();
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.history_edu, color: Colors.amberAccent),
-                  title: Text(event.title, style: GoogleFonts.inter(color: Colors.white, fontSize: 14)),
-                  subtitle: Text('${event.timeSpanText} • ${event.geographicScope}', style: GoogleFonts.inter(color: Colors.white54, fontSize: 12)),
-                  trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+                  leading: const Icon(Icons.history_edu, color: Color(0xFFD97706)),
+                  title: Text(event.title, style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.w600)),
+                  subtitle: Text('${event.timeSpanText} • ${event.geographicScope}', style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12)),
+                  trailing: const Icon(Icons.arrow_forward_ios, color: Color(0xFF94A3B8), size: 12),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -750,20 +782,24 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
             if (concept.linkedLessonIds.isNotEmpty) ...[
               Text(
                 isIndonesian ? 'Modul Kursus Interaktif' : 'Interactive Lessons',
-                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
               ),
               const SizedBox(height: 10),
               ...concept.linkedLessonIds.map((lId) {
                 final lesson = LearningCoursesService.findLessonById(lId);
                 if (lesson == null) return const SizedBox.shrink();
                 return Card(
-                  color: const Color(0xFF142236),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  color: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: AppColors.cardBorder),
+                  ),
                   child: ListTile(
-                    leading: const Icon(Icons.play_circle_fill, color: Colors.greenAccent, size: 28),
-                    title: Text(lesson.title, style: GoogleFonts.inter(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                    subtitle: Text('${lesson.xpReward} XP • ${lesson.steps.length} steps', style: GoogleFonts.inter(color: Colors.white54, fontSize: 12)),
-                    trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+                    leading: const Icon(Icons.play_circle_fill, color: Colors.green, size: 28),
+                    title: Text(lesson.title, style: GoogleFonts.inter(color: const Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.bold)),
+                    subtitle: Text('${lesson.xpReward} XP • ${lesson.steps.length} steps', style: GoogleFonts.inter(color: const Color(0xFF64748B), fontSize: 12)),
+                    trailing: const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(

@@ -176,11 +176,11 @@ export function DataTable<T extends { id?: string | number }>({
   }
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
+    <div className="rounded-xl border border-border/60 overflow-hidden bg-card shadow-2xs">
       <div className="overflow-x-auto">
         <table className="w-full">
           {/* Header */}
-          <thead className="bg-muted border-b border-border">
+          <thead className="bg-muted/40 border-b border-border/60">
             <tr>
               {columns.map((column) => {
                 const headerAlign =
@@ -196,27 +196,27 @@ export function DataTable<T extends { id?: string | number }>({
                       ? "justify-center"
                       : "justify-start";
                 return (
-                  <th key={column.key} className={`px-6 py-3 ${headerAlign}`} style={column.align === 'center' ? {textAlign: 'center'} : {}}>
+                  <th key={column.key} className={`px-5 py-3 ${headerAlign}`} style={column.align === 'center' ? {textAlign: 'center'} : {}}>
                     <button
                       onClick={() => onSort && onSort(column.key)}
-                      className={`w-full flex ${column.align === 'center' ? 'justify-center' : column.align === 'right' ? 'justify-end' : 'justify-start'} items-center gap-2 font-semibold text-sm text-foreground hover:text-primary transition-colors`}
+                      className={`w-full flex ${column.align === 'center' ? 'justify-center' : column.align === 'right' ? 'justify-end' : 'justify-start'} items-center gap-1.5 font-semibold text-xs text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider`}
                       style={column.align === 'center' ? {justifyContent: 'center'} : {}}
                       disabled={!column.sortable}
                     >
-                      {column.label}
+                      <span>{column.label}</span>
                       {column.sortable && getSortIcon(column.key)}
                     </button>
                   </th>
                 );
               })}
-              <th className="px-6 py-3 text-center font-semibold text-sm">
+              <th className="px-5 py-3 text-center font-semibold text-xs text-muted-foreground uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
 
           {/* Body */}
-          <tbody>
+          <tbody className="divide-y divide-border/40">
             {pagedData.map((row, idx) => (
               <tr
                 key={row.id ?? idx}
@@ -225,7 +225,7 @@ export function DataTable<T extends { id?: string | number }>({
                 onKeyDown={(event) => handleRowCopyShortcut(event, row.id)}
                 title={t("copy.rowShortcut", { defaultValue: "Focus row, then Alt+Shift+C to copy its ID" })}
                 className={cn(
-                  "border-b border-border hover:bg-accent/5 transition-colors focus-visible:outline focus-visible:outline-primary",
+                  "hover:bg-muted/30 transition-colors focus-visible:outline focus-visible:outline-primary",
                   String(row.id) === linkedId && "bg-primary/10",
                 )}
               >
@@ -239,14 +239,14 @@ export function DataTable<T extends { id?: string | number }>({
                   return (
                     <td
                       key={`${String(row.id)}-${column.key}`}
-                      className={`px-6 py-3 ${alignmentClass}`}
+                      className={`px-5 py-3 ${alignmentClass}`}
                     >
                       <div
                         className={cn(
                           "text-sm",
                           alignmentClass,
                           column.type === "badge" &&
-                            "inline-block px-2 py-1 rounded-full bg-primary/10 text-primary",
+                            "inline-block px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium",
                         )}
                       >
                         {typeof column.render === "function" ? (
@@ -306,24 +306,24 @@ export function DataTable<T extends { id?: string | number }>({
                     </td>
                   );
                 })}
-                <td className="px-6 py-3">
-                  <div className="flex items-center justify-center gap-2">
+                <td className="px-5 py-3">
+                  <div className="flex items-center justify-center gap-1.5">
                     {onEdit && (
                       <button
                         onClick={() => onEdit(row)}
-                        className="p-2 hover:bg-accent rounded-md transition-colors text-muted-foreground hover:text-foreground"
+                        className="p-1.5 hover:bg-primary/10 hover:text-primary rounded-lg transition-colors text-muted-foreground cursor-pointer"
                         title="Edit"
                       >
-                        <Edit2 size={16} />
+                        <Edit2 size={15} />
                       </button>
                     )}
                     {onDelete && row.id !== undefined && (
                       <button
                         onClick={() => onDelete(row.id!)}
-                        className="p-2 hover:bg-destructive/10 rounded-md transition-colors text-muted-foreground hover:text-destructive"
+                        className="p-1.5 hover:bg-destructive/10 hover:text-destructive rounded-lg transition-colors text-muted-foreground cursor-pointer"
                         title={t('common.delete')}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     )}
                   </div>
@@ -335,14 +335,14 @@ export function DataTable<T extends { id?: string | number }>({
       </div>
 
       {/* Pagination footer */}
-      <div className="flex items-center justify-between px-6 py-3 border-t border-border bg-muted/30 text-sm text-muted-foreground">
+      <div className="flex items-center justify-between px-5 py-3 border-t border-border/60 bg-muted/20 text-xs text-muted-foreground">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span>{t('common.rowsPerPage')}</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              className="border border-border rounded px-2 py-1 bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              className="border border-border/70 rounded-md px-2 py-1 bg-background/80 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary shadow-2xs"
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <option key={size} value={size}>
@@ -363,7 +363,7 @@ export function DataTable<T extends { id?: string | number }>({
             />
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 font-medium">
           <span>
             {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, data.length)}{" "}
             of {data.length}
@@ -372,7 +372,7 @@ export function DataTable<T extends { id?: string | number }>({
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="p-1 rounded hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1 rounded-md hover:bg-accent disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               title={t('common.previousPage')}
             >
               <ChevronLeft size={16} />
@@ -380,7 +380,7 @@ export function DataTable<T extends { id?: string | number }>({
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="p-1 rounded hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1 rounded-md hover:bg-accent disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               title={t('common.nextPage')}
             >
               <ChevronRight size={16} />

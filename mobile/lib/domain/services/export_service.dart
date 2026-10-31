@@ -105,6 +105,22 @@ class ExportService {
     }).toList();
   }
 
+  ExportResult generateJsonExport({StatementFilter filter = const StatementFilter()}) {
+    final list = getFilteredTransactions(filter: filter);
+    final jsonString = jsonEncode(list.map((tx) => tx.toJson()).toList());
+    final bytes = Uint8List.fromList(utf8.encode(jsonString));
+    final fileName = 'peggy_transactions_${DateFormat('yyyyMMdd').format(DateTime.now())}.json';
+
+    return ExportResult(
+      format: ExportFormat.json,
+      fileName: fileName,
+      bytes: bytes,
+      textContent: jsonString,
+      recordCount: list.length,
+      generatedAt: DateTime.now(),
+    );
+  }
+
   /// 1. CSV Generator with header, escaping, and statistics
   ExportResult generateCsvExport({StatementFilter filter = const StatementFilter()}) {
     final list = getFilteredTransactions(filter: filter);

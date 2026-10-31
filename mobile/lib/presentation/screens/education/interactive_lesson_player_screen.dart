@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:peggy/domain/education/models/course_model.dart';
 import 'package:peggy/domain/education/models/lesson_step_model.dart';
@@ -64,19 +65,19 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF132032),
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 64),
+            const Icon(Icons.stars_rounded, color: Colors.amber, size: 64),
             const SizedBox(height: 12),
             Text(
               'Lesson Completed!',
               style: GoogleFonts.inter(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 8),
@@ -85,12 +86,12 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                   ? 'Congratulations! You earned +${widget.lesson.xpReward} XP.'
                   : 'Great practice session! Lesson already mastered.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 14, color: Colors.white70),
+              style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF475569)),
             ),
             const SizedBox(height: 20),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.tealAccent,
+                backgroundColor: AppColors.primaryNavy,
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -101,7 +102,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
               child: Text(
                 'Continue Learning',
                 style: GoogleFonts.inter(
-                  color: Colors.black87,
+                  color: Colors.white,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -119,12 +120,13 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
     final progress = (_currentStepIndex + 1) / totalSteps;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C131F),
+      backgroundColor: AppColors.surfaceSoft,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white70),
+          icon: const Icon(Icons.close, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: ClipRRect(
@@ -132,8 +134,8 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 8,
-            backgroundColor: Colors.white12,
-            valueColor: const AlwaysStoppedAnimation<Color>(Colors.tealAccent),
+            backgroundColor: Colors.white24,
+            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
           ),
         ),
         actions: [
@@ -142,7 +144,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
             child: Center(
               child: Text(
                 '${_currentStepIndex + 1}/$totalSteps',
-                style: GoogleFonts.inter(color: Colors.white60, fontSize: 13, fontWeight: FontWeight.bold),
+                style: GoogleFonts.inter(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -162,7 +164,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                     style: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -172,7 +174,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                     _currentStep.question ?? _currentStep.content,
                     style: GoogleFonts.inter(
                       fontSize: 15.5,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: const Color(0xFF475569),
                       height: 1.45,
                     ),
                   ),
@@ -184,21 +186,28 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                       margin: const EdgeInsets.only(bottom: 20),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF14263B),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.tealAccent.withValues(alpha: 0.4)),
+                        border: Border.all(color: AppColors.cardBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.lightbulb_outline, color: Colors.tealAccent, size: 20),
+                          const Icon(Icons.lightbulb_outline, color: AppColors.primaryNavy, size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _currentStep.highlightBox!,
                               style: GoogleFonts.inter(
                                 fontSize: 13.5,
-                                color: Colors.tealAccent.shade100,
+                                color: const Color(0xFF334155),
                                 fontWeight: FontWeight.w500,
                                 height: 1.4,
                               ),
@@ -215,20 +224,32 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                       final isSelected = _selectedOptionIndex == idx;
                       final isCorrectOption = idx == _currentStep.correctIndex;
 
-                      Color borderColor = Colors.white12;
-                      Color bgColor = const Color(0xFF131D2A);
+                      Color borderColor = AppColors.cardBorder;
+                      Color bgColor = Colors.white;
+                      Color avatarBg = const Color(0xFFF1F5F9);
+                      Color avatarFg = const Color(0xFF64748B);
+                      Color textColor = const Color(0xFF0F172A);
 
                       if (_hasCheckedAnswer) {
                         if (isCorrectOption) {
-                          borderColor = Colors.greenAccent;
-                          bgColor = Colors.green.withValues(alpha: 0.2);
+                          borderColor = AppColors.incomeGreen;
+                          bgColor = const Color(0xFFECFDF5);
+                          avatarBg = AppColors.incomeGreen;
+                          avatarFg = Colors.white;
+                          textColor = const Color(0xFF065F46);
                         } else if (isSelected) {
-                          borderColor = Colors.redAccent;
-                          bgColor = Colors.red.withValues(alpha: 0.2);
+                          borderColor = AppColors.expenseRed;
+                          bgColor = const Color(0xFFFEF2F2);
+                          avatarBg = AppColors.expenseRed;
+                          avatarFg = Colors.white;
+                          textColor = const Color(0xFF991B1B);
                         }
                       } else if (isSelected) {
-                        borderColor = Colors.tealAccent;
-                        bgColor = Colors.tealAccent.withValues(alpha: 0.12);
+                        borderColor = AppColors.primaryNavy;
+                        bgColor = AppColors.primaryNavy.withValues(alpha: 0.04);
+                        avatarBg = AppColors.primaryNavy;
+                        avatarFg = Colors.white;
+                        textColor = AppColors.primaryNavy;
                       }
 
                       return GestureDetector(
@@ -240,16 +261,23 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                             color: bgColor,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.03),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
                           child: Row(
                             children: [
                               CircleAvatar(
                                 radius: 14,
-                                backgroundColor: isSelected ? Colors.tealAccent : Colors.white12,
+                                backgroundColor: avatarBg,
                                 child: Text(
                                   String.fromCharCode(65 + idx),
                                   style: GoogleFonts.inter(
-                                    color: isSelected ? Colors.black87 : Colors.white70,
+                                    color: avatarFg,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -261,7 +289,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                                   optionText,
                                   style: GoogleFonts.inter(
                                     fontSize: 14.5,
-                                    color: Colors.white,
+                                    color: textColor,
                                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                                   ),
                                 ),
@@ -286,13 +314,13 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                           );
                         }
                       },
-                      icon: const Icon(Icons.menu_book, color: Colors.lightBlueAccent, size: 16),
+                      icon: const Icon(Icons.menu_book, color: AppColors.primaryNavy, size: 16),
                       label: Text(
                         'Read full concept in Encyclopedia',
-                        style: GoogleFonts.inter(color: Colors.lightBlueAccent, fontSize: 12.5),
+                        style: GoogleFonts.inter(color: AppColors.primaryNavy, fontSize: 12.5),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.lightBlueAccent),
+                        side: BorderSide(color: AppColors.primaryNavy.withValues(alpha: 0.4)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -310,13 +338,13 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                           );
                         }
                       },
-                      icon: const Icon(Icons.history_edu, color: Colors.purpleAccent, size: 16),
+                      icon: Icon(Icons.history_edu, color: Colors.purple.shade700, size: 16),
                       label: Text(
                         'Explore historical event timeline',
-                        style: GoogleFonts.inter(color: Colors.purpleAccent, fontSize: 12.5),
+                        style: GoogleFonts.inter(color: Colors.purple.shade700, fontSize: 12.5),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.purpleAccent),
+                        side: BorderSide(color: Colors.purple.shade300),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
@@ -338,12 +366,19 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
-          color: _isAnswerCorrect ? const Color(0xFF0C2B1C) : const Color(0xFF2E1313),
+          color: _isAnswerCorrect ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(
-            color: _isAnswerCorrect ? Colors.greenAccent : Colors.redAccent,
+            color: _isAnswerCorrect ? AppColors.incomeGreen : AppColors.expenseRed,
             width: 1.5,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
         ),
         child: SafeArea(
           child: Column(
@@ -354,7 +389,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                 children: [
                   Icon(
                     _isAnswerCorrect ? Icons.check_circle : Icons.cancel,
-                    color: _isAnswerCorrect ? Colors.greenAccent : Colors.redAccent,
+                    color: _isAnswerCorrect ? AppColors.incomeGreen : AppColors.expenseRed,
                     size: 24,
                   ),
                   const SizedBox(width: 10),
@@ -363,7 +398,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                     style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: _isAnswerCorrect ? Colors.greenAccent : Colors.redAccent,
+                      color: _isAnswerCorrect ? const Color(0xFF065F46) : const Color(0xFF991B1B),
                     ),
                   ),
                 ],
@@ -374,7 +409,7 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                   _currentStep.explanation!,
                   style: GoogleFonts.inter(
                     fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: const Color(0xFF334155),
                     height: 1.35,
                   ),
                 ),
@@ -383,14 +418,16 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
               ElevatedButton(
                 onPressed: _nextStep,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isAnswerCorrect ? Colors.greenAccent : Colors.redAccent,
+                  backgroundColor: _isAnswerCorrect ? AppColors.incomeGreen : AppColors.expenseRed,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
                 ),
                 child: Text(
                   _currentStepIndex == widget.lesson.steps.length - 1 ? 'Finish Lesson' : 'Continue',
                   style: GoogleFonts.inter(
-                    color: Colors.black87,
+                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                   ),
@@ -405,8 +442,8 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: const BoxDecoration(
-        color: Color(0xFF101926),
-        border: Border(top: BorderSide(color: Colors.white10)),
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.cardBorder)),
       ),
       child: SafeArea(
         child: ElevatedButton(
@@ -414,10 +451,12 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
               ? (_selectedOptionIndex == null ? null : _checkAnswer)
               : _nextStep,
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.tealAccent,
-            disabledBackgroundColor: Colors.white12,
+            backgroundColor: AppColors.primaryNavy,
+            disabledBackgroundColor: const Color(0xFFE2E8F0),
+            foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            elevation: 0,
           ),
           child: Text(
             _currentStep.isInteractive
@@ -425,8 +464,8 @@ class _InteractiveLessonPlayerScreenState extends State<InteractiveLessonPlayerS
                 : (_currentStepIndex == widget.lesson.steps.length - 1 ? 'Finish Lesson' : 'Continue'),
             style: GoogleFonts.inter(
               color: _currentStep.isInteractive && _selectedOptionIndex == null
-                  ? Colors.white30
-                  : Colors.black87,
+                  ? const Color(0xFF94A3B8)
+                  : Colors.white,
               fontWeight: FontWeight.bold,
               fontSize: 15,
             ),

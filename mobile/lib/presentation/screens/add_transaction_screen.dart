@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/presentation/widgets/master_data_icon.dart';
 import 'package:peggy/presentation/widgets/tag_autocomplete.dart';
 import 'package:flutter/services.dart';
@@ -2947,8 +2948,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       isDirty: _isFormDirty,
       child: Scaffold(
         appBar: AppBar(
+          backgroundColor: AppColors.primaryNavy,
+          foregroundColor: Colors.white,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => Navigator.maybePop(context),
           ),
           title: Text(
@@ -2957,61 +2960,70 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       'Edit Transaction'
                 : AppLocalizations.of(context)?.addTransaction ??
                       'Add Transaction',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
           ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bolt_rounded, color: Colors.amber),
-            tooltip: 'Fast Presets',
-            onPressed: () {
-              ManageTransactionTemplatesSheet.show(
-                context,
-                service: _templateService,
-                onSelectTemplate: _applyTemplateToForm,
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.bookmark_add_outlined),
-            tooltip: 'Save as Fast Preset',
-            onPressed: _saveCurrentFormAsPreset,
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              // Smart Input Actions: QRIS & Receipt OCR Scanner
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _scanQris,
-                      icon: const Icon(Icons.qr_code_2),
-                      label: const Text('Scan QRIS'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        backgroundColor: Theme.of(context).primaryColor,
-                        foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.bolt_rounded, color: Colors.amber),
+              tooltip: 'Fast Presets',
+              onPressed: () {
+                ManageTransactionTemplatesSheet.show(
+                  context,
+                  service: _templateService,
+                  onSelectTemplate: _applyTemplateToForm,
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.bookmark_add_outlined, color: Colors.white),
+              tooltip: 'Save as Fast Preset',
+              onPressed: _saveCurrentFormAsPreset,
+            ),
+          ],
+        ),
+        body: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                // Smart Input Actions: QRIS & Receipt OCR Scanner
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _scanQris,
+                        icon: const Icon(Icons.qr_code_2),
+                        label: const Text('Scan QRIS'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          backgroundColor: AppColors.primaryNavy,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _scanReceiptOcr,
-                      icon: const Icon(Icons.document_scanner),
-                      label: const Text('Receipt OCR'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        backgroundColor: Colors.deepPurple,
-                        foregroundColor: Colors.white,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _scanReceiptOcr,
+                        icon: const Icon(Icons.document_scanner),
+                        label: const Text('Receipt OCR'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          backgroundColor: AppColors.primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -4179,6 +4191,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
                       onPressed: () => Navigator.maybePop(context),
                       child: Text(
                         AppLocalizations.of(context)?.cancel ?? 'Cancel',
@@ -4188,8 +4206,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        backgroundColor: AppColors.primaryNavy,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
                       onPressed: _saveTransaction,
-                      child: Text(AppLocalizations.of(context)?.save ?? 'Save'),
+                      child: Text(
+                        AppLocalizations.of(context)?.save ?? 'Save',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
                     ),
                   ),
                 ],

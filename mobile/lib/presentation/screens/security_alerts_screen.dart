@@ -250,4 +250,3 @@ class _SecurityAlertsScreenState extends State<SecurityAlertsScreen> {
     );
   }
 }
-

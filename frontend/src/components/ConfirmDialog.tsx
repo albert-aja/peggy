@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { Modal } from './Modal'
 import { Button } from './Button'
+import { useTranslation } from 'react-i18next'
 
 interface ConfirmDialogProps {
   isOpen: boolean
@@ -12,17 +13,27 @@ interface ConfirmDialogProps {
   onClose: () => void
 }
 
-import { useTranslation } from 'react-i18next';
-
-export function ConfirmDialog({ isOpen, title, description, confirmLabel, cancelLabel, onConfirm, onClose }: ConfirmDialogProps) {
-  const { t } = useTranslation();
+export function ConfirmDialog({
+  isOpen,
+  title,
+  description,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onClose,
+}: ConfirmDialogProps) {
+  const { t } = useTranslation()
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title || t('common.confirm')} size="sm">
+    <Modal isOpen={isOpen} onClose={onClose} title={title || t('common.confirm', 'Confirm')} size="sm">
       <div className="space-y-4">
-        {description && <div className="text-sm text-muted-foreground">{description}</div>}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose}>{cancelLabel || t('common.cancel')}</Button>
-          <Button className="bg-destructive border-destructive hover:bg-destructive/90" onClick={onConfirm}>{confirmLabel || t('common.delete')}</Button>
+        {description && <div className="text-xs text-muted-foreground leading-relaxed">{description}</div>}
+        <div className="flex justify-end gap-2 pt-3 border-t border-border/50">
+          <Button variant="outline" size="sm" onClick={onClose}>
+            {cancelLabel || t('common.cancel', 'Cancel')}
+          </Button>
+          <Button variant="destructive" size="sm" onClick={onConfirm}>
+            {confirmLabel || t('common.delete', 'Delete')}
+          </Button>
         </div>
       </div>
     </Modal>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:peggy/data/models/bill_contract.dart';
@@ -266,17 +267,22 @@ class _BillManagerScreenState extends State<BillManagerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.billsTitle),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: Text(l.billsTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
         actions: [
           IconButton(
             tooltip: l.billsRefresh,
             onPressed: _loading || _mutating ? null : _load,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, color: Colors.white),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: l.billsAdd,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: _mutating
             ? null
             : () async {

@@ -95,6 +95,18 @@ void main() {
       expect(text.contains('12000000.00'), isTrue);
     });
 
+    test('generateJsonExport includes filtered transaction data', () {
+      final result = exportService.generateJsonExport(
+        filter: StatementFilter(month: DateTime(2026, 10)),
+      );
+
+      expect(result.format, ExportFormat.json);
+      expect(result.recordCount, 3);
+      expect(result.fileName.endsWith('.json'), isTrue);
+      expect(jsonDecode(result.textContent!) as List, hasLength(3));
+      expect(result.textContent, contains('Monthly Salary'));
+    });
+
     test('generatePdfStatement generates valid PDF 1.4 document binary', () {
       final res = exportService.generatePdfStatement(
         filter: StatementFilter(month: DateTime(2026, 10)),

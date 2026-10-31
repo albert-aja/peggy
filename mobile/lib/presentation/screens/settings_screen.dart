@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:peggy/gen_l10n/app_localizations.dart';
@@ -103,7 +104,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n?.settingsTitle ?? 'Settings'),
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        title: Text(
+          l10n?.settingsTitle ?? 'Settings',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+        ),
         elevation: 0,
       ),
       body: ValueListenableBuilder<UserSubscription>(

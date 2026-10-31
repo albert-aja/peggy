@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/domain/gamification/models/achievement_badge.dart';
 import 'package:peggy/domain/gamification/services/achievement_service.dart';
 import 'package:peggy/presentation/widgets/achievement_badge_card.dart';
@@ -28,17 +29,18 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? const Color(0xFF0F172A) : AppColors.surfaceSoft,
       appBar: AppBar(
         title: const Text(
           'Achievements & Badges',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
         ),
         elevation: 0,
-        backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: const Icon(Icons.info_outline_rounded),
+            icon: const Icon(Icons.info_outline_rounded, color: Colors.white),
             tooltip: 'About Achievements',
             onPressed: () => _showInfoDialog(context),
           ),
@@ -160,14 +162,14 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
         borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           colors: isDark
-              ? [const Color(0xFF1E1B4B), const Color(0xFF0F172A)]
-              : [const Color(0xFF312E81), const Color(0xFF4338CA)],
+              ? [AppColors.primaryNavy, const Color(0xFF0F172A)]
+              : [AppColors.primaryNavy, AppColors.primaryBlue],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF312E81).withValues(alpha: isDark ? 0.35 : 0.25),
+            color: AppColors.primaryNavy.withValues(alpha: isDark ? 0.35 : 0.25),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -382,7 +384,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   setState(() => _selectedStatus = t['id']!);
                 }
               },
-              selectedColor: const Color(0xFF4F46E5),
+              selectedColor: AppColors.primaryNavy,
               labelStyle: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -393,8 +395,8 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               side: BorderSide(
                 color: isSelected
-                    ? const Color(0xFF4F46E5)
-                    : (isDark ? Colors.white10 : Colors.grey.shade300),
+                    ? AppColors.primaryNavy
+                    : (isDark ? Colors.white10 : AppColors.cardBorder),
               ),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),

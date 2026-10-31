@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:peggy/core/constants/app_theme.dart';
 import 'package:peggy/domain/education/services/learning_dlc_manager.dart';
 import 'package:peggy/domain/education/services/learning_progress_service.dart';
 import 'package:peggy/presentation/screens/education/economy_learning_hub_screen.dart';
@@ -35,9 +36,9 @@ class _EducationPathScreenState extends State<EducationPathScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0C131F),
+        backgroundColor: AppColors.surfaceSoft,
         body: Center(
-          child: CircularProgressIndicator(color: Colors.lightBlueAccent),
+          child: CircularProgressIndicator(color: AppColors.primaryNavy),
         ),
       );
     }

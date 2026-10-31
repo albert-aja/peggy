@@ -231,6 +231,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -238,7 +240,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               _viewMode == _CalendarViewMode.obligations
                   ? 'Financial Calendar'
                   : (l10n?.calendar ?? 'Activity Calendar'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
             ),
             Text(
               _viewMode == _CalendarViewMode.obligations
@@ -246,7 +248,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   : 'Planned Activities & Notes',
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                color: Colors.white.withValues(alpha: 0.75),
               ),
             ),
           ],
@@ -255,7 +257,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         actions: [
           IconButton(
             tooltip: l10n?.billsTitle,
-            icon: const Icon(Icons.receipt_long),
+            icon: const Icon(Icons.receipt_long, color: Colors.white),
             onPressed: () async {
               await Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => const BillManagerScreen()));
@@ -266,7 +268,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           IconButton(
             icon: const Icon(
               Icons.celebration_outlined,
-              color: Color(0xFFDC2626),
+              color: Color(0xFFFCA5A5),
             ),
             tooltip: 'Holiday & Tanggal Merah Intelligence',
             onPressed: () => HolidayIntelligenceSheet.show(context),
@@ -275,19 +277,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
           if (!isTodaySelected)
             TextButton.icon(
               onPressed: _goToToday,
-              icon: const Icon(Icons.today, size: 18, color: AppColors.accent),
+              icon: const Icon(Icons.today, size: 16, color: Colors.white),
               label: const Text(
                 'Today',
                 style: TextStyle(
-                  color: AppColors.accent,
+                  color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                  fontSize: 12,
                 ),
               ),
             ),
           // Reminder preferences
           IconButton(
-            icon: const Icon(Icons.tune_outlined),
+            icon: const Icon(Icons.tune_outlined, color: Colors.white),
             tooltip: 'Reminder Settings',
             onPressed: _openReminderSettings,
           ),
@@ -301,13 +303,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
             _openPlanActivity(selectedDate);
           }
         },
-        backgroundColor: AppColors.darkBg,
+        backgroundColor: AppColors.primaryNavy,
         foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add, size: 20),
         label: Text(
           _viewMode == _CalendarViewMode.obligations
               ? 'Plan Obligation'
               : 'Plan Activity',
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       body: RefreshIndicator(
@@ -398,10 +402,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E2A2F) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isDark ? Colors.transparent : AppColors.cardBorder,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: isDark ? 0.3 : 0.06,
+                        alpha: isDark ? 0.3 : 0.04,
                       ),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
@@ -418,19 +425,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   onPageChanged: _onPageChanged,
                   calendarStyle: CalendarStyle(
                     selectedDecoration: const BoxDecoration(
-                      color: AppColors.darkBg,
+                      color: AppColors.primaryNavy,
                       shape: BoxShape.circle,
                     ),
                     selectedTextStyle: const TextStyle(
-                      color: AppColors.accent,
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
                     todayDecoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.25),
+                      color: AppColors.primaryBlue.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.primaryBlue, width: 1.5),
                     ),
                     todayTextStyle: const TextStyle(
-                      color: AppColors.darkBg,
+                      color: AppColors.primaryNavy,
                       fontWeight: FontWeight.bold,
                     ),
                     weekendTextStyle: TextStyle(
@@ -452,14 +460,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     titleCentered: true,
                     titleTextStyle: theme.textTheme.titleMedium!.copyWith(
                       fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : AppColors.primaryNavy,
                     ),
-                    leftChevronIcon: const Icon(
+                    leftChevronIcon: Icon(
                       Icons.chevron_left,
-                      color: AppColors.darkBg,
+                      color: isDark ? Colors.white : AppColors.primaryNavy,
                     ),
-                    rightChevronIcon: const Icon(
+                    rightChevronIcon: Icon(
                       Icons.chevron_right,
-                      color: AppColors.darkBg,
+                      color: isDark ? Colors.white : AppColors.primaryNavy,
                     ),
                   ),
                   calendarBuilders: CalendarBuilders(
@@ -1532,7 +1541,7 @@ class _FilterChipItem extends StatelessWidget {
       ),
       selected: selected,
       onSelected: (_) => onSelected(),
-      selectedColor: AppColors.darkBg,
+      selectedColor: AppColors.primaryNavy,
       checkmarkColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
       visualDensity: VisualDensity.compact,
@@ -1728,10 +1737,10 @@ class _ReminderSettingsSheetState extends State<_ReminderSettingsSheet> {
             child: ElevatedButton(
               onPressed: _save,
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.darkBg,
+                backgroundColor: AppColors.primaryNavy,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
               child: const Text('Save Preferences'),
