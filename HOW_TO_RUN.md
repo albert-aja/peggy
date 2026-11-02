@@ -171,7 +171,6 @@ The Admin Panel is **exclusively for administrators** to manage Master Data, RBA
      - `#/education`: Duolingo-style Learning Path curriculum builder.
      - `#/users`: Account management & suspension controls.
      - `#/logs`: Audit trail logs.
-     - `#/integrations/playground`: API Playground.
 
 ---
 

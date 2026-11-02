@@ -1,4 +1,4 @@
-import { Search, X } from 'react'
+import { Search, X } from 'lucide-react'
 import { Input } from './Input'
 
 interface SearchBarProps {

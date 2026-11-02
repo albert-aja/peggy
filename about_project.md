@@ -135,7 +135,7 @@ document remains only as a navigation redirect, not a competing specification.
   - [5.6 Financial Education & Gamification Content Management](#56-financial-education--gamification-content-management)
   - [5.7 System Notifications & Global Push Broadcast Center](#57-system-notifications--global-push-broadcast-center)
   - [5.8 Enterprise Data Import & Export Hub](#58-enterprise-data-import--export-hub)
-  - [5.9 Interactive API Playground & Gateway Request Lab](#59-interactive-api-playground--gateway-request-lab)
+  - [5.9 API Playground Architectural Decoupling & Complete Removal](#59-api-playground-architectural-decoupling--complete-removal)
   - [5.10 User & RBAC Role Administration](#510-user--rbac-role-administration)
   - [5.11 Localization & Runtime Translation Matrix](#511-localization--runtime-translation-matrix)
   - [5.12 Security Audit Trail & System Event Logs](#512-security-audit-trail--system-event-logs)
@@ -233,7 +233,7 @@ Peggy is an enterprise-grade personal finance management ecosystem designed to d
 │  (iOS, Android, Desktop) │  (Java 21 Microservices) │  (Vite + TypeScript + Tailwind)  │
 ├──────────────────────────┼──────────────────────────┼──────────────────────────────────┤
 │ • Offline-First SQLite   │ • Spring Cloud Gateway   │ • Real-Time Master Data Console  │
-│ • Biometrics & App Lock  │ • MyBatis-Plus ORM       │ • Interactive API Playground     │
+│ • Biometrics & App Lock  │ • MyBatis-Plus ORM       │ • Feature Flags & Module Hub     │
 │ • OS Native Notifications│ • Redis Distributed Cache│ • Historical Balance Audit Room  │
 │ • OCR & QRIS Engines     │ • Supabase PostgreSQL    │ • Shared Wallet Moderation Hub   │
 │ • Interactive Canvas UI  │ • STOMP WebSocket Server │ • Financial Education Studio     │
@@ -361,7 +361,7 @@ Peggy is an enterprise-grade personal finance management ecosystem designed to d
 | **13** | **⚡ Redis System** | • Distributed rate limiting (sliding window counter)<br>• Idempotency locks (SETNX + TTL) on submit<br>• Replay cache (24h) for transaction execution<br>• High-speed snapshot caching for pockets/rates<br>• Cache eviction triggers on write mutations<br>• JWT Token blacklisting & user session revocation | Core<br>Core<br>Core<br>Core<br>Core<br>Possibility | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Implemented in `api-gateway` (`RateLimitFilter`, `AuthFilter`) and `business-service` (`RedisService`, `TransactionController`, `PocketController`). |
 | **14** | **🔌 WebSocket Real-Time** | • Real-time push notifications & toast alerts<br>• Live collaborator presence & typing indicators | Core<br>Advanced | ✅<br>✅ | Implemented via Spring Boot STOMP WebSocket, Gateway proxy, Flutter `RealtimeService`, `CollaboratorPresenceBar`, and `RealtimeToastOverlay`. |
 | **15** | **⏰ Scheduler** | • Automated cron recurring transaction execution<br>• Scheduled batch due execution endpoint<br>• Background pull for external market API feeds | Core<br>Core<br>Advanced | ✅<br>✅<br>✅ | Implemented via `RecurringExecutionScheduler.java`, `MarketFeedPullScheduler.java`, `DailyBalanceSnapshotScheduler.java`, and `MonthlyDigestScheduler.java`. |
-| **16** | **🛠️ API Playground** | • Admin console interactive endpoint tester<br>• Request builder, bearer auth injection, JSON viewer | Admin Panel | ✅ | Implemented in `frontend/src/pages/integrations/ApiPlayground.tsx`. |
+| **16** | **🛠️ API Playground Decoupling** | • Complete architectural decoupling & removal from Peggy core<br>• Preserved in Git history & specification for standalone rebuild | Admin Panel | ✅ | Decoupled and completely removed from Peggy core to establish zero dependency and keep Peggy purely focused on personal money management. Architectural specs preserved in brain preservation archive. |
 | **17** | **🎮 Gamification & Achievements** | • Aquascape virtual aquarium & creature feeding<br>• Duolingo-style learning roadmap with quizzes<br>• Unlockable achievement badges & savings streaks | Core<br>Core<br>Core | ✅<br>✅<br>✅ | Implemented across Aquascape aquarium canvas, `creature_registry.dart`, Duolingo-style roadmap, and dedicated Achievement Engine. |
 | **18** | **🛡️ Multi Role** | • Admin console vs regular mobile user roles<br>• Shared pocket permissions (Admin, Member, Viewer) | Core | ✅ | Implemented in Spring Security RBAC, `AuthFilter.java`, and `PocketUserController.java`. |
 | **19** | **💎 Subscription & Pro Plan Tier** | • 3-Tier architecture (FREE, PRO, ULTIMATE)<br>• Feature gating & locked perk sheet (`ProFeatureGateSheet`)<br>• Monthly Gemini AI token quota meter & auto-refill<br>• Simulated Google Play & App Store 1-Tap Purchase flow<br>• Promo voucher engine & developer sandbox switcher<br>• Multi-format export gating (PDF/XLSX Pro vs CSV Free) | Core<br>Advanced<br>Core<br>Advanced<br>Core<br>Advanced | ✅<br>✅<br>✅<br>✅<br>✅<br>✅ | Fully implemented across mobile `SubscriptionScreen.dart`, `SubscriptionService.dart`, `ProBadge.dart`, `pro_feature_gate_sheet.dart`, backend `SubscriptionController.java`, `SubscriptionService.java`, and admin console `Users.tsx`. |
@@ -2079,7 +2079,7 @@ The Peggy Administrative Console (`frontend/`) is a desktop web management suite
 ├─────────────────────────┬─────────────────────────┬────────────────────────────────────┤
 │  Master Data & Enums    │  Operations & Security  │  Integrations & Diagnostics        │
 ├─────────────────────────┼─────────────────────────┼────────────────────────────────────┤
-│ • Categories & Icons    │ • User & Role RBAC      │ • Interactive API Playground       │
+│ • Categories & Icons    │ • User & Role RBAC      │ • Dynamic Feature Flags Hub        │
 │ • Institutions & Banks  │ • Historical Balances   │ • Data Import / Export Hub         │
 │ • Currencies & Rates    │ • Pocket Moderation     │ • System Notifications Broadcast   │
 │ • Merchants & Tags      │ • Security Audit Logs   │ • i18n Translation Management      │
@@ -2133,11 +2133,17 @@ The Peggy Administrative Console (`frontend/`) is a desktop web management suite
 - **Master Entity Export**: Bulk export system master data (Categories, Institutions, Merchants, Currency Rates) into structured JSON, CSV, or Excel formats.
 - **Sanitized Batch Importer**: Upload and validate bulk data files with pre-flight dry-run validation, syntax error highlighting, and rollback capabilities.
 
-### 5.9 Interactive API Playground & Gateway Request Lab
-- **Location**: `frontend/src/pages/integrations/ApiPlayground.tsx`
-- **Interactive Endpoint Tester**: Complete developer test bench pre-loaded with all Gateway (`:8080`) and Business Service (`:8082`) endpoints.
-- **Header & Auth Injector**: 1-tap bearer token injection, custom `X-Device-Id` headers, and idempotency key generators.
-- **JSON Response Inspector**: Syntax-highlighted response viewer with HTTP status codes, latency timers, and Redis rate limit header inspection (`X-RateLimit-Remaining`).
+### 5.9 API Playground Architectural Decoupling & Complete Removal
+- **Decoupling Status**: Decoupled and completely removed from Peggy core with zero architectural or functional dependencies remaining.
+- **Scope of Removal**:
+  - UI pages and routing: Removed `frontend/src/pages/integrations/ApiPlayground.tsx` and route `#/integrations/playground` in `App.tsx`.
+  - Navigation & Command Palette: Removed navigation entries and icon triggers in `Sidebar.tsx` and `CommandPalette.tsx`.
+  - State Management: Removed `frontend/src/stores/integrationPlaygroundStore.ts` and cleared integration endpoints.
+  - Localization: Cleaned up unused translation keys (`sidebar.groups.externalApi`, `sidebar.item.apiPlayground`) in English and Indonesian locales.
+  - Zero Backend Footprint: Backend schemas and microservices remain 100% clean with zero orphan tables, foreign keys, or controllers.
+- **Preservation & Future Standalone Rebuild**:
+  - Specification, schema, and contracts fully documented in `api_playground_preservation_archive.md` and recoverable in Git history at commit `14ff75bd8ccd1ae8331e9511df85885ed9f9929b`.
+  - Future rebuild will operate as an independent standalone tool completely decoupled from Peggy's money management domain.
 
 ### 5.10 User & RBAC Role Administration
 - **Location**: `frontend/src/pages/Users.tsx`
@@ -6631,6 +6637,8 @@ The remaining general roadmap is organized into four delivery phases. Recently u
 | **Admin Keyboard Shortcut Cheat Sheet HUD (`?` Key Overlay)** | Micro-UX & Productivity | Global keyboard shortcuts modal overlay displaying all keybindings (`⌘K` command palette, `Alt+Shift+C` ID copy, `Esc` dismiss, `/` focus search). | Low | P3 |
 | **Table Density & Column Visibility Reordering Menu** | Data Ergonomics | Custom column visibility toggles and row density switcher (compact vs comfortable) for large master data and audit log tables. | Medium | P3 |
 | **Split-View Comparison Pane for Master Data Moderation** | Governance | Dual split-pane view allowing operators to compare pending master data change requests side-by-side with current production records. | Medium | P3 |
+| **Admin Hash-Route 404 Guard & Fallback View** | Navigation & UX | Dedicated 404 route banner and automated safe fallback for deprecated or invalid admin hashes (`#/*`) preventing silent fallback to Dashboard without operator context. | Low | P3 |
+| **Standalone API Playground Microservice Rebuild** | External Tooling | Independent implementation of API Playground as an isolated standalone developer utility outside Peggy with SSRF sandboxing and OpenAPI 3.0 import. | High | P3 |
 
 #### B. Next-Gen Admin & DevOps Innovations Backlog
 

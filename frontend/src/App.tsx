@@ -45,7 +45,6 @@ import { EphemeralGrants } from "./pages/EphemeralGrants";
 import { FeatureFlagsHub } from "./pages/FeatureFlagsHub";
 import { ModuleRegistryHub } from "./pages/ModuleRegistryHub";
 import { Login } from "./pages/Login";
-import { ApiPlayground } from "./pages/integrations/ApiPlayground";
 import { useAuthStore } from "./stores/authStore";
 import { useThemeStore } from "./stores/themeStore";
 import { useMaintenanceStore } from "./stores/maintenanceStore";
@@ -198,8 +197,6 @@ function App() {
         return <EnumGroupPage />;
       case "#/translation":
         return <Translations />;
-      case "#/integrations/playground":
-        return <ApiPlayground />;
       case "#/historical-balances":
       case "#/system-tools/historical-balances":
         return <HistoricalBalanceMonitor />;

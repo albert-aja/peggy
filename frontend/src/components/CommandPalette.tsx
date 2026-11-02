@@ -281,14 +281,6 @@ export function CommandPalette({ isOpen, onClose, onNavigate }: CommandPalettePr
         keywords: ["dynamic assets", "feature packs", "on-demand"],
       },
       {
-        id: "nav-api-playground",
-        title: "Interactive API Playground",
-        category: "System Tools & Telemetry",
-        href: "#/integrations/playground",
-        icon: Globe,
-        keywords: ["rest", "endpoints", "test lab"],
-      },
-      {
         id: "nav-settings",
         title: "Console Settings & Appearance",
         category: "Configuration",

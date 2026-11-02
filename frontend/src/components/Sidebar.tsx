@@ -207,17 +207,6 @@ const groupedNav: { titleKey: string; items: NavItem[] }[] = [
     ],
   },
   {
-    titleKey: "sidebar.groups.externalApi",
-    items: [
-      {
-        id: "api-playground",
-        labelKey: "sidebar.item.apiPlayground",
-        href: "#/integrations/playground",
-        icon: Globe,
-      },
-    ],
-  },
-  {
     titleKey: "sidebar.groups.translation",
     items: [
       {

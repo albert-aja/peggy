@@ -354,7 +354,6 @@
     "darkMode": "Dark Mode",
     "groups": {
       "configuration": "CONFIGURATION",
-      "externalApi": "EXTERNAL API",
       "overview": "Overview",
       "rulesConfig": "RULES CONFIG",
       "systemConfig": "SYSTEM CONFIG",
@@ -362,7 +361,6 @@
       "translation": "TRANSLATION"
     },
     "item": {
-      "apiPlayground": "API Playground",
       "enum": "Enums",
       "masterData": "Master Data"
     },

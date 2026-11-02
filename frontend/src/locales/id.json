@@ -354,7 +354,6 @@
     "darkMode": "Mode Gelap",
     "groups": {
       "configuration": "KONFIGURASI",
-      "externalApi": "API EKSTERNAL",
       "overview": "Ikhtisar",
       "rulesConfig": "KONFIG ATURAN",
       "systemConfig": "KONFIG SISTEM",
@@ -362,7 +361,6 @@
       "translation": "TERJEMAHAN"
     },
     "item": {
-      "apiPlayground": "API Playground",
       "enum": "Enum",
       "masterData": "Data Induk"
     },
